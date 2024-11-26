@@ -16,8 +16,6 @@ public partial class MainForm : Form
         table = operation.GetTable();
         InitializeComponent();
         ShowGrid();
-        operation.GetTable();
-        UpdateTotalLabels();
     }
 
     private void ShowGrid()

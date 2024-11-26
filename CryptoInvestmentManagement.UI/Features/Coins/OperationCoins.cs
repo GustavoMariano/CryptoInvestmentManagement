@@ -1,5 +1,6 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Services.Api.Binance;
+using CryptoInvestmentManagement.Domain.Enums;
+using CryptoInvestmentManagement.Services.ApiServices;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Features.Coins;
 using OfficeOpenXml;
@@ -16,12 +17,12 @@ public class OperationCoins
     public OperationCoins(CoinAppService coinsService)
     {
         _coinsService = coinsService;
-        tableCoins = new TableCoinsControl(coinsService);
+        tableCoins = new TableCoinsControl();
     }
 
     public void AddCoin()
     {
-        AddCoin form = new("Add Coin", _coinsService);
+        AddCoin form = new("Add Coin");
         if (form.ShowDialog() == DialogResult.OK)
         {
             _coinsService.InsertCoin(form.Coin);
@@ -38,7 +39,7 @@ public class OperationCoins
             return;
         }
 
-        AddCoin form = new("Update Crypto", _coinsService)
+        AddCoin form = new("Update Crypto")
         {
             Coin = _coinsService.GetCoinById(id)
         };
@@ -82,7 +83,7 @@ public class OperationCoins
 
     private async Task CalculateCryptoStatistics(List<Coin> coins)
     {
-        BinanceApiService binanceApiService = new BinanceApiService();
+        BinanceApiService binanceApiService = new ();
         var binanceCoins = await binanceApiService.GetCryptoPricesAsync();
 
         if (coins.Count > 0)
@@ -93,7 +94,15 @@ public class OperationCoins
 
         foreach (Coin coin in coins)
         {
-            coin.CurrentValueUsd = Convert.ToDecimal(binanceCoins.FirstOrDefault(c => c.Symbol.Equals($"{coin.Symbol}USDT", StringComparison.OrdinalIgnoreCase))?.Price);
+            if (coin.Exchange == EExchanges.Binance.ToString())
+                coin.CurrentValueUsd = Convert.ToDecimal(binanceCoins.FirstOrDefault(c => c.Symbol.Equals($"{coin.Symbol}USDT", StringComparison.OrdinalIgnoreCase))?.Price);
+
+            if (coin.Exchange == EExchanges.CoinGecko.ToString())
+            {
+                CoinGeckoApiService coinGeckoApiService = new();
+                coin.CurrentValueUsd = await coinGeckoApiService.GetCryptoPriceAsync(coin.Symbol);
+            }
+
             coin.ProfitValue = (coin.CurrentValueUsd * (decimal)coin.Quantity) - (coin.AveragePurchaseValue * (decimal)coin.Quantity);
             coin.ProfitPercentage = Math.Round(((coin.ProfitValue + coin.AmountInvested) * 100) / coin.AmountInvested, 2);
 

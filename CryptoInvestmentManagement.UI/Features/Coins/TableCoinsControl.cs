@@ -1,16 +1,13 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Shared;
 
 namespace CryptoInvestmentManagement.UI;
 
 public partial class TableCoinsControl : UserControl
 {
-    private readonly CoinAppService _coinsService;
 
-    public TableCoinsControl(CoinAppService coinsService)
+    public TableCoinsControl()
     {
-        _coinsService = coinsService;
         InitializeComponent();
         dataGridCoins.ZebraStripedTableSetting();
         dataGridCoins.ConfigureTableReadOnly();
@@ -55,5 +52,21 @@ public partial class TableCoinsControl : UserControl
                     e.CellStyle.BackColor = Color.LightGreen;
                 else if (profitValue < 0)
                     e.CellStyle.BackColor = Color.LightCoral;
+    }
+
+    private void dataGridCoins_CellFormatting_1(object sender, DataGridViewCellFormattingEventArgs e)
+    {
+        dataGridCoins.CellFormatting += (sender, e) =>
+        {
+            if ((dataGridCoins.Columns[e.ColumnIndex].DataPropertyName == "CurrentValueUsd"
+            || dataGridCoins.Columns[e.ColumnIndex].DataPropertyName == "AveragePurchaseValue") && e.Value is decimal value)
+            {
+                if (value < 1 && value > 0)
+                    e.Value = value.ToString("0.####");
+                else
+                    e.Value = value.ToString("$ #,0.00");
+                e.FormattingApplied = true;
+            }
+        };
     }
 }

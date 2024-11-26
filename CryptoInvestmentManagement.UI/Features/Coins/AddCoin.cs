@@ -1,21 +1,20 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Services.CoinModule;
+using CryptoInvestmentManagement.Domain.Enums;
 
 namespace CryptoInvestmentManagement.UI.Features.Coins;
 
 public partial class AddCoin : Form
 {
-    private readonly CoinAppService _coinsService;
     private Coin coin;
     int id = 0;
 
-    public AddCoin(string title, CoinAppService coinsService)
+    public AddCoin(string title)
     {
-        _coinsService = coinsService;
         InitializeComponent();
 
         this.Text = title;
         labelTitle.Text = title.ToUpper();
+        comboBoxExchanges.DataSource = Enum.GetValues(typeof(EExchanges));
     }
 
     public Coin Coin
@@ -32,6 +31,7 @@ public partial class AddCoin : Form
             textBoxSymbol.Text = coin.Symbol;
             textBoxQuantity.Text = coin.Quantity.ToString();
             textBoxAmountInvested.Text = coin.AmountInvested.ToString();
+            comboBoxExchanges.SelectedItem = Enum.Parse<EExchanges>(coin.Exchange);
         }
     }
 
@@ -40,8 +40,9 @@ public partial class AddCoin : Form
         string symbol = textBoxSymbol.Text;
         decimal quantity = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal(textBoxQuantity.Text);
         decimal amountInvested = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal(textBoxAmountInvested.Text);
+        string exchange = comboBoxExchanges.Text;
 
-        Coin = new(id, symbol, quantity, amountInvested);
+        Coin = new(id, symbol, quantity, amountInvested, exchange);
 
         string returnValidation = Coin.Validate();
 
@@ -68,5 +69,17 @@ public partial class AddCoin : Form
 
         if (e.KeyChar == '.' && textBoxAmountInvested.Text.Contains("."))
             e.Handled = true;
+    }
+
+    private void comboBoxExchanges_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (comboBoxExchanges.Text == EExchanges.CoinGecko.ToString())
+        {
+            MessageBox.Show("To check the value on CoinGecko, the \"Name\" field must be correct. Ensure you are using the proper name.\r\nFor example, the correct name is \"dog-go-to-the-moon-rune\" not DOGE or DOG.", "Atention!", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+            labelSymbol.Text = "Name";
+        }
+
+        if (comboBoxExchanges.Text == EExchanges.Binance.ToString())
+            labelSymbol.Text = "Symbol";
     }
 }

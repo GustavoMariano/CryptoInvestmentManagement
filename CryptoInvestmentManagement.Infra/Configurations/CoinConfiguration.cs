@@ -15,6 +15,7 @@ public class CoinConfiguration : IEntityTypeConfiguration<Coin>
         builder.Property(p => p.Symbol).HasColumnType("VARCHAR(50)").IsRequired(true);
         builder.Property(p => p.Quantity).HasColumnType("NUMERIC").IsRequired(true);
         builder.Property(p => p.AmountInvested).HasColumnType("REAL").IsRequired(true);
+        builder.Property(p => p.Exchange).HasColumnType("VARCHAR(50)").IsRequired(true);
 
         builder.Ignore(p => p.PortfolioPercentage);
         builder.Ignore(p => p.AveragePurchaseValue);

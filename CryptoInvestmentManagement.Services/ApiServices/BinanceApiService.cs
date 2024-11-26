@@ -1,7 +1,7 @@
 ﻿using CryptoInvestmentManagement.Domain.CryptoBinanceApi;
 using System.Text.Json;
 
-namespace CryptoInvestmentManagement.Services.Api.Binance;
+namespace CryptoInvestmentManagement.Services.ApiServices;
 
 public class BinanceApiService
 {
@@ -20,9 +20,7 @@ public class BinanceApiService
         var response = await _httpClient.GetAsync("/api/v3/ticker/price");
 
         if (!response.IsSuccessStatusCode)
-        {
             throw new Exception($"Error calling the API: {response.StatusCode}");
-        }
 
         var json = await response.Content.ReadAsStringAsync();
         return JsonSerializer.Deserialize<List<CryptoBinance>>(json);

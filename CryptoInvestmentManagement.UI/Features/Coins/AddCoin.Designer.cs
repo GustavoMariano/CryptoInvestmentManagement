@@ -29,6 +29,8 @@
         private void InitializeComponent()
         {
             groupBoxCrypto = new GroupBox();
+            comboBoxExchanges = new ComboBox();
+            labelExchange = new Label();
             textBoxSymbol = new TextBox();
             textBoxAmountInvested = new TextBox();
             textBoxQuantity = new TextBox();
@@ -43,6 +45,8 @@
             // 
             // groupBoxCrypto
             // 
+            groupBoxCrypto.Controls.Add(comboBoxExchanges);
+            groupBoxCrypto.Controls.Add(labelExchange);
             groupBoxCrypto.Controls.Add(textBoxSymbol);
             groupBoxCrypto.Controls.Add(textBoxAmountInvested);
             groupBoxCrypto.Controls.Add(textBoxQuantity);
@@ -51,10 +55,29 @@
             groupBoxCrypto.Controls.Add(labelSymbol);
             groupBoxCrypto.Location = new Point(12, 60);
             groupBoxCrypto.Name = "groupBoxCrypto";
-            groupBoxCrypto.Size = new Size(311, 135);
+            groupBoxCrypto.Size = new Size(311, 162);
             groupBoxCrypto.TabIndex = 0;
             groupBoxCrypto.TabStop = false;
             groupBoxCrypto.Text = "Cryto";
+            // 
+            // comboBoxExchanges
+            // 
+            comboBoxExchanges.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboBoxExchanges.FormattingEnabled = true;
+            comboBoxExchanges.Location = new Point(144, 124);
+            comboBoxExchanges.Name = "comboBoxExchanges";
+            comboBoxExchanges.Size = new Size(121, 23);
+            comboBoxExchanges.TabIndex = 5;
+            comboBoxExchanges.SelectedIndexChanged += comboBoxExchanges_SelectedIndexChanged;
+            // 
+            // labelExchange
+            // 
+            labelExchange.AutoSize = true;
+            labelExchange.Location = new Point(71, 127);
+            labelExchange.Name = "labelExchange";
+            labelExchange.Size = new Size(67, 15);
+            labelExchange.TabIndex = 4;
+            labelExchange.Text = "Tracking By";
             // 
             // textBoxSymbol
             // 
@@ -109,7 +132,7 @@
             // buttonSave
             // 
             buttonSave.DialogResult = DialogResult.OK;
-            buttonSave.Location = new Point(167, 201);
+            buttonSave.Location = new Point(167, 228);
             buttonSave.Name = "buttonSave";
             buttonSave.Size = new Size(75, 23);
             buttonSave.TabIndex = 4;
@@ -120,7 +143,7 @@
             // buttonCancel
             // 
             buttonCancel.DialogResult = DialogResult.Cancel;
-            buttonCancel.Location = new Point(248, 201);
+            buttonCancel.Location = new Point(248, 228);
             buttonCancel.Name = "buttonCancel";
             buttonCancel.Size = new Size(75, 23);
             buttonCancel.TabIndex = 5;
@@ -142,7 +165,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(335, 234);
+            ClientSize = new Size(335, 263);
             Controls.Add(labelTitle);
             Controls.Add(buttonCancel);
             Controls.Add(buttonSave);
@@ -171,5 +194,7 @@
         private Label labelQuantity;
         private Label labelSymbol;
         private TextBox textBoxSymbol;
+        private ComboBox comboBoxExchanges;
+        private Label labelExchange;
     }
 }
