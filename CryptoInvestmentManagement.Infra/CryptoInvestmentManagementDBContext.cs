@@ -10,7 +10,8 @@ public class CryptoInvestmentManagementDBContext : DbContext
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         SQLitePCL.Batteries.Init();
-        var connectionString = $"Data Source={AppDomain.CurrentDomain.BaseDirectory}..\\..\\..\\..\\CryptoInvestmentManagement.Infra\\Db\\CIM.db;";
+        var connectionString = $"Data Source={AppDomain.CurrentDomain.BaseDirectory}\\Db\\CIM.db;";
+
 
         optionsBuilder
             .UseSqlite(connectionString);

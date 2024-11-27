@@ -24,4 +24,10 @@
     <Folder Include="Db\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Db\CIM.db">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
