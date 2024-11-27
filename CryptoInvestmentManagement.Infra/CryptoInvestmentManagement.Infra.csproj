@@ -21,11 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Db\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="Db\CIM.db">
+    <None Update="CIM.db">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
