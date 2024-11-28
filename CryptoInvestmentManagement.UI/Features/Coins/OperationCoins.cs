@@ -1,5 +1,4 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Domain.Enums;
 using CryptoInvestmentManagement.Services.ApiServices;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Features.Coins;
@@ -13,6 +12,7 @@ public class OperationCoins
     private readonly TableCoinsControl tableCoins;
     public decimal totalAmountInvested = 0;
     public decimal totalCurrentValue = 0;
+    public decimal totalTargetProfit = 0;
 
     public OperationCoins(CoinAppService coinsService)
     {
@@ -90,14 +90,16 @@ public class OperationCoins
         {
             totalAmountInvested = coins.Sum(coin => coin.AmountInvested);
             totalCurrentValue = totalAmountInvested + coins.Sum(coin => coin.ProfitValue);
+            totalTargetProfit = coins.Sum(coin => coin.TargetProfitPrice);
         }
 
         foreach (Coin coin in coins)
         {
-            if (coin.Exchange == EExchanges.Binance.ToString())
-                coin.CurrentValueUsd = Convert.ToDecimal(binanceCoins.FirstOrDefault(c => c.Symbol.Equals($"{coin.Symbol}USDT", StringComparison.OrdinalIgnoreCase))?.Price);
+            var binanceCoin = binanceCoins.FirstOrDefault(c => c.Symbol.Equals($"{coin.Symbol}USDT", StringComparison.OrdinalIgnoreCase));
 
-            if (coin.Exchange == EExchanges.CoinGecko.ToString())
+            if (binanceCoin != null)
+                coin.CurrentValueUsd = Convert.ToDecimal(binanceCoin.Price);
+            else
             {
                 CoinGeckoApiService coinGeckoApiService = new();
                 coin.CurrentValueUsd = await coinGeckoApiService.GetCryptoPriceAsync(coin.Symbol);
@@ -105,6 +107,7 @@ public class OperationCoins
 
             coin.ProfitValue = (coin.CurrentValueUsd * (decimal)coin.Quantity) - (coin.AveragePurchaseValue * (decimal)coin.Quantity);
             coin.ProfitPercentage = Math.Round(((coin.ProfitValue + coin.AmountInvested) * 100) / coin.AmountInvested, 2);
+            coin.CurrentAmount = coin.CurrentValueUsd * coin.Quantity;
 
             if (coins.Count == 1) coin.PortfolioPercentage = 100;
             if (coins.Count > 1) coin.PortfolioPercentage = Math.Round((coin.AmountInvested * 100) / totalAmountInvested, 2);

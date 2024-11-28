@@ -29,8 +29,8 @@
         private void InitializeComponent()
         {
             groupBoxCrypto = new GroupBox();
-            comboBoxExchanges = new ComboBox();
-            labelExchange = new Label();
+            textBoxTargetProfitPrice = new TextBox();
+            labelTargetProfitPercentage = new Label();
             textBoxSymbol = new TextBox();
             textBoxAmountInvested = new TextBox();
             textBoxQuantity = new TextBox();
@@ -45,8 +45,8 @@
             // 
             // groupBoxCrypto
             // 
-            groupBoxCrypto.Controls.Add(comboBoxExchanges);
-            groupBoxCrypto.Controls.Add(labelExchange);
+            groupBoxCrypto.Controls.Add(textBoxTargetProfitPrice);
+            groupBoxCrypto.Controls.Add(labelTargetProfitPercentage);
             groupBoxCrypto.Controls.Add(textBoxSymbol);
             groupBoxCrypto.Controls.Add(textBoxAmountInvested);
             groupBoxCrypto.Controls.Add(textBoxQuantity);
@@ -60,24 +60,22 @@
             groupBoxCrypto.TabStop = false;
             groupBoxCrypto.Text = "Cryto";
             // 
-            // comboBoxExchanges
+            // textBoxTargetProfitPrice
             // 
-            comboBoxExchanges.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxExchanges.FormattingEnabled = true;
-            comboBoxExchanges.Location = new Point(144, 124);
-            comboBoxExchanges.Name = "comboBoxExchanges";
-            comboBoxExchanges.Size = new Size(121, 23);
-            comboBoxExchanges.TabIndex = 5;
-            comboBoxExchanges.SelectedIndexChanged += comboBoxExchanges_SelectedIndexChanged;
+            textBoxTargetProfitPrice.Location = new Point(144, 124);
+            textBoxTargetProfitPrice.Name = "textBoxTargetProfitPrice";
+            textBoxTargetProfitPrice.Size = new Size(121, 23);
+            textBoxTargetProfitPrice.TabIndex = 5;
+            textBoxTargetProfitPrice.KeyPress += textBoxTargetProfitPercentage_KeyPress;
             // 
-            // labelExchange
+            // labelTargetProfitPercentage
             // 
-            labelExchange.AutoSize = true;
-            labelExchange.Location = new Point(71, 127);
-            labelExchange.Name = "labelExchange";
-            labelExchange.Size = new Size(67, 15);
-            labelExchange.TabIndex = 4;
-            labelExchange.Text = "Tracking By";
+            labelTargetProfitPercentage.AutoSize = true;
+            labelTargetProfitPercentage.Location = new Point(42, 127);
+            labelTargetProfitPercentage.Name = "labelTargetProfitPercentage";
+            labelTargetProfitPercentage.Size = new Size(96, 15);
+            labelTargetProfitPercentage.TabIndex = 4;
+            labelTargetProfitPercentage.Text = "Target Profit USD";
             // 
             // textBoxSymbol
             // 
@@ -194,7 +192,7 @@
         private Label labelQuantity;
         private Label labelSymbol;
         private TextBox textBoxSymbol;
-        private ComboBox comboBoxExchanges;
-        private Label labelExchange;
+        private Label labelTargetProfitPercentage;
+        private TextBox textBoxTargetProfitPrice;
     }
 }

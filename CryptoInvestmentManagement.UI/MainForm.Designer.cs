@@ -36,6 +36,7 @@
             buttonExport = new Button();
             buttonUpdate = new Button();
             buttonAdd = new Button();
+            labelTargetProfit = new Label();
             ((System.ComponentModel.ISupportInitialize)splitContainer).BeginInit();
             splitContainer.Panel1.SuspendLayout();
             splitContainer.SuspendLayout();
@@ -51,6 +52,7 @@
             // splitContainer.Panel1
             // 
             splitContainer.Panel1.AccessibleName = "SplitPanelTop";
+            splitContainer.Panel1.Controls.Add(labelTargetProfit);
             splitContainer.Panel1.Controls.Add(buttonReload);
             splitContainer.Panel1.Controls.Add(labelCurrent);
             splitContainer.Panel1.Controls.Add(labelTotal);
@@ -82,7 +84,7 @@
             // 
             labelCurrent.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             labelCurrent.AutoSize = true;
-            labelCurrent.Location = new Point(770, 43);
+            labelCurrent.Location = new Point(770, 51);
             labelCurrent.Name = "labelCurrent";
             labelCurrent.Size = new Size(78, 15);
             labelCurrent.TabIndex = 5;
@@ -138,6 +140,16 @@
             buttonAdd.UseVisualStyleBackColor = true;
             buttonAdd.Click += buttonAdd_Click;
             // 
+            // labelTargetProfit
+            // 
+            labelTargetProfit.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
+            labelTargetProfit.AutoSize = true;
+            labelTargetProfit.Location = new Point(749, 30);
+            labelTargetProfit.Name = "labelTargetProfit";
+            labelTargetProfit.Size = new Size(99, 15);
+            labelTargetProfit.TabIndex = 9;
+            labelTargetProfit.Text = "Total Target Profit";
+            // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -164,5 +176,6 @@
         private Label labelCurrent;
         private Label labelTotal;
         private Button buttonReload;
+        private Label labelTargetProfit;
     }
 }

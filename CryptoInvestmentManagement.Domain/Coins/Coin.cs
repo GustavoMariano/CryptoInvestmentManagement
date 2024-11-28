@@ -7,21 +7,22 @@ public class Coin : BaseEntity
     public string Symbol { get; set; }
     public decimal Quantity { get; set; }
     public decimal AmountInvested { get; set; }
-    public string Exchange { get; set; }
+    public decimal TargetProfitPrice { get; set; }
 
     public decimal PortfolioPercentage { get; set; }
     public decimal AveragePurchaseValue { get; set; }
     public decimal CurrentValueUsd { get; set; }
+    public decimal CurrentAmount { get; set; }
     public decimal ProfitValue { get; set; }
     public decimal ProfitPercentage { get; set; }
 
-    public Coin(int id, string symbol, decimal quantity, decimal amountInvested, string exchange)
+    public Coin(int id, string symbol, decimal quantity, decimal amountInvested, decimal targetProfitPrice)
     {
         Id = id;
         Symbol = symbol;
         Quantity = quantity;
         AmountInvested = amountInvested;
-        Exchange = exchange;
+        TargetProfitPrice = targetProfitPrice;
 
         if (AmountInvested > 0 && Quantity > 0)
         {
@@ -43,9 +44,6 @@ public class Coin : BaseEntity
 
         if (AmountInvested <= 0)
             validation += "The Amount Invested must be greater than zero.";
-
-        if (string.IsNullOrEmpty(Exchange))
-            validation += "Select an exchange.";
 
         return validation;
     }

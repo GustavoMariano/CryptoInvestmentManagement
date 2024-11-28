@@ -63,5 +63,6 @@ public partial class MainForm : Form
     {
         labelTotal.Text = $"Total Investment: {operation.totalAmountInvested.ToString("C2")}";
         labelCurrent.Text = $"Current Value: {operation.totalCurrentValue.ToString("C2")}";
+        labelTargetProfit.Text = $"Total Target Profit: {operation.totalTargetProfit.ToString("C2")}";
     }
 }

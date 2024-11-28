@@ -1,5 +1,4 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Domain.Enums;
 
 namespace CryptoInvestmentManagement.UI.Features.Coins;
 
@@ -14,7 +13,6 @@ public partial class AddCoin : Form
 
         this.Text = title;
         labelTitle.Text = title.ToUpper();
-        comboBoxExchanges.DataSource = Enum.GetValues(typeof(EExchanges));
     }
 
     public Coin Coin
@@ -31,18 +29,18 @@ public partial class AddCoin : Form
             textBoxSymbol.Text = coin.Symbol;
             textBoxQuantity.Text = coin.Quantity.ToString();
             textBoxAmountInvested.Text = coin.AmountInvested.ToString();
-            comboBoxExchanges.SelectedItem = Enum.Parse<EExchanges>(coin.Exchange);
+            textBoxTargetProfitPrice.Text = coin.TargetProfitPrice.ToString();
         }
     }
 
     private void buttonSave_Click(object sender, EventArgs e)
     {
         string symbol = textBoxSymbol.Text;
-        decimal quantity = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal(textBoxQuantity.Text);
-        decimal amountInvested = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal(textBoxAmountInvested.Text);
-        string exchange = comboBoxExchanges.Text;
+        decimal quantity = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal((textBoxQuantity.Text).Replace(",", "."));
+        decimal amountInvested = string.IsNullOrEmpty(textBoxAmountInvested.Text) ? 0 : Convert.ToDecimal((textBoxAmountInvested.Text).Replace(",", "."));
+        decimal targetProfitPrice = string.IsNullOrEmpty(textBoxTargetProfitPrice.Text) ? 0 : Convert.ToDecimal((textBoxTargetProfitPrice.Text).Replace(",", "."));
 
-        Coin = new(id, symbol, quantity, amountInvested, exchange);
+        Coin = new(id, symbol, quantity, amountInvested, targetProfitPrice);
 
         string returnValidation = Coin.Validate();
 
@@ -71,15 +69,12 @@ public partial class AddCoin : Form
             e.Handled = true;
     }
 
-    private void comboBoxExchanges_SelectedIndexChanged(object sender, EventArgs e)
+    private void textBoxTargetProfitPercentage_KeyPress(object sender, KeyPressEventArgs e)
     {
-        if (comboBoxExchanges.Text == EExchanges.CoinGecko.ToString())
-        {
-            MessageBox.Show("To check the value on CoinGecko, the \"Name\" field must be correct. Ensure you are using the proper name.\r\nFor example, the correct name is \"dog-go-to-the-moon-rune\" not DOGE or DOG.", "Atention!", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-            labelSymbol.Text = "Name";
-        }
+        if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != '.')
+            e.Handled = true;
 
-        if (comboBoxExchanges.Text == EExchanges.Binance.ToString())
-            labelSymbol.Text = "Symbol";
+        if (e.KeyChar == '.' && textBoxQuantity.Text.Contains("."))
+            e.Handled = true;
     }
 }

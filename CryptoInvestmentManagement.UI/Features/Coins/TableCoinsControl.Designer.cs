@@ -40,7 +40,6 @@
             dataGridCoins.Name = "dataGridCoins";
             dataGridCoins.Size = new Size(150, 150);
             dataGridCoins.TabIndex = 0;
-            dataGridCoins.CellFormatting += dataGridCoins_CellFormatting_1;
             // 
             // TableCoinsControl
             // 
