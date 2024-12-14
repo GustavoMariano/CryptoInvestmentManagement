@@ -1,11 +1,11 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.UI.Shared;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 namespace CryptoInvestmentManagement.UI;
 
 public partial class TableCoinsControl : UserControl
 {
+    private readonly Dictionary<string, SortOrder> _columnSortStates = new();
 
     public TableCoinsControl()
     {
@@ -91,5 +91,34 @@ public partial class TableCoinsControl : UserControl
                     e.CellStyle.BackColor = Color.LightCoral;
             }
         }
+    }
+
+    private void dataGridCoins_ColumnHeaderMouseDoubleClick(object sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.ColumnIndex < 0 || e.ColumnIndex >= dataGridCoins.Columns.Count) return;
+
+        string columnName = dataGridCoins.Columns[e.ColumnIndex].DataPropertyName;
+
+        if (string.IsNullOrEmpty(columnName)) return;
+
+        var coins = dataGridCoins.DataSource as List<Coin>;
+
+        if (coins == null) return;
+
+        if (!_columnSortStates.TryGetValue(columnName, out var currentSortOrder))
+            currentSortOrder = SortOrder.None;
+
+        var descending = currentSortOrder == SortOrder.None || currentSortOrder == SortOrder.Ascending;
+        var newSortOrder = descending ? SortOrder.Descending : SortOrder.Ascending;
+
+        _columnSortStates[columnName] = newSortOrder;
+
+        if (descending)
+            coins = coins.OrderByDescending(c => c.GetType().GetProperty(columnName)?.GetValue(c)).ToList();
+        else
+            coins = coins.OrderBy(c => c.GetType().GetProperty(columnName)?.GetValue(c)).ToList();
+
+        UpdateGrid(coins);
+        dataGridCoins.Columns[e.ColumnIndex].HeaderCell.SortGlyphDirection = newSortOrder;
     }
 }
