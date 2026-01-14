@@ -12,26 +12,26 @@ public class CoinGeckoApiService
         {
             BaseAddress = new Uri("https://api.coingecko.com")
         };
+
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/1.0");
+
+        _httpClient.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
-    public async Task<decimal> GetCryptoPriceAsync(string coinSymbol)
+    public async Task<decimal> GetCryptoPriceAsync(string coinId)
     {
-        var response = await _httpClient.GetAsync($"/api/v3/simple/price?ids={coinSymbol}&vs_currencies=usd");
+        var response = await _httpClient.GetAsync($"/api/v3/simple/price?ids={coinId.ToLower()}&vs_currencies=usd");
 
         if (!response.IsSuccessStatusCode)
             throw new Exception($"Error calling the API: {response.StatusCode}");
 
         var json = await response.Content.ReadAsStringAsync();
-
         var data = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, decimal>>>(json);
 
-        if (data != null && data.Keys.Contains(coinSymbol, StringComparer.OrdinalIgnoreCase))
-        {
-            var usdData = data.FirstOrDefault(x => x.Key.Equals(coinSymbol, StringComparison.OrdinalIgnoreCase)).Value;
-            if (usdData != null && usdData.TryGetValue("usd", out var price))
-                return price;
-        }
+        if (data != null && data.TryGetValue(coinId.ToLower(), out var usdData) && usdData.TryGetValue("usd", out var price))
+            return price;
 
-        throw new Exception($"Price for {coinSymbol} not found.");
+        throw new Exception($"Price for {coinId} not found.");
     }
+
 }
