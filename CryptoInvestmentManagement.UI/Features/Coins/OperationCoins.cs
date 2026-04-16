@@ -1,4 +1,5 @@
 ﻿using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.CryptoBinanceApi;
 using CryptoInvestmentManagement.Services.ApiServices;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Features.Coins;
@@ -95,7 +96,9 @@ public class OperationCoins
 
         foreach (Coin coin in coins)
         {
-            var binanceCoin = binanceCoins.FirstOrDefault(c => c.Symbol.Equals($"{coin.Symbol}USDT", StringComparison.OrdinalIgnoreCase));
+            var binanceCoin = binanceCoins.FirstOrDefault(c => c.Symbol.Equals(
+                $"{coin.Symbol}{(coin.Symbol.Equals("USDT", StringComparison.OrdinalIgnoreCase) ? "USD" : "USDT")}",
+                StringComparison.OrdinalIgnoreCase));
 
             if (binanceCoin != null)
                 coin.CurrentValueUsd = Convert.ToDecimal(binanceCoin.Price);
