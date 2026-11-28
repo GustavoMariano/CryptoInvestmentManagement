@@ -1,4 +1,4 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Coins;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -17,11 +17,6 @@ public class CoinConfiguration : IEntityTypeConfiguration<Coin>
         builder.Property(p => p.AmountInvested).HasColumnType("REAL").IsRequired(true);
         builder.Property(p => p.TargetProfitPrice).HasColumnType("REAL").HasDefaultValue(0);
 
-        builder.Ignore(p => p.PortfolioPercentage);
         builder.Ignore(p => p.AveragePurchaseValue);
-        builder.Ignore(p => p.CurrentValueUsd);
-        builder.Ignore(p => p.ProfitValue);
-        builder.Ignore(p => p.ProfitPercentage);
-        builder.Ignore(p => p.CurrentAmount);
     }
 }

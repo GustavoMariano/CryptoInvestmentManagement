@@ -1,4 +1,6 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using System.Globalization;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.UI.Shared;
 
 namespace CryptoInvestmentManagement.UI;
@@ -20,80 +22,73 @@ public partial class TableCoinsControl : UserControl
     {
         var columns = new DataGridViewColumn[]
         {
-            new DataGridViewTextBoxColumn { Name = "Id", DataPropertyName = "Id", HeaderText = "Id", Visible = false, Width = 0},
-            new DataGridViewTextBoxColumn { Name = "PortfolioPercentage", DataPropertyName = "PortfolioPercentage", HeaderText = "% Portfolio", AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells},
-            new DataGridViewTextBoxColumn { Name = "Symbol", DataPropertyName = "Symbol", HeaderText = "Crypto"},
-            new DataGridViewTextBoxColumn { Name = "Quantity", DataPropertyName = "Quantity", HeaderText = "Quantity"},
-            new DataGridViewTextBoxColumn { Name = "CurrentValueUsd", DataPropertyName = "CurrentValueUsd", HeaderText = "Current Value USD", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "AveragePurchaseValue", DataPropertyName = "AveragePurchaseValue", HeaderText = "Average Purchase Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "AmountInvested", DataPropertyName = "AmountInvested", HeaderText = "Amount Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "ProfitValue", DataPropertyName = "ProfitValue", HeaderText = "Profit Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "TargetProfitPrice", DataPropertyName = "TargetProfitPrice", HeaderText = "Target Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "CurrentAmount", DataPropertyName = "CurrentAmount", HeaderText = "Current Amount", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "ProfitPercentage", DataPropertyName = "ProfitPercentage", HeaderText = "% Profit", AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells}
+            new DataGridViewTextBoxColumn { Name = "Id", DataPropertyName = nameof(PositionValuation.Id), HeaderText = "Id", Visible = false, Width = 0},
+            new DataGridViewTextBoxColumn { Name = "PortfolioPercentage", DataPropertyName = nameof(PositionValuation.InvestedWeightPercentage), HeaderText = "% Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells},
+            new DataGridViewTextBoxColumn { Name = "Symbol", DataPropertyName = nameof(PositionValuation.Symbol), HeaderText = "Crypto"},
+            new DataGridViewTextBoxColumn { Name = "Quantity", DataPropertyName = nameof(PositionValuation.Quantity), HeaderText = "Quantity"},
+            new DataGridViewTextBoxColumn { Name = "CurrentValueUsd", DataPropertyName = nameof(PositionValuation.UnitPriceUsd), HeaderText = "Current Value USD", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "AveragePurchaseValue", DataPropertyName = nameof(PositionValuation.AveragePurchaseValue), HeaderText = "Average Purchase Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "AmountInvested", DataPropertyName = nameof(PositionValuation.AmountInvested), HeaderText = "Amount Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "ProfitValue", DataPropertyName = nameof(PositionValuation.UnrealizedProfit), HeaderText = "Profit Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "TargetProfitPrice", DataPropertyName = nameof(PositionValuation.TargetProfitPrice), HeaderText = "Target Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "CurrentAmount", DataPropertyName = nameof(PositionValuation.CurrentValue), HeaderText = "Current Amount", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "ProfitPercentage", DataPropertyName = nameof(PositionValuation.ReturnPercentage), HeaderText = "% Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells}
         };
 
         return columns;
     }
 
-    public void UpdateGrid(List<Coin> coins)
+    public void UpdateGrid(List<PositionValuation> positions)
     {
         dataGridCoins.DataSource = null;
-        dataGridCoins.DataSource = coins;
+        dataGridCoins.DataSource = positions;
     }
 
-    internal int GetSelectedId()
+    internal int GetSelectedId() => dataGridCoins.SelectedId<int>();
+
+    private void DataGridCoins_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
     {
-        return dataGridCoins.SelectedId<int>();
-    }
+        if (e.RowIndex < 0 || e.ColumnIndex < 0)
+            return;
 
-    private void DataGridCoins_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-
-        var columnName = dataGridCoins.Columns[e.ColumnIndex].DataPropertyName;
-
-        if (dataGridCoins.Columns[e.ColumnIndex].DataPropertyName == "ProfitValue")
-            if (e.Value != null && e.Value is decimal profitValue)
-                if (profitValue > 0)
-                    e.CellStyle.BackColor = Color.LightGreen;
-                else if (profitValue < 0)
-                    e.CellStyle.BackColor = Color.LightCoral;
-
-        dataGridCoins.CellFormatting += (sender, e) =>
+        if (e.Value is null)
         {
-            if ((dataGridCoins.Columns[e.ColumnIndex].DataPropertyName == "CurrentValueUsd"
-            || dataGridCoins.Columns[e.ColumnIndex].DataPropertyName == "AveragePurchaseValue") && e.Value is decimal value)
-            {
-                if (value < 1 && value > 0)
-                    e.Value = value.ToString("0.####");
-                else
-                    e.Value = value.ToString("$ #,0.00");
-                e.FormattingApplied = true;
-            }
-        };
+            e.Value = "—";
+            e.FormattingApplied = true;
+            return;
+        }
 
-        if (columnName == "CurrentAmount")
+        if (e.Value is not decimal value || e.CellStyle is not { } style)
+            return;
+
+        var column = dataGridCoins.Columns[e.ColumnIndex];
+        var columnName = column.DataPropertyName;
+        if (columnName == nameof(PositionValuation.UnrealizedProfit) && value != 0m)
+            style.BackColor = value > 0m ? Color.LightGreen : Color.LightCoral;
+
+        if (columnName == nameof(PositionValuation.CurrentValue) &&
+            dataGridCoins.Rows[e.RowIndex].DataBoundItem is PositionValuation { TargetProfitPrice: > 0m } row)
         {
-            var row = dataGridCoins.Rows[e.RowIndex];
-            var currentAmount = row.Cells["CurrentAmount"].Value as decimal?;
-            var targetProfitPrice = row.Cells["TargetProfitPrice"].Value as decimal?;
+            // Preserve the existing visual comparison with the raw legacy target.
+            if (value >= row.TargetProfitPrice)
+                style.BackColor = Color.LightGreen;
+            else if (value >= row.TargetProfitPrice * 0.8m)
+                style.BackColor = Color.LightYellow;
+            else
+                style.BackColor = Color.LightCoral;
+        }
 
-            if (currentAmount.HasValue && targetProfitPrice.HasValue && targetProfitPrice > 0)
-            {
-                decimal diffPercentage = (currentAmount.Value - targetProfitPrice.Value) / targetProfitPrice.Value;
-
-                if (currentAmount >= targetProfitPrice)
-                    e.CellStyle.BackColor = Color.LightGreen;
-                else if (diffPercentage >= -0.2m)
-                    e.CellStyle.BackColor = Color.LightYellow;
-                else
-                    e.CellStyle.BackColor = Color.LightCoral;
-            }
+        var magnitude = Math.Abs(value);
+        var isUnitPrice = columnName is nameof(PositionValuation.UnitPriceUsd) or nameof(PositionValuation.AveragePurchaseValue);
+        if ((isUnitPrice && magnitude is > 0m and < 1m) ||
+            (column.DefaultCellStyle.Format == "$ #,0.00" && magnitude is > 0m and < 0.01m))
+        {
+            e.Value = "$ " + DecimalInput.Format(value, CultureInfo.CurrentCulture);
+            e.FormattingApplied = true;
         }
     }
 
-    private void dataGridCoins_ColumnHeaderMouseDoubleClick(object sender, DataGridViewCellMouseEventArgs e)
+    private void dataGridCoins_ColumnHeaderMouseDoubleClick(object? sender, DataGridViewCellMouseEventArgs e)
     {
         if (e.ColumnIndex < 0 || e.ColumnIndex >= dataGridCoins.Columns.Count) return;
 
@@ -101,9 +96,10 @@ public partial class TableCoinsControl : UserControl
 
         if (string.IsNullOrEmpty(columnName)) return;
 
-        var coins = dataGridCoins.DataSource as List<Coin>;
+        if (dataGridCoins.DataSource is not List<PositionValuation> positions) return;
 
-        if (coins == null) return;
+        var property = typeof(PositionValuation).GetProperty(columnName);
+        if (property is null) return;
 
         if (!_columnSortStates.TryGetValue(columnName, out var currentSortOrder))
             currentSortOrder = SortOrder.None;
@@ -113,12 +109,10 @@ public partial class TableCoinsControl : UserControl
 
         _columnSortStates[columnName] = newSortOrder;
 
-        if (descending)
-            coins = coins.OrderByDescending(c => c.GetType().GetProperty(columnName)?.GetValue(c)).ToList();
-        else
-            coins = coins.OrderBy(c => c.GetType().GetProperty(columnName)?.GetValue(c)).ToList();
-
-        UpdateGrid(coins);
+        var sorted = descending
+            ? positions.OrderByDescending(row => property.GetValue(row))
+            : positions.OrderBy(row => property.GetValue(row));
+        UpdateGrid(sorted.ToList());
         dataGridCoins.Columns[e.ColumnIndex].HeaderCell.SortGlyphDirection = newSortOrder;
     }
 }

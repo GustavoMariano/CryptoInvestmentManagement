@@ -1,5 +1,7 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
-using CryptoInvestmentManagement.Domain.CryptoBinanceApi;
+using System.Diagnostics;
+using System.Text.Json;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Services.ApiServices;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Features.Coins;
@@ -10,110 +12,148 @@ namespace CryptoInvestmentManagement.UI.Feature.Coins;
 public class OperationCoins
 {
     private readonly CoinAppService _coinsService;
-    private readonly TableCoinsControl tableCoins;
-    public decimal totalAmountInvested = 0;
-    public decimal totalCurrentValue = 0;
-    public decimal totalTargetProfit = 0;
+    private readonly BinanceApiService _binance = new();
+    private readonly CoinGeckoApiService _coinGecko = new();
+    public TableCoinsControl Table { get; } = new();
 
     public OperationCoins(CoinAppService coinsService)
     {
         _coinsService = coinsService;
-        tableCoins = new TableCoinsControl();
     }
 
-    public void AddCoin()
+    public bool AddCoin()
     {
-        AddCoin form = new("Add Coin");
-        if (form.ShowDialog() == DialogResult.OK)
-        {
-            _coinsService.InsertCoin(form.Coin);
-            LoadGrid();
-        }
+        using var form = new AddCoin("Add Coin");
+        return form.ShowDialog() == DialogResult.OK && form.Coin is { } coin &&
+            _coinsService.InsertCoin(coin);
     }
 
-    public void UpdateCoin()
+    public bool UpdateCoin()
     {
-        int id = tableCoins.GetSelectedId();
+        var id = Table.GetSelectedId();
         if (id == 0)
         {
             MessageBox.Show("Select a crypto to update", "Update Crypto", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-            return;
+            return false;
         }
 
-        AddCoin form = new("Update Crypto")
+        var existing = _coinsService.GetCoinById(id);
+        if (existing is null)
         {
-            Coin = _coinsService.GetCoinById(id)
-        };
-
-        if (form.ShowDialog() == DialogResult.OK)
-        {
-            _coinsService.UpdateCoin(id, form.Coin);
-            LoadGrid();
+            MessageBox.Show("The selected position no longer exists.", "Update Crypto");
+            return true;
         }
+
+        using var form = new AddCoin("Update Crypto", existing);
+        if (form.ShowDialog() != DialogResult.OK || form.Coin is not { } coin)
+            return false;
+
+        if (!_coinsService.UpdateCoin(id, coin))
+            MessageBox.Show("The selected position no longer exists.", "Update Crypto");
+
+        return true;
     }
 
-    public void DeleteCoin()
+    public bool DeleteCoin()
     {
-        int id = tableCoins.GetSelectedId();
+        var id = Table.GetSelectedId();
         if (id == 0)
         {
             MessageBox.Show("Select a crypto to remove", "Remove Crypto", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-            return;
+            return false;
         }
 
-        if (MessageBox.Show($"Are you sure you want to remove the crypto [{_coinsService.GetCoinById(id).Symbol}]?",
-            "Remove Crypto", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
+        var existing = _coinsService.GetCoinById(id);
+        if (existing is null)
         {
-            _coinsService.DeleteCoin(id);
-            LoadGrid();
-        }
-    }
-
-    public UserControl GetTable()
-    {
-        LoadGrid();
-        return tableCoins;
-    }
-
-    private async void LoadGrid()
-    {
-        List<Coin> coins = _coinsService.GetAllCoins();
-        await CalculateCryptoStatistics(coins);
-        tableCoins.UpdateGrid(coins);
-    }
-
-    private async Task CalculateCryptoStatistics(List<Coin> coins)
-    {
-        BinanceApiService binanceApiService = new ();
-        var binanceCoins = await binanceApiService.GetCryptoPricesAsync();
-
-        if (coins.Count > 0)
-        {
-            totalAmountInvested = coins.Sum(coin => coin.AmountInvested);
-            totalCurrentValue = totalAmountInvested + coins.Sum(coin => coin.ProfitValue);
-            totalTargetProfit = coins.Sum(coin => coin.TargetProfitPrice);
+            MessageBox.Show("The selected position no longer exists.", "Remove Crypto");
+            return true;
         }
 
-        foreach (Coin coin in coins)
-        {
-            var binanceCoin = binanceCoins.FirstOrDefault(c => c.Symbol.Equals(
-                $"{coin.Symbol}{(coin.Symbol.Equals("USDT", StringComparison.OrdinalIgnoreCase) ? "USD" : "USDT")}",
-                StringComparison.OrdinalIgnoreCase));
+        if (MessageBox.Show($"Are you sure you want to remove the crypto [{existing.Symbol}]?",
+            "Remove Crypto", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+            return false;
 
-            if (binanceCoin != null)
-                coin.CurrentValueUsd = Convert.ToDecimal(binanceCoin.Price);
-            else
+        if (!_coinsService.DeleteCoin(id))
+            MessageBox.Show("The selected position no longer exists.", "Remove Crypto");
+
+        return true;
+    }
+
+    public async Task<PortfolioSummary> LoadPortfolioAsync(CancellationToken cancellationToken)
+    {
+        var positions = _coinsService.GetAllCoins();
+        var symbols = positions.Select(coin => coin.Symbol?.Trim())
+            .OfType<string>()
+            .Where(symbol => symbol.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var prices = await GetUsdPricesAsync(symbols, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return PortfolioCalculator.Calculate(positions.Select(coin => (
+            coin,
+            prices.TryGetValue(coin.Symbol?.Trim() ?? "", out var price) ? (decimal?)price : null)));
+    }
+
+    private async Task<Dictionary<string, decimal>> GetUsdPricesAsync(string[] symbols, CancellationToken cancellationToken)
+    {
+        var prices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        if (symbols.Length == 0)
+            return prices;
+
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(15));
+        var pairs = await TryGetQuotesAsync(() => _binance.GetPairPricesAsync(budget.Token), [], cancellationToken);
+        var needsTetherRate = symbols.Any(symbol => !pairs.ContainsKey(symbol + "USD") &&
+            (symbol.Equals("USDT", StringComparison.OrdinalIgnoreCase) || pairs.ContainsKey(symbol + "USDT")));
+
+        decimal? tetherUsd = pairs.TryGetValue("USDTUSD", out var rate) ? rate : null;
+        if (tetherUsd is null && needsTetherRate && !budget.IsCancellationRequested)
+            tetherUsd = await TryGetQuotesAsync(() => _coinGecko.GetTetherUsdPriceAsync(budget.Token), null, cancellationToken);
+
+        foreach (var symbol in symbols)
+        {
+            if (pairs.TryGetValue(symbol + "USD", out var directPrice))
+                prices.Add(symbol, directPrice);
+            else if (symbol.Equals("USDT", StringComparison.OrdinalIgnoreCase) && tetherUsd is decimal tetherPrice)
+                prices.Add(symbol, tetherPrice);
+            else if (pairs.TryGetValue(symbol + "USDT", out var usdtPrice) &&
+                     UsdQuote.FromUsdt(usdtPrice, tetherUsd) is decimal convertedPrice)
+                prices.Add(symbol, convertedPrice);
+        }
+
+        var missing = symbols.Where(symbol => !prices.ContainsKey(symbol))
+            .Chunk(CoinGeckoApiService.MaxSymbolsPerRequest);
+        foreach (var batch in missing)
+        {
+            if (budget.IsCancellationRequested)
+                break;
+
+            var fallback = await TryGetQuotesAsync(
+                () => _coinGecko.GetUsdPricesBySymbolAsync(batch, budget.Token), [], cancellationToken);
+            foreach (var symbol in batch)
             {
-                CoinGeckoApiService coinGeckoApiService = new();
-                coin.CurrentValueUsd = await coinGeckoApiService.GetCryptoPriceAsync(coin.Symbol);
+                if (fallback.TryGetValue(symbol, out var price))
+                    prices.TryAdd(symbol, price);
             }
+        }
 
-            coin.ProfitValue = (coin.CurrentValueUsd * (decimal)coin.Quantity) - (coin.AveragePurchaseValue * (decimal)coin.Quantity);
-            coin.ProfitPercentage = Math.Round(((coin.ProfitValue + coin.AmountInvested) * 100) / coin.AmountInvested, 2);
-            coin.CurrentAmount = coin.CurrentValueUsd * coin.Quantity;
+        return prices;
+    }
 
-            if (coins.Count == 1) coin.PortfolioPercentage = 100;
-            if (coins.Count > 1) coin.PortfolioPercentage = Math.Round((coin.AmountInvested * 100) / totalAmountInvested, 2);
+    private static async Task<T> TryGetQuotesAsync<T>(
+        Func<Task<T>> request, T unavailable, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await request();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Trace.TraceWarning("Quote request failed: {0}", exception.GetType().Name);
+            return unavailable;
         }
     }
 
@@ -145,7 +185,7 @@ public class OperationCoins
                         if (dataGridView.Columns[col].DefaultCellStyle.Format == "$ ###,###.00")
                             workSheet.Cells[row + 2, col + 1].Style.Numberformat.Format = "$ ###,###.00";
 
-                        if (dataGridView.Columns[col].DataPropertyName == "ProfitValue")
+                        if (dataGridView.Columns[col].DataPropertyName == nameof(PositionValuation.UnrealizedProfit))
                         {
                             if (dataGridView.Rows[row].Cells[col].Value is decimal profitValue)
                             {

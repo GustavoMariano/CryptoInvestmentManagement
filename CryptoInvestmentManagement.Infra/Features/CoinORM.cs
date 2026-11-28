@@ -1,4 +1,4 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Coins;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryptoInvestmentManagement.Infra.Features;
@@ -78,7 +78,7 @@ public class CoinORM
         }
     }
 
-    public Coin GetById(int id)
+    public Coin? GetById(int id)
     {
         try
         {

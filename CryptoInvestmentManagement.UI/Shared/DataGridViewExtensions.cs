@@ -1,4 +1,6 @@
-﻿namespace CryptoInvestmentManagement.UI.Shared;
+using System.Diagnostics.CodeAnalysis;
+
+namespace CryptoInvestmentManagement.UI.Shared;
 
 public static class DataGridViewExtensions
 {
@@ -56,6 +58,7 @@ public static class DataGridViewExtensions
         };
     }
 
+    [return: MaybeNull]
     public static T SelectedId<T>(this DataGridView grid)
     {
         const int firstLine = 0, firstColumn = 0;

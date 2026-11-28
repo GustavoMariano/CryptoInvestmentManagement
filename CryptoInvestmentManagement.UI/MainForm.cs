@@ -1,3 +1,6 @@
+using System.Globalization;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.UI.Feature.Coins;
 
@@ -5,64 +8,114 @@ namespace CryptoInvestmentManagement.UI;
 
 public partial class MainForm : Form
 {
-    private CoinAppService coinAppService;
-    private OperationCoins operation;
-    private UserControl table;
+    private readonly OperationCoins _operation;
+    private CancellationTokenSource? _refreshCancellation;
 
     public MainForm()
     {
-        coinAppService = new CoinAppService();
-        operation = new OperationCoins(coinAppService);
-        table = operation.GetTable();
         InitializeComponent();
-        ShowGrid();
-    }
-
-    private void ShowGrid()
-    {
-        table.Dock = DockStyle.Fill;
+        _operation = new OperationCoins(new CoinAppService());
+        _operation.Table.Dock = DockStyle.Fill;
         splitContainer.Panel2.Controls.Clear();
-        splitContainer.Panel2.Controls.Add(table);
+        splitContainer.Panel2.Controls.Add(_operation.Table);
     }
 
-    private void buttonAdd_Click(object sender, EventArgs e)
+    protected override async void OnShown(EventArgs e)
     {
-        operation.AddCoin();
+        base.OnShown(e);
+        await RefreshPortfolioAsync();
     }
 
-    private void buttonRemove_Click(object sender, EventArgs e)
+    protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        operation.DeleteCoin();
+        _refreshCancellation?.Cancel();
+        base.OnFormClosed(e);
     }
 
-    private void buttonUpdate_Click(object sender, EventArgs e)
+    private async void buttonAdd_Click(object? sender, EventArgs e) =>
+        await RefreshPortfolioAsync(_operation.AddCoin);
+
+    private async void buttonRemove_Click(object? sender, EventArgs e) =>
+        await RefreshPortfolioAsync(_operation.DeleteCoin);
+
+    private async void buttonUpdate_Click(object? sender, EventArgs e) =>
+        await RefreshPortfolioAsync(_operation.UpdateCoin);
+
+    private void buttonExport_Click(object? sender, EventArgs e)
     {
-        operation.UpdateCoin();
+        var dataGridView = _operation.Table.Controls.OfType<DataGridView>().FirstOrDefault();
+        if (dataGridView is not null)
+            _operation.ExportToXLSX(dataGridView);
+        else
+            MessageBox.Show("The table could not be found for export.");
     }
 
-    private void buttonExport_Click(object sender, EventArgs e)
+    private async void buttonReload_Click(object? sender, EventArgs e) =>
+        await RefreshPortfolioAsync();
+
+    private async Task RefreshPortfolioAsync(Func<bool>? change = null)
     {
-        if (table is UserControl userControl)
+        if (_refreshCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _refreshCancellation = cancellation;
+        SetPortfolioCommandsEnabled(false);
+        try
         {
-            var dataGridView = userControl.Controls.OfType<DataGridView>().FirstOrDefault();
+            if (change is not null && !change())
+                return;
 
-            if (dataGridView != null)
-                operation.ExportToXLSX(dataGridView);
-            else
-                MessageBox.Show("The table could not be found for export.");
+            var portfolio = await _operation.LoadPortfolioAsync(cancellation.Token);
+            if (IsDisposed || Disposing)
+                return;
+
+            _operation.Table.UpdateGrid(portfolio.Positions.ToList());
+            UpdateTotalLabels(portfolio);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Closing the window cancels the in-flight refresh.
+        }
+        catch (Exception exception)
+        {
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, exception.Message, "Unable to update portfolio", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _refreshCancellation = null;
+            if (!IsDisposed && !Disposing)
+                SetPortfolioCommandsEnabled(true);
         }
     }
 
-    private void buttonReload_Click(object sender, EventArgs e)
+    private void SetPortfolioCommandsEnabled(bool enabled)
     {
-        operation.GetTable();
-        UpdateTotalLabels();
+        buttonAdd.Enabled = enabled;
+        buttonRemove.Enabled = enabled;
+        buttonUpdate.Enabled = enabled;
+        buttonReload.Enabled = enabled;
+        buttonExport.Enabled = enabled;
     }
 
-    private void UpdateTotalLabels()
+    private void UpdateTotalLabels(PortfolioSummary portfolio)
     {
-        labelTotal.Text = $"Total Investment: {operation.totalAmountInvested.ToString("C2")}";
-        labelCurrent.Text = $"Current Value: {operation.totalCurrentValue.ToString("C2")}";
-        labelTargetProfit.Text = $"Total Target Profit: {operation.totalTargetProfit.ToString("C2")}";
+        labelTotal.Text = $"Total Investment: {FormatUsd(portfolio.TotalInvested)}";
+        labelCurrent.Text = $"Current Value: {FormatUsd(portfolio.CurrentValue)}";
+        if (portfolio.ValuedPositionCount < portfolio.Positions.Count)
+            labelCurrent.Text += $" ({portfolio.ValuedPositionCount}/{portfolio.Positions.Count} valued)";
+
+        labelTargetProfit.Text = $"Total Target Profit: {FormatUsd(portfolio.TotalLegacyTarget)}";
+    }
+
+    private static string FormatUsd(decimal? amount)
+    {
+        if (amount is not decimal value)
+            return "—";
+
+        return Math.Abs(value) is > 0m and < 0.01m
+            ? $"USD {DecimalInput.Format(value, CultureInfo.CurrentCulture)}"
+            : $"USD {value:N2}";
     }
 }

@@ -1,4 +1,4 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Infra.Features;
 
 namespace CryptoInvestmentManagement.Services.CoinModule;
@@ -32,7 +32,7 @@ public class CoinAppService
         return _repository.GetAllCoins();
     }
 
-    public Coin GetCoinById(int id)
+    public Coin? GetCoinById(int id)
     {
         return _repository.GetById(id);
     }

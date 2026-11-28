@@ -1,80 +1,81 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using System.Globalization;
+using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
 
 namespace CryptoInvestmentManagement.UI.Features.Coins;
 
 public partial class AddCoin : Form
 {
-    private Coin coin;
-    int id = 0;
+    private readonly CultureInfo _inputCulture = CultureInfo.CurrentCulture;
 
-    public AddCoin(string title)
+    public AddCoin(string title, Coin? position = null)
     {
         InitializeComponent();
+        Text = title;
+        labelTitle.Text = title.ToUpper(_inputCulture);
+        Coin = position;
 
-        this.Text = title;
-        labelTitle.Text = title.ToUpper();
+        if (position is null)
+            return;
+
+        textBoxSymbol.Text = position.Symbol;
+        textBoxQuantity.Text = DecimalInput.Format(position.Quantity, _inputCulture);
+        textBoxAmountInvested.Text = DecimalInput.Format(position.AmountInvested, _inputCulture);
+        textBoxTargetProfitPrice.Text = DecimalInput.Format(position.TargetProfitPrice, _inputCulture);
     }
 
-    public Coin Coin
+    public Coin? Coin { get; private set; }
+
+    private void buttonSave_Click(object? sender, EventArgs e)
     {
-        get
+        if (!TryReadNumber(textBoxQuantity, "Quantity", out var quantity) ||
+            !TryReadNumber(textBoxAmountInvested, "Amount Invested", out var amountInvested) ||
+            !TryReadNumber(textBoxTargetProfitPrice, "Target Profit", out var targetProfitPrice, allowEmpty: true))
+            return;
+
+        var position = new Coin(Coin?.Id ?? 0, textBoxSymbol.Text, quantity, amountInvested, targetProfitPrice);
+        var errors = position.Validate();
+        if (errors.Length > 0)
         {
-            return coin;
+            ShowValidationError(errors);
+            return;
         }
-        set
+
+        Coin = position;
+    }
+
+    private bool TryReadNumber(TextBox field, string name, out decimal value, bool allowEmpty = false)
+    {
+        if (allowEmpty && string.IsNullOrWhiteSpace(field.Text))
         {
-            coin = value;
-            id = coin.Id;
-
-            textBoxSymbol.Text = coin.Symbol;
-            textBoxQuantity.Text = coin.Quantity.ToString();
-            textBoxAmountInvested.Text = coin.AmountInvested.ToString();
-            textBoxTargetProfitPrice.Text = coin.TargetProfitPrice.ToString();
+            value = 0m;
+            return true;
         }
+
+        if (DecimalInput.TryParse(field.Text, _inputCulture, out value))
+            return true;
+
+        ShowValidationError($"Enter a valid {name} without thousands separators.");
+        field.Focus();
+        return false;
     }
 
-    private void buttonSave_Click(object sender, EventArgs e)
+    private void ShowValidationError(string message)
     {
-        string symbol = textBoxSymbol.Text;
-        decimal quantity = string.IsNullOrEmpty(textBoxQuantity.Text) ? 0 : Convert.ToDecimal((textBoxQuantity.Text).Replace(",", "."));
-        decimal amountInvested = string.IsNullOrEmpty(textBoxAmountInvested.Text) ? 0 : Convert.ToDecimal((textBoxAmountInvested.Text).Replace(",", "."));
-        decimal targetProfitPrice = string.IsNullOrEmpty(textBoxTargetProfitPrice.Text) ? 0 : Convert.ToDecimal((textBoxTargetProfitPrice.Text).Replace(",", "."));
-
-        Coin = new(id, symbol, quantity, amountInvested, targetProfitPrice);
-
-        string returnValidation = Coin.Validate();
-
-        if (returnValidation != "")
-        {
-            MessageBox.Show(returnValidation.Replace(".", ".\n"), "Atention!", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-            DialogResult = DialogResult.None;
-        }
+        MessageBox.Show(this, message, "Check position", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+        DialogResult = DialogResult.None;
     }
 
-    private void textBoxQuantity_KeyPress(object sender, KeyPressEventArgs e)
+    private void textBoxQuantity_KeyPress(object? sender, KeyPressEventArgs e) => FilterDecimalInput(e);
+    private void textBoxAmountInvested_KeyPress(object? sender, KeyPressEventArgs e) => FilterDecimalInput(e);
+    private void textBoxTargetProfitPercentage_KeyPress(object? sender, KeyPressEventArgs e) => FilterDecimalInput(e);
+
+    private void FilterDecimalInput(KeyPressEventArgs e)
     {
-        if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != '.')
-            e.Handled = true;
-
-        if (e.KeyChar == '.' && textBoxQuantity.Text.Contains("."))
-            e.Handled = true;
-    }
-
-    private void textBoxAmountInvested_KeyPress(object sender, KeyPressEventArgs e)
-    {
-        if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != '.')
-            e.Handled = true;
-
-        if (e.KeyChar == '.' && textBoxAmountInvested.Text.Contains("."))
-            e.Handled = true;
-    }
-
-    private void textBoxTargetProfitPercentage_KeyPress(object sender, KeyPressEventArgs e)
-    {
-        if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != '.')
-            e.Handled = true;
-
-        if (e.KeyChar == '.' && textBoxQuantity.Text.Contains("."))
+        var format = _inputCulture.NumberFormat;
+        if (!char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar) &&
+            !format.NumberDecimalSeparator.Contains(e.KeyChar) &&
+            !format.NegativeSign.Contains(e.KeyChar) && !format.PositiveSign.Contains(e.KeyChar))
             e.Handled = true;
     }
 }
