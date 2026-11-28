@@ -24,7 +24,7 @@ public sealed class WalletMigrationTests
         Assert.Empty(second.Service.GetAllCoins());
         Assert.Empty(first.StagingFiles);
         using var connection = TemporaryWallet.Open(first.DatabasePath, SqliteOpenMode.ReadOnly);
-        Assert.Equal(1L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
+        Assert.Equal(3L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
         Assert.Equal(0x43494D32L, TemporaryWallet.Scalar(connection, "PRAGMA application_id"));
         Assert.Equal(1L, TemporaryWallet.Scalar(connection, "SELECT strict FROM pragma_table_list WHERE name = 'TB_CRYPTO_COINS'"));
     }

@@ -1,6 +1,8 @@
 using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Infra.Cache;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.CoinModule;
+using CryptoInvestmentManagement.Services.MarketData;
 using Microsoft.Data.Sqlite;
 
 namespace CryptoInvestmentManagement.UI;
@@ -34,14 +36,26 @@ internal static class Program
             return;
         }
 
-        Application.Run(new MainForm(service));
+        var cachePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CryptoInvestmentManagement", "Cache", "market-binance-v1.db");
+        using var http = new HttpClient(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            AllowAutoRedirect = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All
+        })
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/2.0");
+        Application.Run(new MainForm(service, new MarketQuoteService(http, new MarketQuoteCache(cachePath))));
     }
 
     private static bool PrepareWallet(WalletDatabase wallet)
     {
         if (wallet.Exists)
         {
-            wallet.ValidateCurrent();
+            wallet.ValidateOrUpgrade();
             return true;
         }
 

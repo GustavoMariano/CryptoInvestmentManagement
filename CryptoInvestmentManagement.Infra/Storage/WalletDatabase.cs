@@ -37,12 +37,35 @@ public sealed class WalletDatabase
         ReadSource(DatabasePath);
     }
 
+    public void ValidateOrUpgrade()
+    {
+        RequireExistingFile(DatabasePath);
+        using var access = AcquireAccess();
+        using (var source = Open(DatabasePath, SqliteOpenMode.ReadOnly))
+        using (var snapshot = source.BeginTransaction(deferred: true))
+        {
+            if (WalletSchema.CheckSchema(source, snapshot, legacy: false, allowPrevious: true).Version == WalletSchema.CurrentVersion)
+            {
+                WalletSchema.Read(source, snapshot);
+                return;
+            }
+        }
+
+        using var target = Open(DatabasePath, SqliteOpenMode.ReadWrite);
+        using var transaction = target.BeginTransaction(deferred: false);
+        if (WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true).Version != WalletSchema.CurrentVersion)
+            WalletSchema.Upgrade(target, transaction);
+        else
+            WalletSchema.Read(target, transaction);
+        transaction.Commit();
+    }
+
     public void InitializeNew()
     {
         using var access = AcquireAccess(createDirectory: true);
         if (Exists)
         {
-            ReadSource(DatabasePath);
+            ReadSource(DatabasePath, allowPrevious: true);
             return;
         }
 
@@ -74,7 +97,7 @@ public sealed class WalletDatabase
             journalMode.CommandText = "PRAGMA journal_mode = DELETE";
             if (!string.Equals(journalMode.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("The SQLite backup could not be finalized as a standalone file.");
-        });
+        }, allowPrevious: true);
     }
 
     public void RestoreBackup(string backupPath)
@@ -84,7 +107,7 @@ public sealed class WalletDatabase
         using var access = AcquireAccess(createDirectory: true);
         // The backup itself must remain read-only, including when Windows opens it through another hard link.
         using var protectBackup = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var snapshot = ReadSource(backup);
+        var snapshot = ReadSource(backup, allowPrevious: true);
 
         if (!Exists)
         {
@@ -94,10 +117,13 @@ public sealed class WalletDatabase
 
         using var target = Open(DatabasePath, SqliteOpenMode.ReadWrite);
         using var transaction = target.BeginTransaction(deferred: false);
+        var layout = WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true);
+        if (layout.Version != WalletSchema.CurrentVersion)
+            WalletSchema.Upgrade(target, transaction);
         var previous = WalletSchema.Read(target, transaction);
         if (!SameContents(previous, snapshot))
         {
-            WalletSchema.Write(target, transaction, snapshot);
+            WalletSchema.Write(target, transaction, snapshot, previous.HasHistoricalColumn);
             if (!SameContents(WalletSchema.Read(target, transaction), snapshot))
                 throw new InvalidDataException("The restored data does not match the validated backup.");
         }
@@ -113,7 +139,7 @@ public sealed class WalletDatabase
             context.Database.OpenConnection();
             var connection = (SqliteConnection)context.Database.GetDbConnection();
             DisableTrustedSchema(connection);
-            WalletSchema.CheckSchema(connection, transaction: null, legacy: false);
+            WalletSchema.CheckSchema(connection, transaction: null, legacy: false, allowPrevious: true);
             return context;
         }
         catch
@@ -142,13 +168,15 @@ public sealed class WalletDatabase
         PromoteStagingFile(path, staging =>
         {
             using var transaction = staging.BeginTransaction(deferred: false);
-            WalletSchema.Create(staging, transaction);
+            var retainHistoricalColumn = snapshot?.HasHistoricalColumn == true;
+            WalletSchema.Create(staging, transaction, retainHistoricalColumn);
             if (snapshot is not null)
-                WalletSchema.Write(staging, transaction, snapshot);
+                WalletSchema.Write(staging, transaction, snapshot, retainHistoricalColumn);
             transaction.Commit();
         }, snapshot);
 
-    private static void PromoteStagingFile(string destination, Action<SqliteConnection> populate, WalletSnapshot? expected = null)
+    private static void PromoteStagingFile(string destination, Action<SqliteConnection> populate,
+        WalletSnapshot? expected = null, bool allowPrevious = false)
     {
         RequireNewDestination(destination);
         var path = Path.Combine(Path.GetDirectoryName(destination)!, $".cim-{Guid.NewGuid():N}.partial");
@@ -162,7 +190,7 @@ public sealed class WalletDatabase
             using (var staging = Open(path, SqliteOpenMode.ReadWrite))
                 populate(staging);
 
-            var actual = ReadSource(path);
+            var actual = ReadSource(path, allowPrevious: allowPrevious);
             if (expected is not null && !SameContents(actual, expected))
                 throw new InvalidDataException("The staged wallet does not match the source data.");
 
@@ -186,11 +214,11 @@ public sealed class WalletDatabase
         }
     }
 
-    private static WalletSnapshot ReadSource(string path, bool legacy = false)
+    private static WalletSnapshot ReadSource(string path, bool legacy = false, bool allowPrevious = false)
     {
         using var connection = Open(path, SqliteOpenMode.ReadOnly);
         using var transaction = connection.BeginTransaction(deferred: true);
-        return WalletSchema.Read(connection, transaction, legacy);
+        return WalletSchema.Read(connection, transaction, legacy, allowPrevious);
     }
 
     private static bool SameContents(WalletSnapshot left, WalletSnapshot right) =>

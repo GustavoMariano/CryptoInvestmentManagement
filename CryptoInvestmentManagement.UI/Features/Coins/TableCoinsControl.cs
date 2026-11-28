@@ -1,6 +1,7 @@
 using System.Globalization;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Portfolio;
+using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.UI.Shared;
 
 namespace CryptoInvestmentManagement.UI;
@@ -16,32 +17,49 @@ public partial class TableCoinsControl : UserControl
         dataGridCoins.ConfigureTableReadOnly();
         dataGridCoins.Columns.AddRange(GetColumns());
         dataGridCoins.CellFormatting += DataGridCoins_CellFormatting;
+        dataGridCoins.CellToolTipTextNeeded += (_, args) =>
+        {
+            if (args.RowIndex >= 0 && dataGridCoins.Columns["QuoteState"] is { } quoteColumn &&
+                args.ColumnIndex == quoteColumn.Index &&
+                dataGridCoins.Rows[args.RowIndex].DataBoundItem is PortfolioGridRow row)
+                args.ToolTipText = row.QuoteDetail;
+        };
     }
 
     public static DataGridViewColumn[] GetColumns()
     {
         var columns = new DataGridViewColumn[]
         {
-            new DataGridViewTextBoxColumn { Name = "Id", DataPropertyName = nameof(PositionValuation.Id), HeaderText = "Id", Visible = false, Width = 0},
-            new DataGridViewTextBoxColumn { Name = "PortfolioPercentage", DataPropertyName = nameof(PositionValuation.InvestedWeightPercentage), HeaderText = "% Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells},
-            new DataGridViewTextBoxColumn { Name = "Symbol", DataPropertyName = nameof(PositionValuation.Symbol), HeaderText = "Crypto"},
-            new DataGridViewTextBoxColumn { Name = "Quantity", DataPropertyName = nameof(PositionValuation.Quantity), HeaderText = "Quantity"},
-            new DataGridViewTextBoxColumn { Name = "CurrentValueUsd", DataPropertyName = nameof(PositionValuation.UnitPriceUsd), HeaderText = "Current Value USD", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "AveragePurchaseValue", DataPropertyName = nameof(PositionValuation.AveragePurchaseValue), HeaderText = "Average Purchase Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "AmountInvested", DataPropertyName = nameof(PositionValuation.AmountInvested), HeaderText = "Amount Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "ProfitValue", DataPropertyName = nameof(PositionValuation.UnrealizedProfit), HeaderText = "Profit Value", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "TargetProfitPrice", DataPropertyName = nameof(PositionValuation.TargetProfitPrice), HeaderText = "Target Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "CurrentAmount", DataPropertyName = nameof(PositionValuation.CurrentValue), HeaderText = "Current Amount", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
-            new DataGridViewTextBoxColumn { Name = "ProfitPercentage", DataPropertyName = nameof(PositionValuation.ReturnPercentage), HeaderText = "% Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells}
+            new DataGridViewTextBoxColumn { Name = "Id", DataPropertyName = nameof(PortfolioGridRow.Id), HeaderText = "Id", Visible = false, Width = 0},
+            new DataGridViewTextBoxColumn { Name = "PortfolioPercentage", DataPropertyName = nameof(PortfolioGridRow.InvestedWeightPercentage), HeaderText = "% Invested", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells},
+            new DataGridViewTextBoxColumn { Name = "Symbol", DataPropertyName = nameof(PortfolioGridRow.Symbol), HeaderText = "Crypto"},
+            new DataGridViewTextBoxColumn { Name = "Quantity", DataPropertyName = nameof(PortfolioGridRow.Quantity), HeaderText = "Quantity"},
+            new DataGridViewTextBoxColumn { Name = "CurrentValueUsd", DataPropertyName = nameof(PortfolioGridRow.UnitPrice), HeaderText = "Unit Price (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "AveragePurchaseValue", DataPropertyName = nameof(PortfolioGridRow.AveragePurchaseValue), HeaderText = "Average Purchase Value (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "AmountInvested", DataPropertyName = nameof(PortfolioGridRow.AmountInvested), HeaderText = "Amount Invested (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "ProfitValue", DataPropertyName = nameof(PortfolioGridRow.UnrealizedProfit), HeaderText = "Profit Value (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "TargetProfitPrice", DataPropertyName = nameof(PortfolioGridRow.TargetProfitPrice), HeaderText = "Target Profit (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "CurrentAmount", DataPropertyName = nameof(PortfolioGridRow.CurrentValue), HeaderText = "Current Amount (USD)", DefaultCellStyle = new DataGridViewCellStyle { Format = "$ #,0.00" }},
+            new DataGridViewTextBoxColumn { Name = "QuoteState", DataPropertyName = nameof(PortfolioGridRow.QuoteState), HeaderText = "Quote", AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells },
+            new DataGridViewTextBoxColumn { Name = "ProfitPercentage", DataPropertyName = nameof(PortfolioGridRow.ReturnPercentage), HeaderText = "% Profit", DefaultCellStyle = new DataGridViewCellStyle { Format = "0.##'%'" }, AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells}
         };
 
         return columns;
     }
 
-    public void UpdateGrid(List<PositionValuation> positions)
+    internal void UpdateGrid(PortfolioSummary portfolio, MarketSnapshot snapshot) =>
+        BindRows(portfolio.Positions.Select(row => new PortfolioGridRow(row, snapshot.ForSymbol(row.Symbol))).ToList());
+
+    private void BindRows(List<PortfolioGridRow> positions)
     {
+        var selected = GetSelectedId();
         dataGridCoins.DataSource = null;
         dataGridCoins.DataSource = positions;
+        foreach (DataGridViewRow row in dataGridCoins.Rows)
+        {
+            if (row.DataBoundItem is PortfolioGridRow position && position.Id == selected)
+                row.Selected = true;
+        }
     }
 
     internal int GetSelectedId() => dataGridCoins.SelectedId<int>();
@@ -63,23 +81,24 @@ public partial class TableCoinsControl : UserControl
 
         var column = dataGridCoins.Columns[e.ColumnIndex];
         var columnName = column.DataPropertyName;
-        if (columnName == nameof(PositionValuation.UnrealizedProfit) && value != 0m)
+        if (columnName == nameof(PortfolioGridRow.UnrealizedProfit) && value != 0m)
             style.BackColor = value > 0m ? Color.LightGreen : Color.LightCoral;
 
-        if (columnName == nameof(PositionValuation.CurrentValue) &&
-            dataGridCoins.Rows[e.RowIndex].DataBoundItem is PositionValuation { TargetProfitPrice: > 0m } row)
+        if (columnName == nameof(PortfolioGridRow.CurrentValue) &&
+            dataGridCoins.Rows[e.RowIndex].DataBoundItem is PortfolioGridRow { TargetProfitPrice: decimal target } &&
+            target > 0m)
         {
             // Preserve the existing visual comparison with the raw legacy target.
-            if (value >= row.TargetProfitPrice)
+            if (value >= target)
                 style.BackColor = Color.LightGreen;
-            else if (value >= row.TargetProfitPrice * 0.8m)
+            else if (value >= target * 0.8m)
                 style.BackColor = Color.LightYellow;
             else
                 style.BackColor = Color.LightCoral;
         }
 
         var magnitude = Math.Abs(value);
-        var isUnitPrice = columnName is nameof(PositionValuation.UnitPriceUsd) or nameof(PositionValuation.AveragePurchaseValue);
+        var isUnitPrice = columnName is nameof(PortfolioGridRow.UnitPrice) or nameof(PortfolioGridRow.AveragePurchaseValue);
         if ((isUnitPrice && magnitude is > 0m and < 1m) ||
             (column.DefaultCellStyle.Format == "$ #,0.00" && magnitude is > 0m and < 0.01m))
         {
@@ -96,9 +115,9 @@ public partial class TableCoinsControl : UserControl
 
         if (string.IsNullOrEmpty(columnName)) return;
 
-        if (dataGridCoins.DataSource is not List<PositionValuation> positions) return;
+        if (dataGridCoins.DataSource is not List<PortfolioGridRow> positions) return;
 
-        var property = typeof(PositionValuation).GetProperty(columnName);
+        var property = typeof(PortfolioGridRow).GetProperty(columnName);
         if (property is null) return;
 
         if (!_columnSortStates.TryGetValue(columnName, out var currentSortOrder))
@@ -112,7 +131,7 @@ public partial class TableCoinsControl : UserControl
         var sorted = descending
             ? positions.OrderByDescending(row => property.GetValue(row))
             : positions.OrderBy(row => property.GetValue(row));
-        UpdateGrid(sorted.ToList());
+        BindRows(sorted.ToList());
         dataGridCoins.Columns[e.ColumnIndex].HeaderCell.SortGlyphDirection = newSortOrder;
     }
 }
