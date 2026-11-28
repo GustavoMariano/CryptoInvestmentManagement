@@ -21,6 +21,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "4.1 - ORM", "4.1 - ORM", "{
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoInvestmentManagement.Infra", "CryptoInvestmentManagement.Infra\CryptoInvestmentManagement.Infra.csproj", "{32E062F1-B7C1-4E86-9327-A901F061784E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "5 - Tests", "5 - Tests", "{67A3EEEA-81AB-4027-B484-F7C2894018F5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoInvestmentManagement.Tests", "CryptoInvestmentManagement.Tests\CryptoInvestmentManagement.Tests.csproj", "{6535AEBD-5DDC-4CE0-8481-ABEDBB879591}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,6 +47,10 @@ Global
 		{32E062F1-B7C1-4E86-9327-A901F061784E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{32E062F1-B7C1-4E86-9327-A901F061784E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{32E062F1-B7C1-4E86-9327-A901F061784E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6535AEBD-5DDC-4CE0-8481-ABEDBB879591}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6535AEBD-5DDC-4CE0-8481-ABEDBB879591}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6535AEBD-5DDC-4CE0-8481-ABEDBB879591}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6535AEBD-5DDC-4CE0-8481-ABEDBB879591}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -53,6 +61,7 @@ Global
 		{47D86174-9220-4447-93C1-B82A3869773B} = {1813CE91-0207-4CBA-85EF-92CEE7A9A9B0}
 		{DE1153AF-FEF4-4E8B-84EF-D1FCB43FB0D3} = {C59C3B23-188F-4DA5-BEBD-2F4DCEC7EB00}
 		{32E062F1-B7C1-4E86-9327-A901F061784E} = {DE1153AF-FEF4-4E8B-84EF-D1FCB43FB0D3}
+		{6535AEBD-5DDC-4CE0-8481-ABEDBB879591} = {67A3EEEA-81AB-4027-B484-F7C2894018F5}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {D9BBB1C7-5194-49CB-9D9E-9776AC07DE8A}
