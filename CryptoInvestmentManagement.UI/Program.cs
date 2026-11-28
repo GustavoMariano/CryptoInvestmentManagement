@@ -1,9 +1,14 @@
-using CryptoInvestmentManagement.Infra.Features;
 using CryptoInvestmentManagement.Infra.Cache;
+using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Infra.Files;
+using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.CoinModule;
+using CryptoInvestmentManagement.Services.Export;
 using CryptoInvestmentManagement.Services.MarketData;
-using Microsoft.Data.Sqlite;
+using CryptoInvestmentManagement.Services.Portfolio;
+using CryptoInvestmentManagement.UI.Shared;
 
 namespace CryptoInvestmentManagement.UI;
 
@@ -13,42 +18,35 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        CoinAppService service;
+        LocalDiagnosticLog? diagnostics = null;
         try
         {
-            var wallet = new WalletDatabase(WalletDatabase.DefaultPath);
+            var root = LocalPaths.Root;
+            diagnostics = new LocalDiagnosticLog(Path.Combine(root, "Logs"));
+            var wallet = new WalletDatabase(WalletDatabase.DefaultPath, diagnostics);
             if (!PrepareWallet(wallet))
                 return;
-            service = new CoinAppService(new CoinORM(wallet));
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-                                               or SqliteException or InvalidOperationException or ArgumentException)
-        {
-            var detail = exception switch
-            {
-                InvalidDataException => exception.Message,
-                SqliteException { SqliteErrorCode: SQLitePCL.raw.SQLITE_CORRUPT or SQLitePCL.raw.SQLITE_NOTADB }
-                    => "SQLite reported an invalid or damaged wallet file.",
-                _ => "Check the file and folder permissions and close other applications using the wallet."
-            };
-            MessageBox.Show($"CIM could not open the wallet. {detail}",
-                "CIM wallet", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
-        }
 
-        var cachePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CryptoInvestmentManagement", "Cache", "market-binance-v1.db");
-        using var http = new HttpClient(new SocketsHttpHandler
+            var coins = new CoinAppService(new CoinORM(wallet));
+            var cache = new MarketQuoteCache(Path.Combine(root, "Cache", "market-binance-v1.db"));
+            var settings = new LocalSettingsStore(Path.Combine(root, "Settings", "settings.json"));
+            using var http = new HttpClient(new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+                AllowAutoRedirect = false,
+                AutomaticDecompression = System.Net.DecompressionMethods.All
+            })
+            {
+                Timeout = Timeout.InfiniteTimeSpan
+            };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/2.0");
+            var portfolio = new PortfolioService(coins, new MarketQuoteService(http, cache));
+            Application.Run(new MainForm(coins, portfolio, new PortfolioExporter(), settings, diagnostics));
+        }
+        catch (Exception error)
         {
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            AllowAutoRedirect = false,
-            AutomaticDecompression = System.Net.DecompressionMethods.All
-        })
-        {
-            Timeout = Timeout.InfiniteTimeSpan
-        };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/2.0");
-        Application.Run(new MainForm(service, new MarketQuoteService(http, new MarketQuoteCache(cachePath))));
+            ErrorDialog.Show(null, "CIM could not start", error, diagnostics, DiagnosticEvent.WalletStartup);
+        }
     }
 
     private static bool PrepareWallet(WalletDatabase wallet)

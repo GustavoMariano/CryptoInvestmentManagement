@@ -19,13 +19,7 @@ internal sealed record PortfolioGridRow(PositionValuation Position, QuoteStatus 
     public decimal? CurrentValue => Position.CurrentValue;
     public decimal? UnrealizedProfit => Position.UnrealizedProfit;
 
-    public string QuoteState => Quote.Price is not null ? Quote.Availability.ToString() : Quote.Error switch
-    {
-        MarketError.Ambiguous => "Ambiguous Binance pair",
-        MarketError.MissingPair => "No Binance pair",
-        MarketError.ConversionUnavailable => "USD rate unavailable",
-        _ => "Unavailable"
-    };
+    public string QuoteState => Quote.DisplayState;
 
     public string QuoteDetail
     {

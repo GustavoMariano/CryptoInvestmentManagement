@@ -17,6 +17,14 @@ public sealed record MarketFailure(MarketError Error, HttpStatusCode? Status = n
 public sealed record QuoteStatus(MarketPrice? Price, QuoteAvailability Availability, MarketError? Error = null)
 {
     public static QuoteStatus Unavailable { get; } = new(null, QuoteAvailability.Unavailable);
+
+    public string DisplayState => Price is not null ? Availability.ToString() : Error switch
+    {
+        MarketError.Ambiguous => "Ambiguous Binance pair",
+        MarketError.MissingPair => "No Binance pair",
+        MarketError.ConversionUnavailable => "USD rate unavailable",
+        _ => "Unavailable"
+    };
 }
 
 public sealed record MarketSnapshot(IReadOnlyDictionary<string, QuoteStatus> Quotes, MarketUpdateState UpdateState,

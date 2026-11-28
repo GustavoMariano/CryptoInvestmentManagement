@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Infra.Files;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,25 +9,18 @@ namespace CryptoInvestmentManagement.Infra.Storage;
 public sealed class WalletDatabase
 {
     private readonly DbContextOptions<CryptoInvestmentManagementDBContext> _options;
+    private readonly LocalDiagnosticLog? _diagnostics;
 
-    public WalletDatabase(string databasePath)
+    public WalletDatabase(string databasePath, LocalDiagnosticLog? diagnostics = null)
     {
         DatabasePath = NormalizeFilePath(databasePath);
+        _diagnostics = diagnostics;
         _options = new DbContextOptionsBuilder<CryptoInvestmentManagementDBContext>()
             .UseSqlite(ConnectionString(DatabasePath, SqliteOpenMode.ReadWrite))
             .Options;
     }
 
-    public static string DefaultPath
-    {
-        get
-        {
-            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (string.IsNullOrWhiteSpace(local))
-                throw new InvalidOperationException("Local application data is not available.");
-            return Path.Combine(local, "CryptoInvestmentManagement", "Data", "CIM.db");
-        }
-    }
+    public static string DefaultPath => Path.Combine(LocalPaths.Root, "Data", "CIM.db");
 
     public string DatabasePath { get; }
     public bool Exists => FileExists(DatabasePath);
@@ -83,7 +78,10 @@ public sealed class WalletDatabase
         CreateWallet(DatabasePath, snapshot);
     }
 
-    public void CreateBackup(string destinationPath)
+    public void CreateBackup(string destinationPath) =>
+        RunMaintenance(DiagnosticEvent.Backup, () => Backup(destinationPath));
+
+    private void Backup(string destinationPath)
     {
         var destination = DistinctPath(destinationPath);
         RequireExistingFile(DatabasePath);
@@ -100,7 +98,10 @@ public sealed class WalletDatabase
         }, allowPrevious: true);
     }
 
-    public void RestoreBackup(string backupPath)
+    public void RestoreBackup(string backupPath) =>
+        RunMaintenance(DiagnosticEvent.Restore, () => Restore(backupPath));
+
+    private void Restore(string backupPath)
     {
         var backup = DistinctPath(backupPath);
         RequireExistingFile(backup);
@@ -128,6 +129,19 @@ public sealed class WalletDatabase
                 throw new InvalidDataException("The restored data does not match the validated backup.");
         }
         transaction.Commit();
+    }
+
+    private void RunMaintenance(DiagnosticEvent operation, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error)
+        {
+            _diagnostics?.TryWrite(operation, error);
+            throw;
+        }
     }
 
     internal CryptoInvestmentManagementDBContext CreateContext()
