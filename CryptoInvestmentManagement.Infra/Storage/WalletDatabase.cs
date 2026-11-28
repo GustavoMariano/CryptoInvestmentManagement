@@ -1,0 +1,274 @@
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+namespace CryptoInvestmentManagement.Infra.Storage;
+
+public sealed class WalletDatabase
+{
+    private readonly DbContextOptions<CryptoInvestmentManagementDBContext> _options;
+
+    public WalletDatabase(string databasePath)
+    {
+        DatabasePath = NormalizeFilePath(databasePath);
+        _options = new DbContextOptionsBuilder<CryptoInvestmentManagementDBContext>()
+            .UseSqlite(ConnectionString(DatabasePath, SqliteOpenMode.ReadWrite))
+            .Options;
+    }
+
+    public static string DefaultPath
+    {
+        get
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(local))
+                throw new InvalidOperationException("Local application data is not available.");
+            return Path.Combine(local, "CryptoInvestmentManagement", "Data", "CIM.db");
+        }
+    }
+
+    public string DatabasePath { get; }
+    public bool Exists => FileExists(DatabasePath);
+
+    public void ValidateCurrent()
+    {
+        RequireExistingFile(DatabasePath);
+        using var access = AcquireAccess();
+        ReadSource(DatabasePath);
+    }
+
+    public void InitializeNew()
+    {
+        using var access = AcquireAccess(createDirectory: true);
+        if (Exists)
+        {
+            ReadSource(DatabasePath);
+            return;
+        }
+
+        CreateWallet(DatabasePath);
+    }
+
+    public void ImportLegacy(string sourcePath)
+    {
+        var source = DistinctPath(sourcePath);
+        RequireExistingFile(source);
+        using var access = AcquireAccess(createDirectory: true);
+        RequireNewDestination(DatabasePath);
+
+        var snapshot = ReadSource(source, legacy: true);
+        CreateWallet(DatabasePath, snapshot);
+    }
+
+    public void CreateBackup(string destinationPath)
+    {
+        var destination = DistinctPath(destinationPath);
+        RequireExistingFile(DatabasePath);
+        RequireNewDestination(destination);
+        using var access = AcquireAccess();
+        using var source = Open(DatabasePath, SqliteOpenMode.ReadOnly);
+        PromoteStagingFile(destination, staging =>
+        {
+            source.BackupDatabase(staging);
+            using var journalMode = staging.CreateCommand();
+            journalMode.CommandText = "PRAGMA journal_mode = DELETE";
+            if (!string.Equals(journalMode.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("The SQLite backup could not be finalized as a standalone file.");
+        });
+    }
+
+    public void RestoreBackup(string backupPath)
+    {
+        var backup = DistinctPath(backupPath);
+        RequireExistingFile(backup);
+        using var access = AcquireAccess(createDirectory: true);
+        // The backup itself must remain read-only, including when Windows opens it through another hard link.
+        using var protectBackup = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var snapshot = ReadSource(backup);
+
+        if (!Exists)
+        {
+            CreateWallet(DatabasePath, snapshot);
+            return;
+        }
+
+        using var target = Open(DatabasePath, SqliteOpenMode.ReadWrite);
+        using var transaction = target.BeginTransaction(deferred: false);
+        var previous = WalletSchema.Read(target, transaction);
+        if (!SameContents(previous, snapshot))
+        {
+            WalletSchema.Write(target, transaction, snapshot);
+            if (!SameContents(WalletSchema.Read(target, transaction), snapshot))
+                throw new InvalidDataException("The restored data does not match the validated backup.");
+        }
+        transaction.Commit();
+    }
+
+    internal CryptoInvestmentManagementDBContext CreateContext()
+    {
+        RequireExistingFile(DatabasePath);
+        var context = new CryptoInvestmentManagementDBContext(_options);
+        try
+        {
+            context.Database.OpenConnection();
+            var connection = (SqliteConnection)context.Database.GetDbConnection();
+            DisableTrustedSchema(connection);
+            WalletSchema.CheckSchema(connection, transaction: null, legacy: false);
+            return context;
+        }
+        catch
+        {
+            context.Dispose();
+            throw;
+        }
+    }
+
+    internal FileStream AcquireAccess(bool createDirectory = false)
+    {
+        if (createDirectory)
+            Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
+
+        try
+        {
+            return File.Open(DatabasePath + ".cim-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception)
+        {
+            throw new IOException("The wallet is in use or its directory is unavailable.", exception);
+        }
+    }
+
+    private static void CreateWallet(string path, WalletSnapshot? snapshot = null) =>
+        PromoteStagingFile(path, staging =>
+        {
+            using var transaction = staging.BeginTransaction(deferred: false);
+            WalletSchema.Create(staging, transaction);
+            if (snapshot is not null)
+                WalletSchema.Write(staging, transaction, snapshot);
+            transaction.Commit();
+        }, snapshot);
+
+    private static void PromoteStagingFile(string destination, Action<SqliteConnection> populate, WalletSnapshot? expected = null)
+    {
+        RequireNewDestination(destination);
+        var path = Path.Combine(Path.GetDirectoryName(destination)!, $".cim-{Guid.NewGuid():N}.partial");
+        using (File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            // Reserve an owned staging file beside the destination for an atomic, non-overwriting rename.
+        }
+
+        try
+        {
+            using (var staging = Open(path, SqliteOpenMode.ReadWrite))
+                populate(staging);
+
+            var actual = ReadSource(path);
+            if (expected is not null && !SameContents(actual, expected))
+                throw new InvalidDataException("The staged wallet does not match the source data.");
+
+            RequireNewDestination(destination);
+            File.Move(path, destination, overwrite: false);
+        }
+        catch
+        {
+            foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })
+            {
+                try
+                {
+                    File.Delete(path + suffix);
+                }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+                {
+                    Trace.TraceWarning("Could not remove a temporary wallet file: {0}", cleanup.GetType().Name);
+                }
+            }
+            throw;
+        }
+    }
+
+    private static WalletSnapshot ReadSource(string path, bool legacy = false)
+    {
+        using var connection = Open(path, SqliteOpenMode.ReadOnly);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        return WalletSchema.Read(connection, transaction, legacy);
+    }
+
+    private static bool SameContents(WalletSnapshot left, WalletSnapshot right) =>
+        left.Sequence == right.Sequence && left.Positions.SequenceEqual(right.Positions);
+
+    private static SqliteConnection Open(string path, SqliteOpenMode mode)
+    {
+        var connection = new SqliteConnection(ConnectionString(path, mode));
+        try
+        {
+            connection.Open();
+            DisableTrustedSchema(connection);
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    private static void DisableTrustedSchema(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA trusted_schema = OFF";
+        command.ExecuteNonQuery();
+    }
+
+    private static string ConnectionString(string path, SqliteOpenMode mode) =>
+        new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 2 }.ToString();
+
+    private string DistinctPath(string path)
+    {
+        var normalized = NormalizeFilePath(path);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(normalized, DatabasePath, comparison))
+            throw new ArgumentException("Choose a different file from the active wallet.", nameof(path));
+        return normalized;
+    }
+
+    private static string NormalizeFilePath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!Path.IsPathFullyQualified(path) || Path.GetFileName(path).Length == 0)
+            throw new ArgumentException("Supply an absolute path to a wallet file.", nameof(path));
+        return Path.GetFullPath(path);
+    }
+
+    private static void RequireExistingFile(string path)
+    {
+        if (!FileExists(path))
+            throw new FileNotFoundException("The wallet file could not be found.", path);
+    }
+
+    private static void RequireNewDestination(string path)
+    {
+        if (FileExists(path))
+            throw new IOException("The destination file already exists.");
+        if (FileExists(path + "-wal") || FileExists(path + "-shm") || FileExists(path + "-journal"))
+            throw new IOException("The destination has SQLite recovery files. Preserve them and choose a different location.");
+    }
+
+    private static bool FileExists(string path)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                throw new IOException("Choose a regular wallet file, without a file link.");
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+}

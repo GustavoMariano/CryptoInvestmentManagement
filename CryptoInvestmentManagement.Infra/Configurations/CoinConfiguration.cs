@@ -1,22 +1,23 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Infra.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace CryptoInvestmentManagement.Infra.Configurations;
 
-public class CoinConfiguration : IEntityTypeConfiguration<Coin>
+public sealed class CoinConfiguration : IEntityTypeConfiguration<Coin>
 {
     public void Configure(EntityTypeBuilder<Coin> builder)
     {
-        builder.ToTable("TB_CRYPTO_COINS");
+        builder.ToTable(WalletSchema.TableName);
+        builder.HasKey(coin => coin.Id);
+        builder.Property(coin => coin.Id).ValueGeneratedOnAdd();
+        builder.Property(coin => coin.Symbol).HasColumnType("TEXT").IsRequired();
 
-        builder.HasKey(p => p.Id);
+        builder.Property(coin => coin.Quantity).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
+        builder.Property(coin => coin.AmountInvested).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
+        builder.Property(coin => coin.TargetProfitPrice).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
 
-        builder.Property(p => p.Symbol).HasColumnType("VARCHAR(50)").IsRequired(true);
-        builder.Property(p => p.Quantity).HasColumnType("NUMERIC").IsRequired(true);
-        builder.Property(p => p.AmountInvested).HasColumnType("REAL").IsRequired(true);
-        builder.Property(p => p.TargetProfitPrice).HasColumnType("REAL").HasDefaultValue(0);
-
-        builder.Ignore(p => p.AveragePurchaseValue);
+        builder.Ignore(coin => coin.AveragePurchaseValue);
     }
 }

@@ -65,8 +65,7 @@ public static class DataGridViewExtensions
         if (grid.SelectedRows.Count == 0)
             return default;
 
-        object value = grid.SelectedRows[firstLine].Cells[firstColumn].Value;
-
-        return (T)Convert.ChangeType(value, typeof(T));
+        var value = grid.SelectedRows[firstLine].Cells[firstColumn].Value;
+        return value is null ? default : (T?)Convert.ChangeType(value, typeof(T));
     }
 }

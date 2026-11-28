@@ -1,92 +1,75 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Infra.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryptoInvestmentManagement.Infra.Features;
 
-public class CoinORM
+public sealed class CoinORM(WalletDatabase wallet)
 {
-    protected readonly CryptoInvestmentManagementDBContext _db;
-    protected readonly DbSet<Coin> dbSet;
-
-    public CoinORM(CryptoInvestmentManagementDBContext db)
+    public bool Insert(Coin position)
     {
-        _db = db;
-        dbSet = db.Set<Coin>();
-    }
+        Validate(position);
+        if (position.Id != 0)
+            throw new ArgumentException("A new position must not specify its identifier.", nameof(position));
 
-    public bool Insert(Coin entity)
-    {
-        try
-        {
-            dbSet.Add(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        context.Coins.Add(position);
+        context.SaveChanges();
+        return true;
     }
 
     public List<Coin> GetAllCoins()
     {
-        try
-        {
-            return dbSet.ToList<Coin>();
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        return context.Coins.AsNoTracking().OrderBy(position => position.Id).ToList();
     }
 
-    public bool Update(int id, Coin entity)
+    public bool Update(int id, Coin position)
     {
-        try
-        {
-            var existingEntity = GetById(id);
+        Validate(position);
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        var existing = context.Coins.Find(id);
+        if (existing is null)
+            return false;
 
-            if (existingEntity == null)
-                return false;
-
-            _db.Entry(existingEntity).CurrentValues.SetValues(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        existing.Symbol = position.Symbol;
+        existing.Quantity = position.Quantity;
+        existing.AmountInvested = position.AmountInvested;
+        existing.TargetProfitPrice = position.TargetProfitPrice;
+        context.SaveChanges();
+        return true;
     }
 
     public bool Delete(int id)
     {
-        try
-        {
-            var entity = GetById(id);
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        var existing = context.Coins.Find(id);
+        if (existing is null)
+            return false;
 
-            if (entity == null)
-                return false;
-
-            dbSet.Remove(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        context.Coins.Remove(existing);
+        context.SaveChanges();
+        return true;
     }
 
     public Coin? GetById(int id)
     {
-        try
-        {
-            return dbSet.FirstOrDefault(x => x.Id == id);
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        return context.Coins.AsNoTracking().SingleOrDefault(position => position.Id == id);
+    }
+
+    private static void Validate(Coin position)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        var errors = position.Validate();
+        if (errors.Length > 0)
+            throw new ArgumentException(errors, nameof(position));
+        if (position.Symbol?.Contains('\0') == true)
+            throw new ArgumentException("The symbol must not contain a null character.", nameof(position));
     }
 }

@@ -3,37 +3,15 @@ using CryptoInvestmentManagement.Infra.Features;
 
 namespace CryptoInvestmentManagement.Services.CoinModule;
 
-public class CoinAppService
+public sealed class CoinAppService(CoinORM repository)
 {
-    private CoinORM _repository;
+    public bool InsertCoin(Coin coin) => repository.Insert(coin);
 
-    public CoinAppService()
-    {
-        _repository = new(new());
-    }
+    public bool UpdateCoin(int id, Coin coin) => repository.Update(id, coin);
 
-    public bool InsertCoin(Coin coin)
-    {
-        return _repository.Insert(coin);
-    }
+    public bool DeleteCoin(int id) => repository.Delete(id);
 
-    public bool UpdateCoin(int id, Coin coin)
-    {
-        return _repository.Update(id, coin);
-    }
+    public List<Coin> GetAllCoins() => repository.GetAllCoins();
 
-    public bool DeleteCoin(int id)
-    {
-        return _repository.Delete(id);
-    }
-
-    public List<Coin> GetAllCoins()
-    {
-        return _repository.GetAllCoins();
-    }
-
-    public Coin? GetCoinById(int id)
-    {
-        return _repository.GetById(id);
-    }
+    public Coin? GetCoinById(int id) => repository.GetById(id);
 }

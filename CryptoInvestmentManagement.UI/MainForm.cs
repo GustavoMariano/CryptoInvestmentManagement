@@ -11,10 +11,10 @@ public partial class MainForm : Form
     private readonly OperationCoins _operation;
     private CancellationTokenSource? _refreshCancellation;
 
-    public MainForm()
+    public MainForm(CoinAppService coinService)
     {
         InitializeComponent();
-        _operation = new OperationCoins(new CoinAppService());
+        _operation = new OperationCoins(coinService);
         _operation.Table.Dock = DockStyle.Fill;
         splitContainer.Panel2.Controls.Clear();
         splitContainer.Panel2.Controls.Add(_operation.Table);

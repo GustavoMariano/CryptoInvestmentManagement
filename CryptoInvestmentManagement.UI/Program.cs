@@ -1,16 +1,77 @@
+using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Infra.Storage;
+using CryptoInvestmentManagement.Services.CoinModule;
+using Microsoft.Data.Sqlite;
+
 namespace CryptoInvestmentManagement.UI;
 
 internal static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
-    static void Main()
+    private static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        CoinAppService service;
+        try
+        {
+            var wallet = new WalletDatabase(WalletDatabase.DefaultPath);
+            if (!PrepareWallet(wallet))
+                return;
+            service = new CoinAppService(new CoinORM(wallet));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
+                                               or SqliteException or InvalidOperationException or ArgumentException)
+        {
+            var detail = exception switch
+            {
+                InvalidDataException => exception.Message,
+                SqliteException { SqliteErrorCode: SQLitePCL.raw.SQLITE_CORRUPT or SQLitePCL.raw.SQLITE_NOTADB }
+                    => "SQLite reported an invalid or damaged wallet file.",
+                _ => "Check the file and folder permissions and close other applications using the wallet."
+            };
+            MessageBox.Show($"CIM could not open the wallet. {detail}",
+                "CIM wallet", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        Application.Run(new MainForm(service));
+    }
+
+    private static bool PrepareWallet(WalletDatabase wallet)
+    {
+        if (wallet.Exists)
+        {
+            wallet.ValidateCurrent();
+            return true;
+        }
+
+        var choice = MessageBox.Show(
+            "CIM stores your wallet in your local application data. On first use, choose how to set it up.\n\n" +
+            "Yes: choose the legacy wallet you want to import. If you have several copies, confirm which one you used.\n" +
+            "No: create an empty wallet.\nCancel: exit without setting up a wallet.",
+            "Set up CIM wallet", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+
+        if (choice == DialogResult.No)
+        {
+            wallet.InitializeNew();
+            return true;
+        }
+
+        if (choice != DialogResult.Yes)
+            return false;
+
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Choose the legacy CIM wallet",
+            Filter = "SQLite wallet (*.db)|*.db|All files (*.*)|*.*",
+            InitialDirectory = AppContext.BaseDirectory,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return false;
+
+        wallet.ImportLegacy(dialog.FileName);
+        return true;
     }
 }
