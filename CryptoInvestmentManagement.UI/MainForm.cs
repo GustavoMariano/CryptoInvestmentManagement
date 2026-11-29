@@ -61,14 +61,7 @@ public partial class MainForm : Form
         _autoRefresh = new System.Windows.Forms.Timer(components);
         _autoRefresh.Tick += async (_, _) => await RefreshMarketAsync();
         _ageQuotes = new System.Windows.Forms.Timer(components) { Interval = 15_000 };
-        _ageQuotes.Tick += (_, _) =>
-        {
-            if (_editing || _snapshot is not { } before)
-                return;
-            _snapshot = _portfolio.Reassess(before);
-            if (!ReferenceEquals(before, _snapshot))
-                ShowSnapshot();
-        };
+        _ageQuotes.Tick += (_, _) => ReassessQuotes();
         ConfigureMarketControls();
     }
 
@@ -230,14 +223,26 @@ public partial class MainForm : Form
                 var result = await _portfolio.RefreshAsync(_snapshot, cancellation.Token);
                 if (!cancellation.IsCancellationRequested && !_closing)
                 {
-                    _refreshFailed = false;
-                    LogMarketFailures(result.Market);
-                    _snapshot = result;
+                    if (_portfolio.IsCurrent(result))
+                    {
+                        _refreshFailed = false;
+                        LogMarketFailures(result.Market);
+                        _snapshot = result;
+                    }
+                    else
+                    {
+                        LoadLocalPositions();
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
                 // An edit or closing the window superseded this refresh.
+            }
+            catch (PortfolioSnapshotOutdatedException)
+            {
+                if (!_closing && !_editing)
+                    LoadLocalPositions();
             }
             catch (Exception error)
             {
@@ -255,6 +260,28 @@ public partial class MainForm : Form
                 }
             }
         } while (_queued && !_closing && !_editing);
+    }
+
+    private void ReassessQuotes()
+    {
+        if (_editing || _closing || _snapshot is not { } before)
+            return;
+
+        try
+        {
+            _snapshot = _portfolio.Reassess(before);
+            if (!ReferenceEquals(before, _snapshot))
+                ShowSnapshot();
+        }
+        catch (PortfolioSnapshotOutdatedException)
+        {
+            _refreshCancellation?.Cancel();
+            LoadLocalPositions();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            _diagnostics.TryWrite(DiagnosticEvent.WalletRead, error);
+        }
     }
 
     private void LogMarketFailures(MarketSnapshot market)

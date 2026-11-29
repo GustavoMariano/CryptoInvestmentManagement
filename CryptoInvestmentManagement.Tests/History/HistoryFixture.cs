@@ -62,8 +62,10 @@ internal sealed class HistoryFixture : IDisposable
 internal sealed class HistoryTestClock(DateTimeOffset start) : TimeProvider
 {
     private long _ticks = start.UtcTicks;
-    public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.CreateCustomTimeZone(
+    private TimeZoneInfo _timeZone = TimeZoneInfo.CreateCustomTimeZone(
         "CIM test UTC-03", TimeSpan.FromHours(-3), "CIM test UTC-03", "CIM test UTC-03");
+    public override TimeZoneInfo LocalTimeZone => _timeZone;
     public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
     internal void Advance(TimeSpan difference) => Interlocked.Add(ref _ticks, difference.Ticks);
+    internal void ChangeZone(TimeZoneInfo timeZone) => _timeZone = timeZone;
 }

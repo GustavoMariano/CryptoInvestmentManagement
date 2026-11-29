@@ -30,6 +30,7 @@ public sealed class GoalStore(WalletDatabase wallet, TimeProvider? clock = null)
     public FinancialGoal? Update(Guid id, GoalDraft draft)
     {
         var definition = draft.Validate();
+        using var access = wallet.AcquireAccess();
         return wallet.WithFeatures(write: true, (connection, transaction) =>
         {
             var existing = Find(connection, transaction, id);
@@ -47,25 +48,30 @@ public sealed class GoalStore(WalletDatabase wallet, TimeProvider? clock = null)
                 """);
             Bind(command, updated);
             command.ExecuteNonQuery();
-            if (existing.IsLegacy)
-                SetLegacyTarget(connection, transaction, existing.Definition.PositionId!.Value, staysLinked ? definition.Desired : 0m);
+            if (existing.IsLegacy &&
+                SetLegacyTarget(connection, transaction, existing.Definition.PositionId!.Value, staysLinked ? definition.Desired : 0m))
+                WalletDatabase.AdvanceRevision(access);
             return updated;
         });
     }
 
-    public bool Delete(Guid id) => wallet.WithFeatures(write: true, (connection, transaction) =>
+    public bool Delete(Guid id)
     {
-        var existing = Find(connection, transaction, id);
-        if (existing is null)
-            return false;
+        using var access = wallet.AcquireAccess();
+        return wallet.WithFeatures(write: true, (connection, transaction) =>
+        {
+            var existing = Find(connection, transaction, id);
+            if (existing is null)
+                return false;
 
-        using var command = WalletSchema.Command(connection, transaction, "DELETE FROM TB_FINANCIAL_GOALS WHERE Id = $id");
-        command.Parameters.AddWithValue("$id", id.ToString("N"));
-        command.ExecuteNonQuery();
-        if (existing.IsLegacy)
-            SetLegacyTarget(connection, transaction, existing.Definition.PositionId!.Value, 0m);
-        return true;
-    });
+            using var command = WalletSchema.Command(connection, transaction, "DELETE FROM TB_FINANCIAL_GOALS WHERE Id = $id");
+            command.Parameters.AddWithValue("$id", id.ToString("N"));
+            command.ExecuteNonQuery();
+            if (existing.IsLegacy && SetLegacyTarget(connection, transaction, existing.Definition.PositionId!.Value, 0m))
+                WalletDatabase.AdvanceRevision(access);
+            return true;
+        });
+    }
 
     internal static IReadOnlyList<FinancialGoal> Read(SqliteConnection connection, SqliteTransaction transaction)
     {
@@ -125,13 +131,13 @@ public sealed class GoalStore(WalletDatabase wallet, TimeProvider? clock = null)
         command.Parameters.AddWithValue("$legacy", goal.IsLegacy);
     }
 
-    private static void SetLegacyTarget(SqliteConnection connection, SqliteTransaction transaction, int id, decimal target)
+    private static bool SetLegacyTarget(SqliteConnection connection, SqliteTransaction transaction, int id, decimal target)
     {
         using var command = WalletSchema.Command(connection, transaction,
-            "UPDATE TB_CRYPTO_COINS SET TargetProfitPrice = $target WHERE Id = $position");
+            "UPDATE TB_CRYPTO_COINS SET TargetProfitPrice = $target WHERE Id = $position AND TargetProfitPrice <> $target");
         WalletSchema.AddDecimal(command, "$target", target);
         command.Parameters.AddWithValue("$position", id);
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery() != 0;
     }
 
     private static void RequirePosition(SqliteConnection connection, SqliteTransaction transaction, int id)

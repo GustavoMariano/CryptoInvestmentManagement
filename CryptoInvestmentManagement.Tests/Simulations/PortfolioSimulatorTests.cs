@@ -5,6 +5,17 @@ namespace CryptoInvestmentManagement.Tests.Simulations;
 
 public sealed class PortfolioSimulatorTests
 {
+    [Fact]
+    public void ProjectionRoundsToTheNearestRepresentableValueAtTheCoefficientBoundary()
+    {
+        const decimal boundary = 7.9228162514264337593543950335m;
+        const decimal change = 0.000000000000000000000000001m;
+        var projection = PortfolioSimulator.WithGeneralChange(
+            [new(1, "BTC", new(1m, 1m), boundary, "BTCUSD")], change);
+
+        Assert.Equal(boundary, Assert.Single(projection.Value!.Positions).ProjectedPriceUsd);
+    }
+
     private static PortfolioSimulationPosition[] ExamplePositions() =>
     [
         new(50, "BTC", new(0.05m, 4000m), 100000m, "BTCUSD"),

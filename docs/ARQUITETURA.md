@@ -1,0 +1,84 @@
+# Arquitetura e integração do CIM 2.0
+
+O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O WinForms compõe os serviços e apresenta dados. O mesmo núcleo atende a futura interface WPF.
+
+## Responsabilidades e dependências
+
+| Projeto | Responsabilidade | Referências de projeto |
+|---|---|---|
+| Domain | Posições, avaliação em USD, agregações, simuladores, regras de metas e consolidação histórica | Nenhuma |
+| Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
+| Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
+| UI | Entrada, formatação, temporizadores, diálogos e composição WinForms | Domain, Infra, Services |
+| Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
+
+A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços e a persistência independem de WinForms. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
+
+## Avaliação em USD
+
+- O preço médio de uma posição é o capital dividido pela quantidade. O patrimônio é quantidade vezes cotação. O lucro é patrimônio menos capital e a rentabilidade usa o lucro dividido pelo capital. O consolidado usa os totais e a participação patrimonial exige avaliação integral.
+- Uma carteira parcialmente avaliada informa o subtotal de posições avaliadas e deixa o patrimônio integral e os resultados que dependem dele indisponíveis. Ausência de preço é representada por `null`. Uma cotação hipotética zero em projeções representa perda total.
+- Os contratos financeiros usam `decimal`. `DecimalPrecision` combina coeficientes decimais para evitar arredondamentos intermediários em expressões compostas e sinaliza limites representáveis. A venda por percentual informa `PrecisionLimit` se a quantidade vendida ou remanescente não puder representar a operação. Custos proporcionais recorrentes admitem aproximação, conservando o capital entre as duas parcelas.
+- Metas de carteira cobrem patrimônio, lucro e rentabilidade. Metas por ativo cobrem quantidade, preço médio ponderado e cotação. Metas por posição cobrem patrimônio, lucro e rentabilidade. A avaliação distingue ausência de referência, posição excluída e qualidade da cotação. O progresso bruto e o visual têm contratos próprios.
+
+## Carteira e arquivos locais
+
+| Caminho relativo a `%LocalAppData%\CryptoInvestmentManagement` | Uso |
+|---|---|
+| `Data\CIM.db` | Carteira principal, metas, resumos e posições históricas |
+| `Data\CIM.db.cim-lock` | Exclusão mútua de operações da carteira e identificação da revisão publicada |
+| `Cache\market-binance-v1.db` | Últimas cotações conhecidas para os ativos consultados |
+| `Settings\settings.json` | Atualização automática, intervalo de 5, 15 ou 30 minutos e opção de histórico |
+| `Logs\cim.log` e até duas gerações | Diagnóstico local com metadados de erro e rotação por tamanho |
+
+O SQLite v4 usa decimais canônicos em texto e preserva IDs e sequência das posições. Versões v1, v2 e v3 são atualizadas em transação. O campo opcional antigo de identidade de mercado é preservado quando está presente. A importação de arquivos não versionados valida o formato de origem e cria outra carteira. Metas positivas do campo legado correspondem ao patrimônio desejado e são sincronizadas em transação. Zero e valores negativos são preservados no campo de origem.
+
+O backup usa a API de cópia do SQLite e valida o arquivo temporário antes de promovê-lo. A restauração valida a origem, restaura em transação quando há carteira ativa e usa um arquivo temporário quando o destino ainda não existe. Uma origem v4 pode ser copiada diretamente para esse destino. Arquivos de versões futuras e esquemas incompatíveis são rejeitados. Para um banco ativo ilegível, um backup válido pode ser restaurado para um novo caminho por `WalletDatabase`.
+
+Em carregamentos e atualizações, a avaliação carrega a revisão da carteira. Uma alteração de posição, uma alteração do alvo legado ou uma restauração invalida a revisão anterior. `PortfolioService.IsCurrent` permite verificá-la antes de apresentar o resultado. Uma atualização obsoleta gera `PortfolioSnapshotOutdatedException`. Um conflito que ainda esteja em andamento pode ser reportado como carteira ou arquivo em uso.
+
+## Cotações e histórico
+
+O fluxo consulta os endpoints públicos de catálogo e preços em `data-api.binance.vision`. Usa o catálogo de pares Spot ativos, prioriza USD e converte preços em USDT apenas quando encontra taxa válida na mesma resposta de preços. O catálogo pode ser reutilizado durante a validade configurada de uma hora. A atualização em lote omite carteira, símbolos do usuário, valores, corpo e credenciais da requisição. São tratados cancelamento, timeout, falhas por ativo, retomada conforme `Retry-After`, uso de cache e envelhecimento. [Documentação de dados públicos da Binance](https://developers.binance.com/en/docs/products/spot/faqs/market_data_only)
+
+Com o histórico habilitado, o núcleo registra somente avaliações realizadas, uma por data civil local. Guarda o horário UTC e o deslocamento. Resumo e detalhes são gravados juntos e ficam independentes das posições atuais. Intervalos incluem as duas datas, as séries ficam ordenadas pelo dia civil e `GetLatest` ordena pela avaliação UTC, inclusive depois de mudança de fuso. Desabilitar o histórico preserva a consulta e impede novas gravações após a mudança. A exclusão exige autorização do chamador.
+
+## Contratos para WPF
+
+A composição pode seguir `UI/Program.cs`, com uma instância de `MarketQuoteService` e de `PortfolioService` por carteira. A interface decide quando abrir os diálogos, iniciar um temporizador e apresentar resultados. A primeira avaliação pode ser exibida a partir do SQLite e do cache enquanto a atualização de rede prossegue.
+
+| Fluxo | Projeto e contrato público | Entrada e saída | Dependências e estados |
+|---|---|---|---|
+| Inicialização | Infra · `WalletDatabase.InitializeNew`, `ValidateOrUpgrade`, `ImportLegacy` | Caminho absoluto do banco e, na importação, origem | Arquivos locais, SQLite, erro de I/O, versão ou integridade |
+| CRUD de posições | Services · `CoinAppService.InsertCoin`, `GetAllCoins`, `GetCoinById`, `UpdateCoin`, `DeleteCoin` | `Coin`, ID interno, lista ou resultado de gravação | `CoinORM` e `WalletDatabase`. Validação de símbolo, quantidades, capital e registro ausente |
+| Avaliação e distribuição | Services · `PortfolioService.Load`, `IsCurrent`, `Reassess` | Carteira local → `PortfolioSnapshot` com totais, posições, pesos, erros de histórico e qualidade das cotações | `CoinAppService`, `MarketQuoteService`, histórico opcional. Campos financeiros anuláveis e revisão obsoleta |
+| Atualização e cache | Services · `PortfolioService.RefreshAsync`, `MarketQuoteService.ReadCached` | Snapshot ou símbolos e `CancellationToken` → avaliação e referência de mercado | Cache SQLite, `HttpClient` com redirecionamento desabilitado. Estados atualizado, parcial, falhou, ocupado e cancelamento. Use a avaliação mais recente e valide sua revisão antes de exibi-la |
+| Ciclo automático | Infra/Services · `LocalSettingsStore.Load`, `Save`, `PortfolioService.RefreshAsync` | Habilitação e intervalo → atualização acionada pelo temporizador da interface | Cancele na edição, restauração ou saída e descarte resultados superados. `ReadCached` atende ao fluxo offline |
+| Simuladores | Domain · `ContributionSimulator.AfterPurchase` e `ForTargetAverage`, `PositionSimulator.FutureValue`, `QuoteForProfit`, `QuoteForReturn` e `BreakEven`, `SaleSimulator.ByQuantity` e `ByPercentage`, `PortfolioSimulator.WithGeneralChange` e `WithAssetPrices` | Posição manual ou `PortfolioSnapshot.GetSimulationPositions`, preços e percentuais → `SimulationResult<T>` | Cálculo local puro. Estados válido, entrada inválida, impossível, limite de precisão e indisponibilidade por campo |
+| Metas | Services · `FinancialGoalService.Create`, `Get`, `GetAll`, `Update`, `Delete` e `Evaluate` | `GoalDraft`, ID ou snapshot → definições e avaliações | `GoalStore`, SQLite e cotação já disponível. Estados de progresso, falta de dados e vínculo excluído |
+| Histórico | Services · `PortfolioHistoryService.GetSeries`, `GetLatest`, `GetDetails`, `GetPositionSeries`, `GetAssetSeries` e `Clear` | ID da posição ou data, símbolo ou intervalo → séries tipadas e detalhe. Exclusão recebe autorização explícita | `HistoryStore` e `LocalSettingsStore`. Cobertura completa, parcial, vazia, indisponível e indicação de cotação desatualizada |
+| Backup e restauração | Infra · `WalletDatabase.CreateBackup` e `RestoreBackup` | Caminho absoluto para arquivo isolado | Validação SQLite e I/O. Recarregue a carteira após restaurar |
+| XLSX e CSV | Services · `PortfolioExporter.Export` | Caminho absoluto e snapshot validado. O XLSX preserva valores além da precisão do Excel como texto e o CSV usa UTF‑8 com BOM e números invariantes | Open XML SDK no XLSX, escrita atômica. Erros de extensão, destino existente, permissão e I/O |
+| Configurações e diagnóstico | Infra/Services · `LocalSettingsStore`, `LocalDiagnosticLog.TryWrite`, `OperationFailure.FromException` | Preferências, evento e exceção → estado ou causa classificada | JSON versionado, log local sem mensagens de exceção, dados da carteira ou credenciais |
+
+## Compilação e verificações
+
+No SDK .NET 10 já disponível e em uma pasta temporária para artefatos:
+
+~~~powershell
+dotnet restore CryptoInvestmentManagement.sln -p:NuGetAuditMode=all
+dotnet build CryptoInvestmentManagement.sln -c Debug
+dotnet build CryptoInvestmentManagement.sln -c Release
+dotnet test CryptoInvestmentManagement.Tests -c Debug --collect "XPlat Code Coverage"
+dotnet test CryptoInvestmentManagement.Tests -c Release
+dotnet package list --project CryptoInvestmentManagement.sln --include-transitive --vulnerable
+dotnet publish CryptoInvestmentManagement.UI -c Release -r win-x64 --self-contained false -o <destino-temporario>
+~~~
+
+A suíte usa dados fictícios, pastas temporárias, relógios controlados e respostas HTTP simuladas. Uma verificação real da Binance deve ser separada da suíte. Para medir primeiro carregamento local, suspenda a resposta HTTP ou execute os serviços com transporte sintético. Os tempos do WinForms pertencem a essa interface.
+
+## Distribuição e licenciamento
+
+A distribuição Windows deve incluir os avisos aplicáveis dos componentes. Código-fonte .NET, EF Core e Open XML SDK seguem MIT. Binários do runtime Windows seguem a licença de distribuição da Microsoft. O motor SQLite é de domínio público e o wrapper SQLitePCLRaw usa Apache 2.0. A distribuição verificável nesta auditoria é Windows x64 dependente do runtime. [Licenças .NET](https://github.com/dotnet/core/blob/main/license-information.md) · [EF Core](https://github.com/dotnet/efcore/blob/main/LICENSE.txt) · [Open XML SDK](https://www.nuget.org/packages/DocumentFormat.OpenXml/3.5.1) · [SQLite](https://www.sqlite.org/copyright.html) · [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw)
+
+O acesso público permite consultar os endpoints documentados. Os termos da Binance descrevem uso pessoal não comercial e uso interno nas condições do contrato consultado. A distribuição pública gratuita do aplicativo, a exportação local das cotações e a redistribuição de dados de mercado exigem confirmação sobre as condições aplicáveis. Essa decisão permanece pendente de publicação. [Termos Spot](https://developers.binance.com/en/docs/products/spot/PROD-TERMS-OF-USE) · [Termos globais consultados](https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/ba68c39023fe6c69d304cce43e2dfd2bdce6e0eebef312e7fbcfecf8a2e6d653.pdf)

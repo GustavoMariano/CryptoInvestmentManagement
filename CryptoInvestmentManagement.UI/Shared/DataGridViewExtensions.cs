@@ -7,6 +7,7 @@ public static class DataGridViewExtensions
     public static void ZebraStripedTableSetting(this DataGridView grid)
     {
         Font font = new Font("Microsoft Sans Serif", 8.25F, FontStyle.Regular, GraphicsUnit.Point, 0);
+        grid.Disposed += (_, _) => font.Dispose();
 
         DataGridViewCellStyle linhaEscura = new DataGridViewCellStyle()
         {

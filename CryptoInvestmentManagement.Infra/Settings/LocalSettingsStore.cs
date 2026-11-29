@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using CryptoInvestmentManagement.Infra.Files;
 
@@ -76,16 +78,43 @@ public sealed class LocalSettingsStore(string path)
         if (!LocalSettings.RefreshIntervals.Contains(settings.AutoRefreshMinutes))
             throw new ArgumentOutOfRangeException(nameof(settings), "Choose a 5, 15, or 30 minute interval.");
 
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var current = Load();
-        if (current.State == SettingsLoadState.Unsupported)
-            throw new InvalidDataException("This settings version is newer than the application supports.");
-        if (current.State == SettingsLoadState.Unavailable)
-            throw new IOException("The existing settings file could not be checked.", current.Cause);
+        WithWriteLock(() =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var current = Load();
+            if (current.State == SettingsLoadState.Unsupported)
+                throw new InvalidDataException("This settings version is newer than the application supports.");
+            if (current.State == SettingsLoadState.Unavailable)
+                throw new IOException("The existing settings file could not be checked.", current.Cause);
 
-        AtomicFile.Write(_path, stream => JsonSerializer.Serialize(stream,
-            new SettingsDocument(CurrentVersion, settings.AutoRefreshEnabled, settings.AutoRefreshMinutes, settings.PortfolioHistoryEnabled), JsonOptions),
-            overwrite: true);
+            AtomicFile.Write(_path, stream => JsonSerializer.Serialize(stream,
+                new SettingsDocument(CurrentVersion, settings.AutoRefreshEnabled, settings.AutoRefreshMinutes,
+                    settings.PortfolioHistoryEnabled), JsonOptions), overwrite: true);
+            return true;
+        });
+    }
+
+    /// <summary>Serializes the final opt-in check and synchronous recording with preference changes.</summary>
+    public T WhileHistoryEnabled<T>(Func<T> record, T disabled) =>
+        WithWriteLock(() => Load().Settings.PortfolioHistoryEnabled ? record() : disabled);
+
+    private T WithWriteLock<T>(Func<T> action)
+    {
+        var identity = OperatingSystem.IsWindows() ? _path.ToUpperInvariant() : _path;
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+        using var mutex = new Mutex(initiallyOwned: false, "CimSettings-" + key);
+        try
+        {
+            if (!mutex.WaitOne(TimeSpan.FromSeconds(5)))
+                throw new IOException("Settings are in use.");
+        }
+        catch (AbandonedMutexException)
+        {
+            // The lock is now owned and atomic replacement keeps the previous or new settings document.
+        }
+
+        try { return action(); }
+        finally { mutex.ReleaseMutex(); }
     }
 
     private void RequireRegularFile()

@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.History;
 using CryptoInvestmentManagement.Infra.Diagnostics;
 using CryptoInvestmentManagement.Infra.Features;
@@ -26,18 +25,10 @@ public sealed class PortfolioHistoryService(HistoryStore store, LocalSettingsSto
     public HistorySnapshot? GetDetails(DateOnly id) => store.GetDetails(id);
 
     public IReadOnlyList<PositionHistoryPoint> GetPositionSeries(int positionId, DateOnly? from = null, DateOnly? through = null) =>
-        Array.AsReadOnly(store.GetSnapshots(from, through).SelectMany(snapshot => snapshot.Positions
-            .Where(position => position.PositionId == positionId)
-            .Select(position => new PositionHistoryPoint(snapshot.Summary.ReferenceDate, snapshot.Summary.EvaluatedAtUtc, position)))
-            .ToArray());
+        store.GetPositionSeries(positionId, from, through);
 
-    public IReadOnlyList<AssetHistoryPoint> GetAssetSeries(string symbol, DateOnly? from = null, DateOnly? through = null)
-    {
-        var normalized = MarketPrice.NormalizeSymbol(symbol) ??
-            throw new ArgumentException("Enter a valid asset symbol.", nameof(symbol));
-        return Array.AsReadOnly(store.GetSnapshots(from, through).Select(snapshot => HistoryEvaluation.ForAsset(snapshot, normalized))
-            .OfType<AssetHistoryPoint>().ToArray());
-    }
+    public IReadOnlyList<AssetHistoryPoint> GetAssetSeries(string symbol, DateOnly? from = null, DateOnly? through = null) =>
+        store.GetAssetSeries(symbol, from, through);
 
     public int Clear(bool authorized) => store.Clear(authorized);
 
@@ -87,7 +78,9 @@ public sealed class PortfolioHistoryService(HistoryStore store, LocalSettingsSto
         try
         {
             cancellation.ThrowIfCancellationRequested();
-            return new HistoryRecordingResult(store.Record(capture, startOrder, cancellation));
+            return settings.WhileHistoryEnabled(
+                () => new HistoryRecordingResult(store.Record(capture, startOrder, cancellation, portfolio.Revision)),
+                new HistoryRecordingResult(HistoryWriteState.Disabled));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException)
         {

@@ -1,5 +1,7 @@
 using CryptoInvestmentManagement.Domain.History;
 using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Services.History;
+using CryptoInvestmentManagement.Services.Portfolio;
 using CryptoInvestmentManagement.Tests.Storage;
 using Microsoft.Data.Sqlite;
 using Xunit;
@@ -9,6 +11,48 @@ namespace CryptoInvestmentManagement.Tests.History;
 
 public sealed class HistoryConcurrencyTests
 {
+    [Fact]
+    public async Task DisablingHistoryDuringPreparationPreventsThePendingWrite()
+    {
+        using var fixture = new HistoryFixture();
+        fixture.Toggle(true);
+        fixture.Insert("BTC", 1m, 9m);
+        fixture.Cache("BTC", 12m);
+        var token = TestContext.Current.CancellationToken;
+        using var clock = new BlockingHistoryZone(fixture.Clock.GetUtcNow(), token);
+        var history = new PortfolioHistoryService(fixture.Store, fixture.Settings, clock);
+        var pending = Task.Run(() => fixture.Portfolio(history: history).Load(), token);
+        try
+        {
+            await clock.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
+            fixture.Toggle(false);
+        }
+        finally
+        {
+            clock.Release.Set();
+        }
+        Assert.Equal(HistoryWriteState.Disabled, (await pending).HistoryRecording!.State);
+        Assert.Empty(history.GetSeries());
+    }
+
+    private sealed class BlockingHistoryZone(DateTimeOffset now, CancellationToken token) : TimeProvider, IDisposable
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ManualResetEventSlim Release { get; } = new();
+        public override DateTimeOffset GetUtcNow() => now;
+        public override TimeZoneInfo LocalTimeZone
+        {
+            get
+            {
+                Entered.TrySetResult();
+                Release.Wait(token);
+                return TimeZoneInfo.Utc;
+            }
+        }
+
+        public void Dispose() => Release.Dispose();
+    }
+
     [Theory]
     [InlineData(false, HistoryWriteState.Superseded)]
     [InlineData(true, HistoryWriteState.WalletChanged)]
@@ -50,8 +94,10 @@ public sealed class HistoryConcurrencyTests
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
         fixture.Network.Clock.Advance(TimeSpan.FromSeconds(1));
         release.SetResult();
-        var late = await old;
-        Assert.Equal(expected, late.HistoryRecording!.State);
+        if (expected == HistoryWriteState.WalletChanged)
+            await Assert.ThrowsAsync<PortfolioSnapshotOutdatedException>(() => old);
+        else
+            Assert.Equal(expected, (await old).HistoryRecording!.State);
         Assert.Equal(assessment, fixture.History.GetLatest());
         Assert.Equal(2, handler.Requests.Length);
 

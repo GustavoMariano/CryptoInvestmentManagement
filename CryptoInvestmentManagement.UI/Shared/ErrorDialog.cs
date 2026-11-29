@@ -16,6 +16,7 @@ internal static class ErrorDialog
             OperationError.MissingFile => "The file or its folder could not be found.",
             OperationError.AccessDenied => "Check the file and folder permissions.",
             OperationError.Busy => "The file is in use. Close the other application and try again.",
+            OperationError.StaleSnapshot => "The wallet changed. Reload it before trying again.",
             OperationError.InvalidData when operation == DiagnosticEvent.Export
                 => "The data cannot be represented in this format. Try CSV.",
             OperationError.InvalidData => "The file may be damaged or use an unsupported format.",

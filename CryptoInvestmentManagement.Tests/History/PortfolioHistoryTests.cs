@@ -99,6 +99,28 @@ public sealed class PortfolioHistoryTests
     }
 
     [Fact]
+    public void LatestUsesTheAssessmentTimeWhenAZoneChangeMovesTheCivilDayBackwards()
+    {
+        using var fixture = new HistoryFixture();
+        fixture.Toggle(true);
+        fixture.Insert("BTC", 1m, 50m);
+        var portfolio = fixture.Portfolio();
+        fixture.Clock.ChangeZone(TimeZoneInfo.Utc);
+        portfolio.Load();
+        var utcDay = Assert.Single(fixture.History.GetSeries()).ReferenceDate;
+
+        fixture.Clock.Advance(TimeSpan.FromMinutes(1));
+        fixture.Clock.ChangeZone(TimeZoneInfo.CreateCustomTimeZone("CIM test UTC-03", TimeSpan.FromHours(-3), "UTC-03", "UTC-03"));
+        portfolio.Load();
+
+        var latest = fixture.History.GetLatest();
+        Assert.Equal(utcDay.AddDays(-1), latest!.ReferenceDate);
+        Assert.Equal(-180, latest.LocalOffsetMinutes);
+        Assert.Equal(fixture.Clock.GetUtcNow(), latest.EvaluatedAtUtc);
+        Assert.Equal(new[] { utcDay.AddDays(-1), utcDay }, fixture.History.GetSeries().Select(row => row.ReferenceDate));
+    }
+
+    [Fact]
     public void ReopenedServicesCanRecordANewerAssessmentEvenAtTheSameClockTick()
     {
         using var fixture = new HistoryFixture();

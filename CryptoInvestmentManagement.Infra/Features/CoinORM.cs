@@ -15,15 +15,24 @@ public sealed class CoinORM(WalletDatabase wallet)
         using var access = wallet.AcquireAccess();
         using var context = wallet.CreateContext();
         context.Coins.Add(position);
+        WalletDatabase.AdvanceRevision(access);
         context.SaveChanges();
         return true;
     }
 
-    public List<Coin> GetAllCoins()
+    public List<Coin> GetAllCoins() => ReadPositions().Positions;
+
+    public (List<Coin> Positions, WalletRevision Revision) ReadPositions()
     {
         using var access = wallet.AcquireAccess();
         using var context = wallet.CreateContext();
-        return context.Coins.AsNoTracking().OrderBy(position => position.Id).ToList();
+        return (context.Coins.AsNoTracking().OrderBy(position => position.Id).ToList(), wallet.ReadRevision(access));
+    }
+
+    public bool IsCurrent(WalletRevision revision)
+    {
+        using var access = wallet.AcquireAccess();
+        return wallet.Exists && wallet.ReadRevision(access) == revision;
     }
 
     public bool Update(int id, Coin position)
@@ -39,6 +48,8 @@ public sealed class CoinORM(WalletDatabase wallet)
         existing.Quantity = position.Quantity;
         existing.AmountInvested = position.AmountInvested;
         existing.TargetProfitPrice = position.TargetProfitPrice;
+        if (context.ChangeTracker.HasChanges())
+            WalletDatabase.AdvanceRevision(access);
         context.SaveChanges();
         return true;
     }
@@ -52,6 +63,7 @@ public sealed class CoinORM(WalletDatabase wallet)
             return false;
 
         context.Coins.Remove(existing);
+        WalletDatabase.AdvanceRevision(access);
         context.SaveChanges();
         return true;
     }

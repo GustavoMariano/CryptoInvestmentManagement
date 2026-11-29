@@ -64,6 +64,7 @@ public sealed class WalletDatabase
             return;
         }
 
+        AdvanceRevision(access);
         CreateWallet(DatabasePath);
     }
 
@@ -75,6 +76,7 @@ public sealed class WalletDatabase
         RequireNewDestination(DatabasePath);
 
         var snapshot = ReadSource(source, legacy: true);
+        AdvanceRevision(access);
         CreateWallet(DatabasePath, snapshot);
     }
 
@@ -87,7 +89,12 @@ public sealed class WalletDatabase
         RequireExistingFile(DatabasePath);
         RequireNewDestination(destination);
         using var access = AcquireAccess();
-        using var source = Open(DatabasePath, SqliteOpenMode.ReadOnly);
+        CopyWallet(DatabasePath, destination, allowPrevious: true);
+    }
+
+    private static void CopyWallet(string sourcePath, string destination, WalletSnapshot? expected = null, bool allowPrevious = false)
+    {
+        using var source = Open(sourcePath, SqliteOpenMode.ReadOnly);
         PromoteStagingFile(destination, staging =>
         {
             source.BackupDatabase(staging);
@@ -95,7 +102,7 @@ public sealed class WalletDatabase
             journalMode.CommandText = "PRAGMA journal_mode = DELETE";
             if (!string.Equals(journalMode.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("The SQLite backup could not be finalized as a standalone file.");
-        }, allowPrevious: true);
+        }, expected, allowPrevious);
     }
 
     public void RestoreBackup(string backupPath) =>
@@ -112,7 +119,11 @@ public sealed class WalletDatabase
 
         if (!Exists)
         {
-            CreateWallet(DatabasePath, snapshot);
+            AdvanceRevision(access);
+            if (snapshot.Extras is not null)
+                CopyWallet(backup, DatabasePath, expected: snapshot);
+            else
+                CreateWallet(DatabasePath, snapshot);
             return;
         }
 
@@ -122,6 +133,7 @@ public sealed class WalletDatabase
         if (layout.Version != WalletSchema.CurrentVersion)
             WalletSchema.Upgrade(target, transaction);
         var previous = WalletSchema.Read(target, transaction);
+        AdvanceRevision(access);
         if (!SameContents(previous, snapshot))
         {
             WalletSchema.Write(target, transaction, snapshot, previous.HasHistoricalColumn);
@@ -181,13 +193,43 @@ public sealed class WalletDatabase
 
         try
         {
-            return File.Open(DatabasePath + ".cim-lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            var lockPath = DatabasePath + ".cim-lock";
+            _ = FileExists(lockPath);
+            return File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
         catch (IOException exception)
         {
             throw new IOException("The wallet is in use or its directory is unavailable.", exception);
         }
     }
+
+    internal WalletRevision ReadRevision(FileStream access)
+    {
+        if (access.Length == 0)
+            return new WalletRevision(RevisionPath, Guid.Empty);
+        if (access.Length != 16)
+            return new WalletRevision(RevisionPath, AdvanceRevision(access));
+
+        Span<byte> bytes = stackalloc byte[16];
+        access.Position = 0;
+        access.ReadExactly(bytes);
+        return new WalletRevision(RevisionPath, new Guid(bytes));
+    }
+
+    internal static Guid AdvanceRevision(FileStream access)
+    {
+        // Persist the invalidation while holding the wallet lock, before a subsequent commit can become visible.
+        var revision = Guid.NewGuid();
+        Span<byte> bytes = stackalloc byte[16];
+        revision.TryWriteBytes(bytes);
+        access.Position = 0;
+        access.Write(bytes);
+        access.SetLength(bytes.Length);
+        access.Flush(flushToDisk: true);
+        return revision;
+    }
+
+    private string RevisionPath => OperatingSystem.IsWindows() ? DatabasePath.ToUpperInvariant() : DatabasePath;
 
     private static void CreateWallet(string path, WalletSnapshot? snapshot = null) =>
         PromoteStagingFile(path, staging =>
@@ -338,4 +380,17 @@ public sealed class WalletDatabase
             return false;
         }
     }
+}
+
+/// <summary>An opaque revision of the wallet state used for a portfolio assessment.</summary>
+public readonly record struct WalletRevision
+{
+    internal WalletRevision(string storageIdentity, Guid value)
+    {
+        StorageIdentity = storageIdentity;
+        Value = value;
+    }
+
+    private string StorageIdentity { get; }
+    private Guid Value { get; }
 }

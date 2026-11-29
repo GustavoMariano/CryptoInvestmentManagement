@@ -73,13 +73,23 @@ public sealed class SaleSimulatorTests
     }
 
     [Fact]
+    public void RepeatingCostCanUseTheLargerLegPrecisionAndStillConserveCapital()
+    {
+        var result = SaleSimulator.ByQuantity(new(7m, 1000m), 150m, 1m);
+        var sale = Assert.IsType<SaleOutcome>(result.Value);
+        Assert.Equal(1000m, sale.SoldCostUsd + sale.RemainingCostUsd);
+        Assert.InRange(Math.Abs(sale.SoldCostUsd - 1000m / 7m), 0m, 0.0000000000000000000000001m);
+        Assert.Equal(150m, sale.ProceedsUsd);
+    }
+
+    [Fact]
     public void VerySmallAndLargePartialSalesPreserveTheProportionalCost()
     {
         var tiny = Assert.IsType<SaleOutcome>(SaleSimulator.ByPercentage(new(4m * Smallest, 4m * Smallest), 1m, 25m).Value);
         Assert.Equal(Smallest, tiny.SoldQuantity);
         Assert.Equal(Smallest, tiny.SoldCostUsd);
         Assert.Equal(1m, tiny.RemainingAverageUsd);
-        var large = new PositionAmounts(decimal.MaxValue, decimal.MaxValue);
+        var large = new PositionAmounts(decimal.MaxValue - 1m, decimal.MaxValue - 1m);
         var half = Assert.IsType<SaleOutcome>(SaleSimulator.ByPercentage(large, 1m, 50m).Value);
         Assert.Equal(large.Quantity, half.SoldQuantity + half.RemainingQuantity);
         Assert.Equal(large.InvestedUsd, half.SoldCostUsd + half.RemainingCostUsd);
@@ -87,20 +97,20 @@ public sealed class SaleSimulatorTests
     }
 
     [Fact]
-    public void PercentageModeKeepsTheRequestedFractionWhenTinyDisplayedQuantitiesMustRound()
+    public void PercentageModeRejectsAQuantityThatWouldDescribeADifferentSale()
     {
         var position = new PositionAmounts(3m * Smallest, 6m * Smallest);
-        var sale = Assert.IsType<SaleOutcome>(SaleSimulator.ByPercentage(position, 2m, 50m).Value);
-        Assert.Equal(50m, sale.SoldPercentage);
-        Assert.Equal(2m * Smallest, sale.SoldQuantity);
-        Assert.Equal(position.Quantity, sale.SoldQuantity + sale.RemainingQuantity);
-        Assert.Equal(3m * Smallest, sale.ProceedsUsd);
-        Assert.Equal(sale.ProceedsUsd, sale.SoldCostUsd);
-        Assert.Equal(sale.SoldCostUsd, sale.RemainingCostUsd);
-        Assert.Equal(position.InvestedUsd, sale.SoldCostUsd + sale.RemainingCostUsd);
-        Assert.Equal(0m, sale.RealizedProfitUsd);
-        Assert.Equal(0m, sale.RemainingProfitUsd);
-        Assert.Equal(2m, sale.RemainingAverageUsd);
+        Assert.Equal(SimulationStatus.PrecisionLimit, SaleSimulator.ByPercentage(position, 2m, 50m).Status);
+        Assert.Null(SaleSimulator.ByPercentage(position, 2m, 50m).Value);
+        Assert.Equal(SimulationStatus.PrecisionLimit,
+            SaleSimulator.ByPercentage(new(decimal.MaxValue, decimal.MaxValue), 1m, 50m).Status);
+    }
+
+    [Fact]
+    public void QuantityModeRejectsAnUnrepresentableRemainingQuantity()
+    {
+        Assert.Equal(SimulationStatus.PrecisionLimit,
+            SaleSimulator.ByQuantity(new(decimal.MaxValue, decimal.MaxValue), 1m, 1.75m).Status);
     }
 
     [Theory]

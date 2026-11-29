@@ -41,14 +41,20 @@ public static class HistoryEvaluation
     {
         var key = MarketPrice.NormalizeSymbol(symbol) ?? throw new ArgumentException("Enter a valid asset symbol.", nameof(symbol));
         var rows = snapshot.Positions.Where(row => MarketPrice.NormalizeSymbol(row.Symbol) == key).ToArray();
+        return ForResolvedRows(snapshot.Summary.ReferenceDate, snapshot.Summary.EvaluatedAtUtc, rows);
+    }
+
+    public static AssetHistoryPoint? ForResolvedRows(DateOnly date, DateTimeOffset evaluatedAtUtc,
+        IReadOnlyCollection<HistoricalPosition> rows)
+    {
         var pairs = rows.Select(row => row.MarketPair).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
-        if (rows.Length == 0 || pairs.Length > 1 || rows.Any(row => row.IsAmbiguous))
+        if (rows.Count == 0 || pairs.Length > 1 || rows.Any(row => row.IsAmbiguous))
             return null;
 
         var summary = PortfolioCalculator.Consolidate(rows.Select(row =>
             new PositionValuation(row.PositionId, row.Symbol, row.Quantity, row.InvestedUsd, 0m,
                 row.AveragePriceUsd, row.QuoteUsd, row.ValueUsd, row.ProfitUsd, row.ReturnPercentage)));
-        return new AssetHistoryPoint(snapshot.Summary.ReferenceDate, snapshot.Summary.EvaluatedAtUtc, pairs.SingleOrDefault(),
+        return new AssetHistoryPoint(date, evaluatedAtUtc, pairs.SingleOrDefault(),
             FinancialArithmetic.Sum(rows.Select(row => row.Quantity)), summary.TotalInvested, summary.CurrentValue,
             summary.TotalProfit, summary.ReturnPercentage, Coverage(summary),
             rows.Any(row => row.ValueUsd.HasValue && row.QuoteState == HistoryQuoteState.Stale));

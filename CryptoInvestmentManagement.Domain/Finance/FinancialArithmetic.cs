@@ -2,15 +2,13 @@ namespace CryptoInvestmentManagement.Domain.Finance;
 
 internal static class FinancialArithmetic
 {
-    public static decimal? Sum(IEnumerable<decimal> amounts)
-    {
-        try { return amounts.Sum(); }
-        catch (OverflowException) { return null; }
-    }
+    public static decimal? Sum(IEnumerable<decimal> amounts) => DecimalPrecision.Sum(amounts);
 
     // A positive result smaller than the decimal range can round to zero.
     public static decimal? DividePositive(decimal dividend, decimal divisor)
     {
+        if (dividend <= 0m || divisor <= 0m)
+            return null;
         try
         {
             var result = dividend / divisor;
@@ -45,7 +43,7 @@ internal static class FinancialArithmetic
             // Scale first when possible to preserve small percentages without overflowing large ones.
             var result = Math.Abs(amount) <= decimal.MaxValue / 100m
                 ? amount * 100m / basis
-                : amount / basis * 100m;
+                : DecimalPrecision.MultiplyDivide(amount, 100m, basis);
 
             return result == 0m && amount != 0m ? null : result;
         }

@@ -1,12 +1,14 @@
 using System.Text.Json;
 using CryptoInvestmentManagement.Infra.Files;
+using CryptoInvestmentManagement.Services.Portfolio;
 using Microsoft.Data.Sqlite;
 
 namespace CryptoInvestmentManagement.Services.Diagnostics;
 
 public enum OperationError
 {
-    Validation, MissingFile, MissingRecord, DestinationExists, AccessDenied, Busy, InvalidData, Storage, Io, Cancelled, Unexpected
+    Validation, MissingFile, MissingRecord, DestinationExists, AccessDenied, Busy, InvalidData, Storage, Io, Cancelled, Unexpected,
+    StaleSnapshot
 }
 
 public sealed record OperationFailure(OperationError Kind, Exception Cause)
@@ -21,6 +23,7 @@ public sealed record OperationFailure(OperationError Kind, Exception Cause)
             var kind = current switch
             {
                 OperationCanceledException => OperationError.Cancelled,
+                PortfolioSnapshotOutdatedException => OperationError.StaleSnapshot,
                 InvalidDataException or JsonException => OperationError.InvalidData,
                 FileNotFoundException or DirectoryNotFoundException => OperationError.MissingFile,
                 UnauthorizedAccessException => OperationError.AccessDenied,

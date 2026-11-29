@@ -1,4 +1,5 @@
 using System.Globalization;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.History;
 using CryptoInvestmentManagement.Infra.Storage;
 using Microsoft.Data.Sqlite;
@@ -28,7 +29,35 @@ public sealed class HistoryStore(WalletDatabase wallet)
         wallet.WithFeatures(write: false, (connection, transaction) =>
             Array.AsReadOnly(Read(connection, transaction, from, through).Select(row => row.Snapshot).ToArray()));
 
-    public HistoryWriteState Record(HistorySnapshot snapshot, long startOrder, CancellationToken cancellation = default) =>
+    public IReadOnlyList<PositionHistoryPoint> GetPositionSeries(int positionId, DateOnly? from = null, DateOnly? through = null) =>
+        wallet.WithFeatures(write: false, (connection, transaction) =>
+            ReadSeries(connection, transaction, "PositionId = $key", positionId, from, through));
+
+    public IReadOnlyList<AssetHistoryPoint> GetAssetSeries(string symbol, DateOnly? from = null, DateOnly? through = null)
+    {
+        var key = MarketPrice.NormalizeSymbol(symbol) ??
+            throw new ArgumentException("Enter a valid asset symbol.", nameof(symbol));
+        return wallet.WithFeatures(write: false, (connection, transaction) =>
+        {
+            connection.CreateFunction<string?, string?>("cim_asset_symbol", MarketPrice.NormalizeSymbol, isDeterministic: true);
+            var rows = ReadSeries(connection, transaction, "cim_asset_symbol(Symbol) = $key", key, from, through);
+            return Array.AsReadOnly(rows.GroupBy(row => (row.Date, row.EvaluatedAtUtc))
+                .Select(day => HistoryEvaluation.ForResolvedRows(day.Key.Date, day.Key.EvaluatedAtUtc,
+                    day.Select(row => row.Position).ToArray())).OfType<AssetHistoryPoint>().ToArray());
+        });
+    }
+
+    public HistoryWriteState Record(HistorySnapshot snapshot, long startOrder, CancellationToken cancellation = default,
+        WalletRevision? revision = null)
+    {
+        if (revision is null)
+            return RecordCurrent(snapshot, startOrder, cancellation);
+        using var access = wallet.AcquireAccess();
+        return wallet.ReadRevision(access) == revision
+            ? RecordCurrent(snapshot, startOrder, cancellation) : HistoryWriteState.WalletChanged;
+    }
+
+    private HistoryWriteState RecordCurrent(HistorySnapshot snapshot, long startOrder, CancellationToken cancellation) =>
         wallet.WithFeatures(write: true, (connection, transaction) =>
         {
             cancellation.ThrowIfCancellationRequested();
@@ -67,11 +96,7 @@ public sealed class HistoryStore(WalletDatabase wallet)
                 positions = [];
                 details.Add(date, positions);
             }
-            positions.Add(new HistoricalPosition(reader.GetInt32(1), reader.GetString(2), WalletSchema.Text(reader, 3),
-                WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5)!.Value,
-                WalletSchema.Decimal(reader, 6), WalletSchema.Decimal(reader, 7), WalletSchema.Decimal(reader, 8),
-                WalletSchema.Decimal(reader, 9), WalletSchema.Decimal(reader, 10), (HistoryQuoteState)reader.GetInt32(11),
-                reader.IsDBNull(12) ? null : Utc(reader.GetInt64(12)), reader.GetBoolean(13)));
+            positions.Add(ReadPosition(reader));
         }
 
         return rows.Select(row =>
@@ -81,6 +106,35 @@ public sealed class HistoryStore(WalletDatabase wallet)
             return new StoredHistory(new HistorySnapshot(row.Summary, matching.AsReadOnly()), row.StartOrder);
         }).ToArray();
     }
+
+    private static IReadOnlyList<PositionHistoryPoint> ReadSeries(SqliteConnection connection, SqliteTransaction transaction,
+        string predicate, object key, DateOnly? from, DateOnly? through)
+    {
+        using var command = Range(connection, transaction, $"""
+            SELECT {DetailFields},
+                (SELECT EvaluatedUtcTicks FROM TB_PORTFOLIO_HISTORY WHERE ReferenceDate = detail.ReferenceDate),
+                (SELECT LocalOffsetMinutes FROM TB_PORTFOLIO_HISTORY WHERE ReferenceDate = detail.ReferenceDate)
+            FROM TB_PORTFOLIO_HISTORY_POSITIONS AS detail
+            """, from, through, " ORDER BY ReferenceDate, PositionId", predicate);
+        command.Parameters.AddWithValue("$key", key);
+        using var reader = command.ExecuteReader();
+        var result = new List<PositionHistoryPoint>();
+        while (reader.Read())
+        {
+            var date = ReadDate(reader.GetString(0));
+            var time = Utc(reader.GetInt64(14));
+            ValidateDate(date, time, reader.GetInt32(15));
+            result.Add(new PositionHistoryPoint(date, time, ReadPosition(reader)));
+        }
+        return result.AsReadOnly();
+    }
+
+    private static HistoricalPosition ReadPosition(SqliteDataReader reader) =>
+        new(reader.GetInt32(1), reader.GetString(2), WalletSchema.Text(reader, 3),
+            WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5)!.Value,
+            WalletSchema.Decimal(reader, 6), WalletSchema.Decimal(reader, 7), WalletSchema.Decimal(reader, 8),
+            WalletSchema.Decimal(reader, 9), WalletSchema.Decimal(reader, 10), (HistoryQuoteState)reader.GetInt32(11),
+            reader.IsDBNull(12) ? null : Utc(reader.GetInt64(12)), reader.GetBoolean(13));
 
     internal static bool Write(SqliteConnection connection, SqliteTransaction transaction, StoredHistory row)
     {
@@ -171,7 +225,7 @@ public sealed class HistoryStore(WalletDatabase wallet)
         DateOnly? from, DateOnly? through, bool latest = false)
     {
         using var command = Range(connection, transaction, $"SELECT {SummaryFields} FROM TB_PORTFOLIO_HISTORY",
-            from, through, latest ? " ORDER BY ReferenceDate DESC LIMIT 1" : " ORDER BY ReferenceDate");
+            from, through, latest ? " ORDER BY EvaluatedUtcTicks DESC, StartOrder DESC LIMIT 1" : " ORDER BY ReferenceDate");
         using var reader = command.ExecuteReader();
         var rows = new List<(HistorySummary, long)>();
         while (reader.Read())
@@ -190,15 +244,20 @@ public sealed class HistoryStore(WalletDatabase wallet)
     }
 
     private static SqliteCommand Range(SqliteConnection connection, SqliteTransaction transaction, string select,
-        DateOnly? from, DateOnly? through, string order)
+        DateOnly? from, DateOnly? through, string order, string? predicate = null)
     {
         if (from > through)
             throw new ArgumentException("The start of the date range must not follow its end.", nameof(from));
 
+        var filters = new List<string>(3);
+        if (predicate is not null)
+            filters.Add(predicate);
         if (from.HasValue)
-            select += " WHERE ReferenceDate >= $from";
+            filters.Add("ReferenceDate >= $from");
         if (through.HasValue)
-            select += (from.HasValue ? " AND" : " WHERE") + " ReferenceDate <= $through";
+            filters.Add("ReferenceDate <= $through");
+        if (filters.Count > 0)
+            select += " WHERE " + string.Join(" AND ", filters);
         var command = WalletSchema.Command(connection, transaction, select + order);
         if (from is DateOnly first)
             command.Parameters.AddWithValue("$from", Format(first));
@@ -208,7 +267,9 @@ public sealed class HistoryStore(WalletDatabase wallet)
     }
 
     private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    private static DateOnly ReadDate(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static DateOnly ReadDate(string date) =>
+        DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed : throw new InvalidDataException("The wallet contains an invalid history date.");
     private static DateTimeOffset Utc(long ticks) => new(ticks, TimeSpan.Zero);
 
     private static void ValidateDate(DateOnly date, DateTimeOffset evaluated, int offset)

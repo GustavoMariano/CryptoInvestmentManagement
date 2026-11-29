@@ -29,8 +29,8 @@ public static class SaleSimulator
         if (soldPercentage is < 0m or > 100m)
             return SimulationResult<SaleOutcome>.Invalid(nameof(soldPercentage), "Percentage to sell must be between zero and 100.");
 
-        var sold = DecimalPrecision.MultiplyDivide(position.Quantity, soldPercentage, 100m);
-        if (sold is not decimal quantity || (soldPercentage < 100m && quantity == position.Quantity))
+        var sold = DecimalPrecision.MultiplyDivideExact(position.Quantity, soldPercentage, 100m);
+        if (sold is not decimal quantity)
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
         return Calculate(position, salePriceUsd, quantity, soldPercentage);
@@ -42,32 +42,28 @@ public static class SaleSimulator
         if (position.AverageUsd is not decimal average)
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
-        var remaining = position.Quantity - sold;
-        if (sold > 0m && remaining == position.Quantity)
+        if (DecimalPrecision.SubtractExact(position.Quantity, sold) is not decimal remaining)
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
         // Compute the smaller leg directly so subtraction never erases its proportional cost.
         var soldIsSmaller = sold <= remaining;
         var smallerQuantity = soldIsSmaller ? sold : remaining;
-        var smallerCost = requestedPercentage is decimal requestedPercent
-            ? DecimalPrecision.ProductAtPercentage(position.InvestedUsd, 1m, requestedPercent, remaining: !soldIsSmaller)
-            : DecimalPrecision.MultiplyDivide(position.InvestedUsd, smallerQuantity, position.Quantity);
-        if (smallerCost is not decimal cost || (smallerQuantity > 0m && cost == position.InvestedUsd))
-            return SimulationResult<SaleOutcome>.PrecisionLimit();
-
-        var otherCost = position.InvestedUsd - cost;
-        if (cost > 0m && otherCost == position.InvestedUsd)
+        var smallerCost = DecimalPrecision.MultiplyDivide(position.InvestedUsd, smallerQuantity, position.Quantity);
+        var largerCost = smallerCost is decimal rounded ? DecimalPrecision.SubtractExact(position.InvestedUsd, rounded) : null;
+        if (smallerCost.HasValue && !largerCost.HasValue)
+        {
+            // A repeating cost may need the coarser precision of the larger leg so both amounts add up exactly.
+            largerCost = DecimalPrecision.MultiplyDivide(position.InvestedUsd, Math.Max(sold, remaining), position.Quantity);
+            smallerCost = largerCost is decimal larger ? DecimalPrecision.SubtractExact(position.InvestedUsd, larger) : null;
+        }
+        if (smallerCost is not decimal cost || largerCost is not decimal otherCost ||
+            (smallerQuantity > 0m && (cost <= 0m || otherCost <= 0m)))
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
         var soldCost = soldIsSmaller ? cost : otherCost;
         var remainingCost = soldIsSmaller ? otherCost : cost;
-        // In percentage mode the requested fraction remains exact even if the displayed quantity had to be rounded.
-        var proceeds = requestedPercentage is decimal fraction
-            ? DecimalPrecision.ProductAtPercentage(position.Quantity, price, fraction, remaining: false)
-            : Value(sold, price);
-        var remainingValue = requestedPercentage is decimal rate
-            ? DecimalPrecision.ProductAtPercentage(position.Quantity, price, rate, remaining: true)
-            : Value(remaining, price);
+        var proceeds = Value(sold, price);
+        var remainingValue = Value(remaining, price);
         var soldPercentage = requestedPercentage ?? FinancialArithmetic.Percentage(sold, position.Quantity);
         if (proceeds is not decimal received || remainingValue is not decimal retained ||
             soldPercentage is not decimal percentage)
