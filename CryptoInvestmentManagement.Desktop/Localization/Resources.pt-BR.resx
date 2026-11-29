@@ -189,4 +189,195 @@
   <data name="PositionOverwriteNotice" xml:space="preserve"><value>A exportação substituirá este arquivo.</value></data>
   <data name="PositionOverwriteAction" xml:space="preserve"><value>Substituir arquivo</value></data>
   <data name="PortfolioSavedReloadFailed" xml:space="preserve"><value>A posição foi salva. Atualize a carteira para exibir os dados atuais.</value></data>
+  <data name="ToolContribution" xml:space="preserve"><value>Novo preço médio após aporte</value></data>
+  <data name="ToolTargetAverage" xml:space="preserve"><value>Aporte para atingir preço médio</value></data>
+  <data name="ToolFutureValue" xml:space="preserve"><value>Valorização futura da posição</value></data>
+  <data name="ToolProfitTarget" xml:space="preserve"><value>Cotação para atingir lucro</value></data>
+  <data name="ToolPartialSale" xml:space="preserve"><value>Venda parcial</value></data>
+  <data name="ToolProjection" xml:space="preserve"><value>Projeção da carteira</value></data>
+  <data name="ToolBreakEven" xml:space="preserve"><value>Ponto de equilíbrio</value></data>
+  <data name="SimHypothetical" xml:space="preserve"><value>Simulação hipotética, sem taxas ou impostos.</value></data>
+  <data name="SimTool" xml:space="preserve"><value>Simulador</value></data>
+  <data name="SimMode" xml:space="preserve"><value>Modalidade</value></data>
+  <data name="SimModeUsd" xml:space="preserve"><value>Lucro em USD</value></data>
+  <data name="SimModePercent" xml:space="preserve"><value>Percentual</value></data>
+  <data name="SimModeQuantity" xml:space="preserve"><value>Quantidade</value></data>
+  <data name="SimModeGeneral" xml:space="preserve"><value>Variação percentual geral</value></data>
+  <data name="SimModePerAsset" xml:space="preserve"><value>Cotações personalizadas por ativo</value></data>
+  <data name="SimPosition" xml:space="preserve"><value>Posição existente (opcional)</value></data>
+  <data name="SimUseQuote" xml:space="preserve"><value>Usar cotação disponível</value></data>
+  <data name="SimQuantity" xml:space="preserve"><value>Quantidade atual</value></data>
+  <data name="SimInvested" xml:space="preserve"><value>Capital investido (USD)</value></data>
+  <data name="SimPurchasePrice" xml:space="preserve"><value>Cotação da compra (USD)</value></data>
+  <data name="SimContribution" xml:space="preserve"><value>Aporte (USD)</value></data>
+  <data name="SimDesiredAverage" xml:space="preserve"><value>Preço médio desejado (USD)</value></data>
+  <data name="SimFuturePrice" xml:space="preserve"><value>Cotação futura (USD)</value></data>
+  <data name="SimReference" xml:space="preserve"><value>Cotação de referência (USD, opcional)</value></data>
+  <data name="SimDesiredReturn" xml:space="preserve"><value>Rentabilidade desejada (%)</value></data>
+  <data name="SimDesiredProfit" xml:space="preserve"><value>Lucro desejado (USD)</value></data>
+  <data name="SimSalePrice" xml:space="preserve"><value>Cotação da venda (USD)</value></data>
+  <data name="SimSoldPercent" xml:space="preserve"><value>Percentual vendido (%)</value></data>
+  <data name="SimSoldQuantity" xml:space="preserve"><value>Quantidade vendida</value></data>
+  <data name="SimChange" xml:space="preserve"><value>Variação das cotações (%)</value></data>
+  <data name="SimCalculate" xml:space="preserve"><value>Calcular</value></data>
+  <data name="SimReset" xml:space="preserve"><value>Reiniciar</value></data>
+  <data name="SimInvalidField" xml:space="preserve"><value>Confira o valor de {0}.</value></data>
+  <data name="SimInputs" xml:space="preserve"><value>os dados selecionados</value></data>
+  <data name="SimImpossible" xml:space="preserve"><value>A meta é matematicamente impossível com esses valores.</value></data>
+  <data name="SimPrecision" xml:space="preserve"><value>O resultado ultrapassa a precisão ou o intervalo decimal aceito.</value></data>
+  <data name="SimPreviousAverage" xml:space="preserve"><value>Preço médio anterior</value></data>
+  <data name="SimNewAverage" xml:space="preserve"><value>Novo preço médio</value></data>
+  <data name="SimAverageChange" xml:space="preserve"><value>Variação do preço médio</value></data>
+  <data name="SimAverageChangePct" xml:space="preserve"><value>Variação do preço médio (%)</value></data>
+  <data name="SimAcquired" xml:space="preserve"><value>Quantidade adquirida</value></data>
+  <data name="SimFinalQuantity" xml:space="preserve"><value>Quantidade final</value></data>
+  <data name="SimFinalCapital" xml:space="preserve"><value>Capital final</value></data>
+  <data name="SimContributionRequired" xml:space="preserve"><value>Aporte necessário</value></data>
+  <data name="SimProjectedValue" xml:space="preserve"><value>Patrimônio projetado</value></data>
+  <data name="SimProfit" xml:space="preserve"><value>Lucro / Prejuízo</value></data>
+  <data name="SimReturn" xml:space="preserve"><value>Rentabilidade (%)</value></data>
+  <data name="SimAverage" xml:space="preserve"><value>Preço médio</value></data>
+  <data name="SimBreakEvenPrice" xml:space="preserve"><value>Cotação de equilíbrio</value></data>
+  <data name="SimReferenceValue" xml:space="preserve"><value>Patrimônio de referência</value></data>
+  <data name="SimValueChange" xml:space="preserve"><value>Variação patrimonial</value></data>
+  <data name="SimValueChangePct" xml:space="preserve"><value>Variação patrimonial (%)</value></data>
+  <data name="SimRequiredQuote" xml:space="preserve"><value>Cotação necessária</value></data>
+  <data name="SimDesiredValue" xml:space="preserve"><value>Patrimônio desejado</value></data>
+  <data name="SimProceeds" xml:space="preserve"><value>Receita simulada</value></data>
+  <data name="SimSoldCost" xml:space="preserve"><value>Custo proporcional</value></data>
+  <data name="SimRealizedProfit" xml:space="preserve"><value>Lucro / prejuízo realizado</value></data>
+  <data name="SimRealizedReturn" xml:space="preserve"><value>Rentabilidade realizada (%)</value></data>
+  <data name="SimRemainingQuantity" xml:space="preserve"><value>Quantidade restante</value></data>
+  <data name="SimRemainingCost" xml:space="preserve"><value>Capital restante</value></data>
+  <data name="SimRemainingValue" xml:space="preserve"><value>Patrimônio restante</value></data>
+  <data name="SimRemainingProfit" xml:space="preserve"><value>Lucro / prejuízo não realizado</value></data>
+  <data name="SimRemainingReturn" xml:space="preserve"><value>Rentabilidade remanescente (%)</value></data>
+  <data name="SimRemainingAverage" xml:space="preserve"><value>Preço médio remanescente</value></data>
+  <data name="SimRequiredChange" xml:space="preserve"><value>Diferença de cotação</value></data>
+  <data name="SimRequiredChangePct" xml:space="preserve"><value>Variação necessária (%)</value></data>
+  <data name="SimReferenceSubtotal" xml:space="preserve"><value>Subtotal de referência avaliado</value></data>
+  <data name="SimReferenceProfit" xml:space="preserve"><value>Lucro / prejuízo de referência</value></data>
+  <data name="SimReferenceReturn" xml:space="preserve"><value>Rentabilidade de referência (%)</value></data>
+  <data name="SimProjectedSubtotal" xml:space="preserve"><value>Subtotal projetado avaliado</value></data>
+  <data name="SimRelationBelow" xml:space="preserve"><value>A cotação de referência está abaixo do equilíbrio.</value></data>
+  <data name="SimRelationAt" xml:space="preserve"><value>A cotação de referência está no ponto de equilíbrio.</value></data>
+  <data name="SimRelationAbove" xml:space="preserve"><value>A cotação de referência está acima do equilíbrio.</value></data>
+  <data name="SimCoverage" xml:space="preserve"><value>Referência: {0} · Projeção: {1}</value></data>
+  <data name="SimResultLimits" xml:space="preserve"><value>Estado de precisão</value></data>
+  <data name="CoverageEmpty" xml:space="preserve"><value>Vazia</value></data>
+  <data name="CoverageUnavailable" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="CoveragePartial" xml:space="preserve"><value>Parcial</value></data>
+  <data name="CoverageComplete" xml:space="preserve"><value>Completa</value></data>
+  <data name="CoverageTotalUnavailable" xml:space="preserve"><value>Total indisponível</value></data>
+  <data name="GoalAdd" xml:space="preserve"><value>Cadastrar meta</value></data>
+  <data name="GoalEdit" xml:space="preserve"><value>Editar meta</value></data>
+  <data name="GoalSave" xml:space="preserve"><value>Salvar meta</value></data>
+  <data name="GoalDelete" xml:space="preserve"><value>Excluir meta?</value></data>
+  <data name="GoalDeleteAction" xml:space="preserve"><value>Excluir meta</value></data>
+  <data name="GoalDeleteNotice" xml:space="preserve"><value>A meta selecionada será excluída permanentemente.</value></data>
+  <data name="GoalSaved" xml:space="preserve"><value>Meta salva.</value></data>
+  <data name="GoalDeleted" xml:space="preserve"><value>Meta excluída.</value></data>
+  <data name="GoalsEmpty" xml:space="preserve"><value>Nenhuma meta neste filtro. Cadastre uma meta ou altere o filtro.</value></data>
+  <data name="GoalScopeLabel" xml:space="preserve"><value>Abrangência</value></data>
+  <data name="GoalScopeAll" xml:space="preserve"><value>Todas as metas</value></data>
+  <data name="GoalScopePortfolio" xml:space="preserve"><value>Carteira</value></data>
+  <data name="GoalScopeAsset" xml:space="preserve"><value>Ativo</value></data>
+  <data name="GoalScopePosition" xml:space="preserve"><value>Posição</value></data>
+  <data name="GoalTypeLabel" xml:space="preserve"><value>Tipo de meta</value></data>
+  <data name="GoalTypePortfolioValue" xml:space="preserve"><value>Patrimônio total</value></data>
+  <data name="GoalTypePortfolioProfit" xml:space="preserve"><value>Lucro total</value></data>
+  <data name="GoalTypePortfolioReturn" xml:space="preserve"><value>Rentabilidade total</value></data>
+  <data name="GoalTypeAssetQuantity" xml:space="preserve"><value>Quantidade do ativo</value></data>
+  <data name="GoalTypeAssetAveragePrice" xml:space="preserve"><value>Preço médio do ativo</value></data>
+  <data name="GoalTypeAssetQuote" xml:space="preserve"><value>Cotação do ativo</value></data>
+  <data name="GoalTypePositionValue" xml:space="preserve"><value>Patrimônio da posição</value></data>
+  <data name="GoalTypePositionProfit" xml:space="preserve"><value>Lucro da posição</value></data>
+  <data name="GoalTypePositionReturn" xml:space="preserve"><value>Rentabilidade da posição</value></data>
+  <data name="GoalName" xml:space="preserve"><value>Nome (opcional)</value></data>
+  <data name="GoalDesiredUsd" xml:space="preserve"><value>Valor desejado (USD)</value></data>
+  <data name="GoalDesiredPercent" xml:space="preserve"><value>Rentabilidade desejada (%)</value></data>
+  <data name="GoalDesiredQuantity" xml:space="preserve"><value>Quantidade desejada</value></data>
+  <data name="GoalInvalidAmount" xml:space="preserve"><value>Informe um valor válido para este tipo de meta.</value></data>
+  <data name="GoalInvalidAsset" xml:space="preserve"><value>Informe um símbolo de ativo válido.</value></data>
+  <data name="GoalInvalidPosition" xml:space="preserve"><value>Selecione a posição associada à meta.</value></data>
+  <data name="GoalPositionMissing" xml:space="preserve"><value>Posição ausente nº {0}</value></data>
+  <data name="GoalCurrent" xml:space="preserve"><value>Atual</value></data>
+  <data name="GoalDesired" xml:space="preserve"><value>Meta</value></data>
+  <data name="GoalDistance" xml:space="preserve"><value>Distância</value></data>
+  <data name="GoalProgress" xml:space="preserve"><value>Progresso {0}</value></data>
+  <data name="GoalStateInProgress" xml:space="preserve"><value>Em andamento</value></data>
+  <data name="GoalStateAchieved" xml:space="preserve"><value>Atingida</value></data>
+  <data name="GoalStateInsufficientData" xml:space="preserve"><value>Dados indisponíveis</value></data>
+  <data name="GoalStateMissingPosition" xml:space="preserve"><value>Posição excluída</value></data>
+  <data name="GoalQualityUnavailable" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="GoalQualityHoldings" xml:space="preserve"><value>Dados da carteira</value></data>
+  <data name="GoalQualityFresh" xml:space="preserve"><value>Cotação atualizada</value></data>
+  <data name="GoalQualityCached" xml:space="preserve"><value>Cotação em cache</value></data>
+  <data name="GoalQualityStale" xml:space="preserve"><value>Cotação desatualizada</value></data>
+  <data name="GoalDecrease" xml:space="preserve"><value>Meta de redução</value></data>
+  <data name="GoalIncrease" xml:space="preserve"><value>Meta de crescimento</value></data>
+  <data name="GoalLegacy" xml:space="preserve"><value>Patrimônio-alvo vinculado</value></data>
+  <data name="HistoryDeletedPosition" xml:space="preserve"><value>Posição excluída</value></data>
+  <data name="HistoryDisabledMessage" xml:space="preserve"><value>O registro do histórico está desativado. Os registros salvos continuam disponíveis.</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>Nenhum registro para os filtros selecionados.</value></data>
+  <data name="HistoryPeriod" xml:space="preserve"><value>Período</value></data>
+  <data name="HistoryPeriodDays7" xml:space="preserve"><value>Últimos 7 dias</value></data>
+  <data name="HistoryPeriodDays30" xml:space="preserve"><value>Últimos 30 dias</value></data>
+  <data name="HistoryPeriodDays90" xml:space="preserve"><value>Últimos 90 dias</value></data>
+  <data name="HistoryPeriodYear" xml:space="preserve"><value>Último ano</value></data>
+  <data name="HistoryPeriodAll" xml:space="preserve"><value>Todo o período</value></data>
+  <data name="HistoryPeriodCustom" xml:space="preserve"><value>Intervalo personalizado</value></data>
+  <data name="HistoryScope" xml:space="preserve"><value>Abrangência da série</value></data>
+  <data name="HistoryScopePortfolio" xml:space="preserve"><value>Carteira</value></data>
+  <data name="HistoryScopeAsset" xml:space="preserve"><value>Ativo</value></data>
+  <data name="HistoryScopePosition" xml:space="preserve"><value>Posição</value></data>
+  <data name="HistoryMetric" xml:space="preserve"><value>Série</value></data>
+  <data name="HistoryMetricInvested" xml:space="preserve"><value>Capital investido (USD)</value></data>
+  <data name="HistoryMetricValue" xml:space="preserve"><value>Patrimônio (USD)</value></data>
+  <data name="HistoryMetricProfit" xml:space="preserve"><value>Lucro / prejuízo (USD)</value></data>
+  <data name="HistoryMetricReturn" xml:space="preserve"><value>Rentabilidade (%)</value></data>
+  <data name="HistoryAssetSymbol" xml:space="preserve"><value>Símbolo da criptomoeda</value></data>
+  <data name="HistoryPositionId" xml:space="preserve"><value>Número da posição</value></data>
+  <data name="HistoryBadPosition" xml:space="preserve"><value>Informe um número de posição válido ou selecione uma posição no detalhe da avaliação.</value></data>
+  <data name="HistoryBadRange" xml:space="preserve"><value>Informe as duas datas e confira se a data inicial vem primeiro.</value></data>
+  <data name="HistoryFrom" xml:space="preserve"><value>De</value></data>
+  <data name="HistoryThrough" xml:space="preserve"><value>Até</value></data>
+  <data name="HistoryDate" xml:space="preserve"><value>Data</value></data>
+  <data name="HistoryState" xml:space="preserve"><value>Estado da avaliação</value></data>
+  <data name="HistoryApply" xml:space="preserve"><value>Aplicar filtros</value></data>
+  <data name="HistoryChartGaps" xml:space="preserve"><value>Lacunas representam dias sem registro ou valores indisponíveis.</value></data>
+  <data name="HistoryDetails" xml:space="preserve"><value>Mostrar detalhes da avaliação</value></data>
+  <data name="HistorySnapshotAt" xml:space="preserve"><value>{0} · Avaliação em {1} · {2} · {4} de {3} posições avaliadas</value></data>
+  <data name="HistoryUseAsset" xml:space="preserve"><value>Ver histórico deste ativo</value></data>
+  <data name="HistoryUsePosition" xml:space="preserve"><value>Ver histórico desta posição</value></data>
+  <data name="HistoryMarketPair" xml:space="preserve"><value>Par de mercado</value></data>
+  <data name="HistoryQuoteTime" xml:space="preserve"><value>Horário da cotação</value></data>
+  <data name="HistoryQuoteUnavailable" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="HistoryQuoteFresh" xml:space="preserve"><value>Atualizada</value></data>
+  <data name="HistoryQuoteCached" xml:space="preserve"><value>Em cache</value></data>
+  <data name="HistoryQuoteStale" xml:space="preserve"><value>Desatualizada</value></data>
+  <data name="HistoryQuoteAmbiguous" xml:space="preserve"><value>Ambígua</value></data>
+  <data name="HistoryRecord" xml:space="preserve"><value>Registrar histórico patrimonial diário</value></data>
+  <data name="HistoryRecordExplanation" xml:space="preserve"><value>O CIM registra avaliações enquanto estiver aberto. Desativar o registro preserva os dados anteriores.</value></data>
+  <data name="HistoryClear" xml:space="preserve"><value>Excluir todo o histórico</value></data>
+  <data name="HistoryClearNotice" xml:space="preserve"><value>Essa ação exclui permanentemente todas as avaliações salvas e seus detalhes por posição.</value></data>
+  <data name="HistoryClearAction" xml:space="preserve"><value>Excluir registros</value></data>
+  <data name="HistoryCleared" xml:space="preserve"><value>Histórico excluído.</value></data>
+  <data name="SettingsHistoryNotSaved" xml:space="preserve"><value>Não foi possível salvar a configuração do histórico.</value></data>
+  <data name="StorageHeading" xml:space="preserve"><value>Dados e armazenamento</value></data>
+  <data name="StorageWalletPath" xml:space="preserve"><value>Arquivo da carteira local</value></data>
+  <data name="StorageOpenFolder" xml:space="preserve"><value>Abrir pasta de armazenamento</value></data>
+  <data name="BackupCreate" xml:space="preserve"><value>Criar backup</value></data>
+  <data name="BackupRestore" xml:space="preserve"><value>Restaurar backup</value></data>
+  <data name="BackupOverwriteNotice" xml:space="preserve"><value>O novo backup substituirá o arquivo selecionado.</value></data>
+  <data name="BackupRestoreNotice" xml:space="preserve"><value>A restauração substitui as posições, metas e histórico atuais pelo conteúdo do backup.</value></data>
+  <data name="BackupRestoreAction" xml:space="preserve"><value>Restaurar carteira</value></data>
+  <data name="BackupCreated" xml:space="preserve"><value>Backup salvo.</value></data>
+  <data name="BackupRestored" xml:space="preserve"><value>Carteira restaurada.</value></data>
+  <data name="AboutHeading" xml:space="preserve"><value>Sobre o CIM</value></data>
+  <data name="AboutName" xml:space="preserve"><value>Crypto Investment Management</value></data>
+  <data name="AboutVersion" xml:space="preserve"><value>Versão</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Aplicativo gratuito para Windows com gestão manual da carteira de criptomoedas em USD. As cotações usam a Binance Spot.</value></data>
+  <data name="AboutLicenses" xml:space="preserve"><value>CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core e Open XML SDK usam licenças MIT. O SQLite é de domínio público. SQLitePCLRaw usa Apache-2.0.</value></data>
+  <data name="AboutBinancePending" xml:space="preserve"><value>A autorização para distribuição pública dos dados de mercado da Binance segue pendente.</value></data>
 </root>

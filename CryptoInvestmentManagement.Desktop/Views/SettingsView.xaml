@@ -131,5 +131,51 @@
             </Border.Style>
             <TextBlock Style="{StaticResource BodyText}" Text="{Binding PreferenceNotice}" AutomationProperties.LiveSetting="Polite" />
         </Border>
+        <Border Style="{StaticResource SurfaceCard}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [HistoryHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level2" />
+                <DockPanel Margin="0,8,0,8">
+                    <ToggleButton x:Name="HistoryEnabledToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchButton}"
+                                  IsChecked="{Binding HistoryEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  AutomationProperties.AutomationId="HistoryEnabledToggle" AutomationProperties.Name="{Binding [HistoryRecord], Source={x:Static loc:LocalizationSource.Shared}}" />
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Style="{StaticResource LabelText}" Text="{Binding [HistoryRecord], Source={x:Static loc:LocalizationSource.Shared}}"  />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [HistoryRecordExplanation], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    </StackPanel>
+                </DockPanel>
+                <WrapPanel><Button Style="{StaticResource DestructiveButton}" Content="{Binding [HistoryClear], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ClearHistoryCommand}" AutomationProperties.AutomationId="ClearHistory" Margin="0,0,8,6" /></WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource SurfaceCard}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [StorageHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Style="{StaticResource LabelText}" Text="{Binding [StorageWalletPath], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,8,0,0" />
+                <TextBox Style="{StaticResource TextInput}" Text="{Binding WalletPath, Mode=OneWay}" IsReadOnly="True"
+                         AutomationProperties.Name="{Binding [StorageWalletPath], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,4,0,9" />
+                <WrapPanel>
+                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding [StorageOpenFolder], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding OpenStorageCommand}" AutomationProperties.AutomationId="OpenStorage" Margin="0,0,8,6" />
+                    <Button Style="{StaticResource PrimaryButton}" Content="{Binding [BackupCreate], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding CreateBackupCommand}" AutomationProperties.AutomationId="CreateBackup" Margin="0,0,8,6" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding [BackupRestore], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding RestoreBackupCommand}" AutomationProperties.AutomationId="RestoreBackup" Margin="0,0,8,6" />
+                </WrapPanel>
+                <ProgressBar Style="{StaticResource LoadingIndicator}" Visibility="{Binding IsStorageBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,6,0,0"/>
+                <TextBlock Style="{StaticResource BodyText}" Text="{Binding StorageMessage}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="StorageMessage"/>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource SurfaceCard}" Margin="0,16,0,0">
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [AboutHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Style="{StaticResource LabelText}" Text="{Binding [AboutName], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,8,0,0" />
+                <WrapPanel Margin="0,4,0,0">
+                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [AboutVersion], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,0,6,0" />
+                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Version}" AutomationProperties.AutomationId="CimVersion" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutDescription], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutLicenses], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutBinancePending], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>

@@ -21,14 +21,22 @@ public partial class PortfolioView : UserControl
     private PieSeries<ObservableValue>[] _order = [];
     private PortfolioViewModel? _viewModel;
     private bool? _compactHeight;
+    private bool _adjustingDistribution;
+    private readonly Dictionary<DataGridColumn, double> _columnWidths = new();
+    private readonly Dictionary<DataGridColumn, double> _appliedWidths = new();
 
     public PortfolioView()
     {
         InitializeComponent();
+        foreach (var column in PositionsTable.Columns)
+            _columnWidths[column] = _appliedWidths[column] = column.Width.Value;
         SetResourceReference(TooltipTextResourceProperty, "PrimaryTextBrush");
         SetResourceReference(TooltipBackgroundResourceProperty, "SurfaceInsetBrush");
         AllocationPie.AnimationsSpeed = TimeSpan.Zero;
         SizeChanged += (_, _) => AdjustLayout();
+        PositionsTable.SizeChanged += (_, _) => FitColumns();
+        DistributionExpander.Expanded += (_, _) => RememberDistribution();
+        DistributionExpander.Collapsed += (_, _) => RememberDistribution();
         DataContextChanged += (_, _) => Attach();
         Loaded += (_, _) =>
         {
@@ -50,7 +58,37 @@ public partial class PortfolioView : UserControl
         if (_compactHeight != compactHeight)
         {
             _compactHeight = compactHeight;
-            DistributionExpander.IsExpanded = !compactHeight;
+            _adjustingDistribution = true;
+            try { DistributionExpander.IsExpanded = !compactHeight && (_viewModel?.UserExpandedDistribution ?? true); }
+            finally { _adjustingDistribution = false; }
+        }
+    }
+
+    private void RememberDistribution()
+    {
+        if (!_adjustingDistribution && _compactHeight == false && _viewModel is not null)
+            _viewModel.UserExpandedDistribution = DistributionExpander.IsExpanded;
+    }
+
+    private void FitColumns()
+    {
+        foreach (var column in _columnWidths.Keys.ToArray())
+            if (Math.Abs(column.Width.Value - _appliedWidths[column]) > 1d)
+                _columnWidths.Remove(column);
+        if (_columnWidths.Count == 0)
+            return;
+
+        var adjustable = _columnWidths.Values.Sum();
+        var fixedWidth = PositionsTable.Columns.Where(column => !_columnWidths.ContainsKey(column))
+            .Sum(column => column.ActualWidth);
+        var additional = Math.Max(0d, PositionsTable.ActualWidth - 20d - fixedWidth - adjustable);
+        foreach (var (column, width) in _columnWidths)
+        {
+            var next = Math.Round(width + additional * width / adjustable);
+            if (_appliedWidths[column] == next)
+                continue;
+            _appliedWidths[column] = next;
+            column.Width = new DataGridLength(next);
         }
     }
 

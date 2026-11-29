@@ -36,7 +36,7 @@
         </Style>
         <Style x:Key="CardAmount" TargetType="TextBlock" BasedOn="{StaticResource FinancialValue}">
             <Setter Property="TextAlignment" Value="Left"/>
-            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="FontSize" Value="21"/>
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Style.Triggers>
@@ -252,7 +252,7 @@
                     </Expander.Header>
                     <Border Style="{StaticResource SurfaceCard}" Padding="8,3,12,3" Margin="0,3,0,1" CornerRadius="8">
                         <Grid MinHeight="44">
-                            <Grid MaxWidth="660" HorizontalAlignment="Left"
+                            <Grid
                                   Visibility="{Binding HasDistribution, Converter={StaticResource ShowWhenTrue}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="167" />
@@ -292,6 +292,17 @@
                                          HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                          AutomationProperties.Name="{Binding [PortfolioDistribution], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.AutomationId="PortfolioAllocationLegend">
+                                    <ListBox.Style>
+                                        <Style TargetType="ListBox">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ActualWidth, ElementName=PortfolioLayout, Converter={StaticResource IsNarrow}, ConverterParameter=900}" Value="False">
+                                                    <Setter Property="ItemsPanel">
+                                                        <Setter.Value><ItemsPanelTemplate><WrapPanel ItemWidth="187" /></ItemsPanelTemplate></Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.Style>
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

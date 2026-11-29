@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece o painel Carteira e o gerenciamento diário das posições. O WinForms mantém seus fluxos existentes.
+O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O WinForms mantém seus fluxos existentes.
 
 ## Responsabilidades e dependências
 
@@ -10,7 +10,7 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
 | UI | Entrada, formatação, temporizadores, diálogos e composição WinForms | Domain, Infra, Services |
-| Desktop | Shell WPF, painel de carteira, edição de posições, navegação, aparência, localização e composição | Domain, Infra, Services |
+| Desktop | Shell WPF, Carteira, Simuladores, Metas, Histórico, Configurações e composição dos serviços | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
 | Desktop.Tests | Painel, preferências, edição, traduções e atualização de cotações com dados sintéticos | Desktop |
 
@@ -76,6 +76,16 @@ Os dicionários Fluent nativos são combinados com as paletas semânticas do Des
 O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. O WinForms usa a mesma operação ao salvar seu intervalo. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
 
 O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é `net10.0-windows10.0.19041.0`, que seleciona a variante moderna das dependências do LiveCharts2. A janela de validação de rosca e linha usa dados sintéticos e está disponível em Debug com armazenamento temporário explícito. [Fluent nativo no WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/styles-and-templates) · [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) · [LiveCharts2 para WPF](https://www.nuget.org/packages/LiveChartsCore.SkiaSharpView.WPF/2.2.0)
+
+## Simuladores, metas, histórico e manutenção no WPF
+
+`MainViewModel` mantém as páginas e a composição dos serviços durante a navegação. O instantâneo vigente de Carteira alimenta os seletores de posição, a projeção consolidada e a avaliação das metas. `SimulatorsViewModel` interpreta decimais na cultura em uso e encaminha as sete ferramentas ao Domain. As projeções mantêm posições sem identidade resolvida em entradas individuais. Uma cotação disponível pode preencher um campo aplicável por ação explícita.
+
+`GoalsViewModel` usa `FinancialGoalService` e preserva a identificação de cada meta. Alterações do patrimônio-alvo legado passam pela sincronização transacional do núcleo. A edição permite manter o vínculo histórico de uma meta com uma posição já excluída. O progresso exibido usa os campos bruto e visual da avaliação.
+
+`HistoryViewModel` consulta `PortfolioHistoryService` em segundo plano. A série pode ser filtrada por janela de datas, carteira, ativo ou posição. O gráfico exibe uma métrica por vez, com unidade explícita e lacunas em dias sem registros ou valores. Os detalhes mantêm a data civil e o horário da avaliação registrados na origem. [LiveCharts2 e lacunas em séries](https://www.livecharts.dev/docs/wpf/2.0.0-rc2/CartesianChart.Line%20series%20properties)
+
+Configurações grava a preferência de histórico no arquivo compartilhado. A exclusão do histórico exige confirmação e usa `PortfolioHistoryService.Clear`. O backup valida a cópia temporária antes da promoção, com sobrescrita autorizada para o destino escolhido. A restauração valida o backup, exige confirmação, cancela a atualização de mercado em andamento e invalida a avaliação anterior. Carteira, Metas e Histórico recarregam os dados após a confirmação da operação do núcleo.
 
 ~~~powershell
 $validationRoot = [IO.Directory]::CreateTempSubdirectory('CIM-Desktop-Validation-').FullName

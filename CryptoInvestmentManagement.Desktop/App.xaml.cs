@@ -39,7 +39,8 @@ public partial class App : Application
             var services = _services = _createServices(options);
             var dialogs = new PortfolioDialogs(() => MainWindow, localization, options.ValidationRoot);
             var portfolio = new PortfolioViewModel(services, localization, dialogs);
-            _shell = new MainViewModel(services.Settings, localization, portfolio, services.Diagnostics);
+            _shell = new MainViewModel(services.Settings, localization, portfolio, services.Diagnostics,
+                new ManagementDialogs(() => MainWindow, localization, options.ValidationRoot));
             DesktopThemeManager.Apply(this, _shell.Theme);
 
             var window = new MainWindow { DataContext = _shell };

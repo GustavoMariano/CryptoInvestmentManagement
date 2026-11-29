@@ -81,18 +81,22 @@ public sealed class WalletDatabase
     }
 
     public void CreateBackup(string destinationPath) =>
-        RunMaintenance(DiagnosticEvent.Backup, () => Backup(destinationPath));
+        CreateBackup(destinationPath, overwrite: false);
 
-    private void Backup(string destinationPath)
+    public void CreateBackup(string destinationPath, bool overwrite) =>
+        RunMaintenance(DiagnosticEvent.Backup, () => Backup(destinationPath, overwrite));
+
+    private void Backup(string destinationPath, bool overwrite)
     {
         var destination = DistinctPath(destinationPath);
         RequireExistingFile(DatabasePath);
-        RequireNewDestination(destination);
+        RequireNewDestination(destination, overwrite);
         using var access = AcquireAccess();
-        CopyWallet(DatabasePath, destination, allowPrevious: true);
+        CopyWallet(DatabasePath, destination, allowPrevious: true, overwrite: overwrite);
     }
 
-    private static void CopyWallet(string sourcePath, string destination, WalletSnapshot? expected = null, bool allowPrevious = false)
+    private static void CopyWallet(string sourcePath, string destination, WalletSnapshot? expected = null,
+        bool allowPrevious = false, bool overwrite = false)
     {
         using var source = Open(sourcePath, SqliteOpenMode.ReadOnly);
         PromoteStagingFile(destination, staging =>
@@ -102,7 +106,15 @@ public sealed class WalletDatabase
             journalMode.CommandText = "PRAGMA journal_mode = DELETE";
             if (!string.Equals(journalMode.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("The SQLite backup could not be finalized as a standalone file.");
-        }, expected, allowPrevious);
+        }, expected, allowPrevious, overwrite);
+    }
+
+    public void ValidateBackup(string backupPath)
+    {
+        var backup = DistinctPath(backupPath);
+        RequireExistingFile(backup);
+        using var protectBackup = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
+        ReadSource(backup, allowPrevious: true);
     }
 
     public void RestoreBackup(string backupPath) =>
@@ -248,13 +260,13 @@ public sealed class WalletDatabase
         }, snapshot);
 
     private static void PromoteStagingFile(string destination, Action<SqliteConnection> populate,
-        WalletSnapshot? expected = null, bool allowPrevious = false)
+        WalletSnapshot? expected = null, bool allowPrevious = false, bool overwrite = false)
     {
-        RequireNewDestination(destination);
+        RequireNewDestination(destination, overwrite);
         var path = Path.Combine(Path.GetDirectoryName(destination)!, $".cim-{Guid.NewGuid():N}.partial");
         using (File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            // Reserve an owned staging file beside the destination for an atomic, non-overwriting rename.
+            // Reserve an owned staging file beside the destination for atomic promotion.
         }
 
         try
@@ -266,8 +278,8 @@ public sealed class WalletDatabase
             if (expected is not null && !SameContents(actual, expected))
                 throw new InvalidDataException("The staged wallet does not match the source data.");
 
-            RequireNewDestination(destination);
-            File.Move(path, destination, overwrite: false);
+            RequireNewDestination(destination, overwrite);
+            File.Move(path, destination, overwrite);
         }
         catch
         {
@@ -359,9 +371,9 @@ public sealed class WalletDatabase
             throw new FileNotFoundException("The wallet file could not be found.", path);
     }
 
-    private static void RequireNewDestination(string path)
+    private static void RequireNewDestination(string path, bool overwrite = false)
     {
-        if (FileExists(path))
+        if (FileExists(path) && !overwrite)
             throw new IOException("The destination file already exists.");
         if (FileExists(path + "-wal") || FileExists(path + "-shm") || FileExists(path + "-journal"))
             throw new IOException("The destination has SQLite recovery files. Preserve them and choose a different location.");

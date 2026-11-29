@@ -9,6 +9,25 @@ namespace CryptoInvestmentManagement.Tests.Storage;
 public sealed class WalletBackupTests
 {
     [Fact]
+    public void ConfirmedBackupOverwritePromotesAValidatedCopyAndRefusesRecoveryFiles()
+    {
+        using var source = new TemporaryWallet();
+        source.Database.InitializeNew();
+        source.Service.InsertCoin(new Coin(0, "SOURCE", 1m, 2m, 0m));
+        var backup = source.PathFor("confirmed.db");
+        File.WriteAllText(backup, "previous archive");
+        Assert.Throws<IOException>(() => source.Database.CreateBackup(backup));
+        Assert.Equal("previous archive", File.ReadAllText(backup));
+
+        source.Database.CreateBackup(backup, overwrite: true);
+        source.Database.ValidateBackup(backup);
+        var fingerprint = TemporaryWallet.Fingerprint(backup);
+        File.WriteAllText(backup + "-wal", "pending recovery");
+        Assert.Throws<IOException>(() => source.Database.CreateBackup(backup, overwrite: true));
+        Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(backup));
+    }
+
+    [Fact]
     public void StartupRestoreWritesANewWalletAndRefusesToReplaceAnExistingOne()
     {
         using var source = new TemporaryWallet();

@@ -1,8 +1,100 @@
-<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.GoalsView"
-             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
-             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls" AutomationProperties.AutomationId="GoalsView">
-    <controls:WorkspacePlaceholder Heading="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" Description="{Binding [GoalsLead], Source={x:Static loc:LocalizationSource.Shared}}"
-                                   Icon="{StaticResource GoalsIcon}" />
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.GoalsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization" AutomationProperties.AutomationId="GoalsView">
+    <StackPanel>
+        <TextBlock Style="{StaticResource PageTitle}" Text="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level1" Margin="0,0,0,14" />
+        <StackPanel IsEnabled="{Binding IsReady}">
+            <WrapPanel Margin="0,0,0,8">
+                <Button Style="{StaticResource PrimaryButton}" Content="{Binding [GoalAdd], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding AddCommand}" AutomationProperties.AutomationId="GoalAdd" Margin="0,0,8,6" />
+                <Button Style="{StaticResource SecondaryButton}" Content="{Binding [GoalEdit], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding EditCommand}" AutomationProperties.AutomationId="GoalEdit" Margin="0,0,8,6" />
+                <Button Style="{StaticResource DestructiveButton}" Content="{Binding [GoalDeleteAction], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding DeleteCommand}" AutomationProperties.AutomationId="GoalDelete" Margin="0,0,8,6" />
+                <ComboBox x:Name="GoalFilter" Style="{StaticResource DropdownInput}" MinWidth="158" AutomationProperties.AutomationId="GoalFilter" AutomationProperties.Name="{Binding [GoalScopeLabel], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding Filters}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Filter, Mode=TwoWay}" Margin="0,0,8,6" />
+                <Button Style="{StaticResource SecondaryButton}" Content="{Binding [PortfolioRefresh], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ReloadCommand}" AutomationProperties.AutomationId="GoalRefresh" Margin="0,0,8,6" />
+            </WrapPanel>
+            <Border Style="{StaticResource SurfaceCard}" Padding="16" Margin="0,0,0,12" Visibility="{Binding IsEditing, Converter={StaticResource ShowWhenTrue}}">
+                <StackPanel>
+                    <StackPanel DataContext="{Binding Editor}" AutomationProperties.AutomationId="GoalEditor">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Heading}" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,12,8" Width="246"><TextBlock Style="{StaticResource LabelText}" Text="{Binding [GoalTypeLabel], Source={x:Static loc:LocalizationSource.Shared}}"  />
+<ComboBox x:Name="GoalType" Style="{StaticResource DropdownInput}" MinWidth="158" AutomationProperties.AutomationId="GoalType" AutomationProperties.Name="{Binding [GoalTypeLabel], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding Types}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Type, Mode=TwoWay}"  /></StackPanel>
+                            <StackPanel Margin="0,0,12,8" Width="226"><TextBlock Style="{StaticResource LabelText}" Text="{Binding [GoalName], Source={x:Static loc:LocalizationSource.Shared}}"  />
+<TextBox x:Name="GoalNameInput" Style="{StaticResource TextInput}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="GoalNameInput" AutomationProperties.Name="{Binding [GoalName], Source={x:Static loc:LocalizationSource.Shared}}"  /></StackPanel>
+                            <StackPanel Margin="0,0,12,8" Width="205"><TextBlock Style="{StaticResource LabelText}" Text="{Binding LimitLabel}"/>
+<TextBox x:Name="GoalAmountInput" Style="{StaticResource TextInput}" Text="{Binding Desired, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="GoalAmountInput" AutomationProperties.Name="{Binding LimitLabel}"  /></StackPanel>
+                            <StackPanel Margin="0,0,12,8" Width="205" Visibility="{Binding NeedsAsset, Converter={StaticResource ShowWhenTrue}}"><TextBlock Style="{StaticResource LabelText}" Text="{Binding [HistoryAssetSymbol], Source={x:Static loc:LocalizationSource.Shared}}"  />
+<TextBox x:Name="GoalAssetInput" Style="{StaticResource TextInput}" Text="{Binding Asset, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="GoalAssetInput" AutomationProperties.Name="{Binding [HistoryAssetSymbol], Source={x:Static loc:LocalizationSource.Shared}}"  /></StackPanel>
+                            <StackPanel Margin="0,0,12,8" Width="205" Visibility="{Binding NeedsPosition, Converter={StaticResource ShowWhenTrue}}"><TextBlock Style="{StaticResource LabelText}" Text="{Binding [SimPosition], Source={x:Static loc:LocalizationSource.Shared}}"  />
+<ComboBox x:Name="GoalPositionPicker" Style="{StaticResource DropdownInput}" ItemsSource="{Binding Positions}" DisplayMemberPath="Label"
+                                  SelectedValuePath="Id" SelectedValue="{Binding PositionId, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="GoalPositionPicker" AutomationProperties.Name="{Binding [SimPosition], Source={x:Static loc:LocalizationSource.Shared}}"/></StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource NegativeBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Style="{StaticResource PrimaryButton}" Content="{Binding [GoalSave], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding SaveCommand}" AutomationProperties.AutomationId="GoalSave" Margin="0,0,8,6" />
+                        <Button Style="{StaticResource SecondaryButton}" Content="{Binding [PositionEditorCancel], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding CancelEditCommand}" AutomationProperties.AutomationId="GoalCancel" Margin="0,0,8,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <ListBox x:Name="GoalList" AutomationProperties.AutomationId="GoalList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedGoal}"
+                     AutomationProperties.Name="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" MaxHeight="478" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                     BorderThickness="0" HorizontalContentAlignment="Stretch"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Padding" Value="3"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="12,9" Margin="0,0,0,4">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource SurfaceCard}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding Title}" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,3,0,5">
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Type}" Margin="0,0,12,0"/>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Scope}" Margin="0,0,12,0"/>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Association}" Margin="0,0,12,0"/>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Source}" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalCurrent], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Current}"/></StackPanel>
+                                    <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalDesired], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Desired}"/></StackPanel>
+                                    <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalDistance], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Distance}"/></StackPanel>
+                                </WrapPanel>
+                                <StackPanel Visibility="{Binding HasProgress, Converter={StaticResource ShowWhenTrue}}">
+                                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Minimum="0" Maximum="100" Height="6" Margin="0,2,0,3"
+                                                 Foreground="{DynamicResource PrimaryBrush}" AutomationProperties.Name="{Binding ProgressLabel}"/>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding ProgressLabel}" />
+                                </StackPanel>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding State}" FontWeight="SemiBold" Margin="0,0,12,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                                <Style.Triggers><DataTrigger Binding="{Binding IsAchieved}" Value="True"><Setter Property="Foreground" Value="{DynamicResource PositiveBrush}"/></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Quality}" Margin="0,0,12,0"/>
+                                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Direction}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [GoalsEmpty], Source={x:Static loc:LocalizationSource.Shared}}" Visibility="{Binding IsEmpty, Converter={StaticResource ShowWhenTrue}}" TextWrapping="Wrap" />
+        </StackPanel>
+        <ProgressBar Style="{StaticResource LoadingIndicator}" Visibility="{Binding IsBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,5,0,0" />
+        <TextBlock Style="{StaticResource BodyText}" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="GoalsStatus" />
+    </StackPanel>
 </UserControl>

@@ -34,6 +34,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
     private bool _refreshFailed;
     private bool _disposed;
     private int _generation;
+    private int _noticeVersion;
 
     public PortfolioViewModel(DesktopServices services, LocalizationSource localization, IPortfolioDialogs dialogs,
         TimeProvider? clock = null)
@@ -48,6 +49,9 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
     }
 
     public IReadOnlyList<PortfolioRow> Rows => _rows;
+    public PortfolioSnapshot? Snapshot => _snapshot;
+    public bool UserExpandedDistribution { get; set; } = true;
+    internal DesktopServices Services => _services;
     public IReadOnlyList<PortfolioSlice> Distribution => _distribution;
     public PortfolioRow? SelectedPosition
     {
@@ -201,6 +205,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsPartial));
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(Snapshot));
         UpdateCommands();
     }
 
@@ -266,9 +271,23 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
 
     private void ShowNotice(string? key)
     {
+        var version = ++_noticeVersion;
         _noticeKey = key;
         _operationError = null;
         UpdateNotice();
+        if (key is not null)
+            _ = ExpireNoticeAsync(version);
+    }
+
+    private async Task ExpireNoticeAsync(int version)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(6), _clock, _stop);
+            if (version == _noticeVersion)
+                ShowNotice(null);
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
     private void ShowError(DiagnosticEvent operation, Exception error)
@@ -280,6 +299,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
 
     private void ShowError(OperationError error)
     {
+        _noticeVersion++;
         _noticeKey = null;
         _operationError = error;
         UpdateNotice();

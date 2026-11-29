@@ -4,11 +4,14 @@ using CryptoInvestmentManagement.Infra.Settings;
 
 namespace CryptoInvestmentManagement.Desktop.ViewModels;
 
-public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableObject
+public sealed partial class SettingsViewModel : ObservableObject
 {
+    private readonly MainViewModel _shell;
+
+    public SettingsViewModel(MainViewModel shell) => _shell = shell;
     public bool IsDarkTheme
     {
-        get => shell.IsDarkTheme;
+        get => _shell.IsDarkTheme;
         set
         {
             if (value)
@@ -18,7 +21,7 @@ public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableO
 
     public bool IsLightTheme
     {
-        get => shell.IsLightTheme;
+        get => _shell.IsLightTheme;
         set
         {
             if (value)
@@ -28,7 +31,7 @@ public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableO
 
     public bool IsEnglish
     {
-        get => shell.IsEnglish;
+        get => _shell.IsEnglish;
         set
         {
             if (value)
@@ -38,7 +41,7 @@ public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableO
 
     public bool IsPortuguese
     {
-        get => shell.IsPortuguese;
+        get => _shell.IsPortuguese;
         set
         {
             if (value)
@@ -48,37 +51,37 @@ public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableO
 
     public bool IsSidebarExpanded
     {
-        get => shell.IsSidebarExpanded;
+        get => _shell.IsSidebarExpanded;
         set
         {
-            if (value != shell.IsSidebarExpanded)
+            if (value != _shell.IsSidebarExpanded)
                 ToggleMenuCommand.Execute(null);
         }
     }
-    public string SidebarToggleText => shell.SidebarToggleText;
-    public string? PreferenceNotice => shell.PreferenceNotice;
+    public string SidebarToggleText => _shell.SidebarToggleText;
+    public string? PreferenceNotice => _shell.PreferenceNotice;
 
     public bool IsAutoRefreshEnabled
     {
-        get => shell.Preferences.AutoRefreshEnabled;
-        set => shell.SetAutoRefreshEnabled(value);
+        get => _shell.Preferences.AutoRefreshEnabled;
+        set => _shell.SetAutoRefreshEnabled(value);
     }
 
     public IReadOnlyList<int> AutoRefreshIntervals => LocalSettings.RefreshIntervals;
 
     public int AutoRefreshMinutes
     {
-        get => shell.Preferences.AutoRefreshMinutes;
-        set => shell.SelectAutoRefreshInterval(value);
+        get => _shell.Preferences.AutoRefreshMinutes;
+        set => _shell.SelectAutoRefreshInterval(value);
     }
 
     [RelayCommand]
-    private void SelectTheme(DesktopTheme theme) => shell.SelectTheme(theme);
+    private void SelectTheme(DesktopTheme theme) => _shell.SelectTheme(theme);
 
     [RelayCommand]
-    private void SelectLanguage(string? language) => shell.SelectLanguage(language);
+    private void SelectLanguage(string? language) => _shell.SelectLanguage(language);
 
-    public IRelayCommand ToggleMenuCommand => shell.ToggleMenuCommand;
+    public IRelayCommand ToggleMenuCommand => _shell.ToggleMenuCommand;
 
     internal void RefreshBindings() => OnPropertyChanged(string.Empty);
 }

@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Desktop.Localization;
 using CryptoInvestmentManagement.Desktop.Navigation;
+using CryptoInvestmentManagement.Desktop.Services;
+using CryptoInvestmentManagement.Infra.Features;
 using CryptoInvestmentManagement.Infra.Diagnostics;
 using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Services.Diagnostics;
@@ -14,15 +16,12 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly LocalSettingsStore _store;
     private readonly LocalizationSource _localization;
     private readonly LocalDiagnosticLog? _diagnostics;
-    private readonly SimulatorsViewModel _simulators = new();
-    private readonly GoalsViewModel _goals = new();
-    private readonly HistoryViewModel _history = new();
     private LocalSettings _preferences;
     private NavigationDestination _currentDestination;
     private string? _noticeKey;
 
     public MainViewModel(LocalSettingsStore store, LocalizationSource localization, PortfolioViewModel portfolio,
-        LocalDiagnosticLog? diagnostics = null)
+        LocalDiagnosticLog? diagnostics = null, IManagementDialogs? dialogs = null)
     {
         _store = store;
         _localization = localization;
@@ -40,9 +39,32 @@ public sealed partial class MainViewModel : ObservableObject
         };
         if (_noticeKey is not null)
             _diagnostics?.TryWrite(DiagnosticEvent.SettingsRead, loaded.Cause, reason: (int)loaded.State);
+        Dialogs = dialogs ?? new ManagementDialogs(() => null, localization);
+        Simulators = new SimulatorsViewModel(localization, () => Portfolio.Snapshot);
+        Goals = new GoalsViewModel(localization, Portfolio.Services, Portfolio, Dialogs);
+        History = new HistoryViewModel(localization, Portfolio.Services, () => Preferences.PortfolioHistoryEnabled,
+            () => NavigateCommand.Execute(NavigationDestination.Settings));
+        Portfolio.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(PortfolioViewModel.Snapshot))
+                return;
+            Simulators.RefreshPositions();
+            Goals.UseSnapshot(Portfolio.Snapshot);
+            if (Portfolio.Snapshot?.HistoryRecording?.State == HistoryWriteState.Recorded)
+            {
+                History.NotifyRecorded();
+                if (IsHistorySelected)
+                    History.Activate();
+            }
+        };
         Settings = new SettingsViewModel(this);
     }
 
+    internal LocalizationSource Texts => _localization;
+    internal IManagementDialogs Dialogs { get; }
+    public SimulatorsViewModel Simulators { get; }
+    public GoalsViewModel Goals { get; }
+    public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
     public PortfolioViewModel Portfolio { get; }
     public LocalSettings Preferences => _preferences;
@@ -61,9 +83,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public object CurrentPage => CurrentDestination switch
     {
-        NavigationDestination.Simulators => _simulators,
-        NavigationDestination.Goals => _goals,
-        NavigationDestination.History => _history,
+        NavigationDestination.Simulators => Simulators,
+        NavigationDestination.Goals => Goals,
+        NavigationDestination.History => History,
         NavigationDestination.Settings => Settings,
         _ => Portfolio
     };
@@ -116,6 +138,10 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGoalsSelected));
         OnPropertyChanged(nameof(IsHistorySelected));
         OnPropertyChanged(nameof(IsSettingsSelected));
+        if (IsGoalsSelected && Portfolio.Snapshot is not null)
+            Goals.ReloadCommand.Execute(null);
+        if (IsHistorySelected && Portfolio.Snapshot is not null)
+            History.Activate();
     }
 
     [RelayCommand]
@@ -149,7 +175,27 @@ public sealed partial class MainViewModel : ObservableObject
             ChangePreferences(settings => settings with { AutoRefreshMinutes = minutes });
     }
 
-    private void ChangePreferences(Func<LocalSettings, LocalSettings> update)
+    internal void SetHistoryEnabled(bool enabled)
+    {
+        if (enabled != Preferences.PortfolioHistoryEnabled)
+            ChangePreferences(settings => settings with { PortfolioHistoryEnabled = enabled }, applySessionOnFailure: false);
+    }
+
+    internal void NotifyWalletRestored()
+    {
+        Goals.ResetEditor();
+        Goals.ReloadCommand.Execute(null);
+        NotifyHistoryChanged();
+    }
+
+    internal void NotifyHistoryChanged()
+    {
+        History.MarkDirty();
+        if (IsHistorySelected)
+            History.Activate();
+    }
+
+    private void ChangePreferences(Func<LocalSettings, LocalSettings> update, bool applySessionOnFailure = true)
     {
         var previous = _preferences;
         try
@@ -160,8 +206,9 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             _diagnostics?.TryWrite(DiagnosticEvent.SettingsWrite, error, reason: (int)OperationFailure.FromException(error).Kind);
-            _preferences = update(_preferences);
-            _noticeKey = "SettingsNotSaved";
+            if (applySessionOnFailure)
+                _preferences = update(_preferences);
+            _noticeKey = applySessionOnFailure ? "SettingsNotSaved" : "SettingsHistoryNotSaved";
         }
 
         _localization.SetLanguage(Language);
@@ -177,6 +224,9 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(Language));
             OnPropertyChanged(nameof(IsEnglish));
             OnPropertyChanged(nameof(IsPortuguese));
+            Simulators.Relocalize();
+            Goals.Relocalize();
+            History.Relocalize();
         }
         if (IsSidebarExpanded != previous.IsSidebarExpanded)
             OnPropertyChanged(nameof(IsSidebarExpanded));
@@ -184,6 +234,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (Preferences.AutoRefreshEnabled != previous.AutoRefreshEnabled ||
             Preferences.AutoRefreshMinutes != previous.AutoRefreshMinutes)
             Portfolio.UsePreferences(Preferences);
+        if (Preferences.PortfolioHistoryEnabled != previous.PortfolioHistoryEnabled)
+            History.NotifyPreferences();
 
         OnPropertyChanged(nameof(SidebarToggleText));
         OnPropertyChanged(nameof(PreferenceNotice));
