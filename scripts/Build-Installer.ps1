@@ -16,13 +16,15 @@ $release = "$($properties.VersionPrefix)-$($properties.VersionSuffix)"
 $baseName = "CIM-$release-Windows-x64"
 $executable = Join-Path $publish 'CryptoInvestmentManagement.Desktop.exe'
 $fileVersion = (Get-Item -LiteralPath $executable).VersionInfo
-if ($fileVersion.ProductVersion -ne $release -or $fileVersion.ProductName -ne $properties.Product) {
+if ($fileVersion.ProductVersion -ne $release -or $fileVersion.ProductName -ne $properties.Product -or
+    $fileVersion.CompanyName -ne $properties.Authors) {
     throw 'The Desktop executable does not match Version.props.'
 }
 
 $arguments = @(
     "/DReleaseVersion=$release"
     "/DProductName=$($properties.Product)"
+    "/DPublisher=$($properties.Authors)"
     "/DFileVersion=$($fileVersion.FileVersion)"
     "/DPublishPath=$publish"
     "/DOutputPath=$output"

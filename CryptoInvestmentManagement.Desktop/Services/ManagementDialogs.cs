@@ -14,6 +14,7 @@ public interface IManagementDialogs
     string? ChooseBackupSource();
     bool Confirm(string titleKey, string detail, string noticeKey, string actionKey, string automationId);
     void OpenFolder(string path);
+    void OpenExternalLink(Uri address);
 }
 
 public sealed class ManagementDialogs(Func<Window?> owner, LocalizationSource texts, string? initialDirectory = null)
@@ -56,5 +57,10 @@ public sealed class ManagementDialogs(Func<Window?> owner, LocalizationSource te
         if (!Directory.Exists(path))
             throw new DirectoryNotFoundException();
         using var explorer = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
+
+    public void OpenExternalLink(Uri address)
+    {
+        using var browser = Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
     }
 }

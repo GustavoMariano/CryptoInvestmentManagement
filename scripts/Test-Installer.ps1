@@ -27,6 +27,8 @@ $uninstaller = Join-Path $fixtureInstall 'unins000.exe'
 $legacyPayload = [IO.Directory]::CreateDirectory((Join-Path $root 'previous-payload')).FullName
 $null = [IO.Directory]::CreateDirectory($fixtureData)
 $compiler = (Get-Command $InnoCompiler -CommandType Application).Source
+[xml]$version = Get-Content -LiteralPath (Join-Path $repository 'Version.props')
+$publisher = $version.Project.PropertyGroup.Authors
 $results = [Collections.Generic.List[object]]::new()
 $process = $null
 
@@ -45,7 +47,7 @@ function Invoke-Installer([string]$Executable, [string]$Step, [string[]]$Extra =
 function Build-Fixture([string]$Release, [string]$Payload) {
     $output = [IO.Directory]::CreateDirectory((Join-Path $root "setup-$Release")).FullName
     $arguments = @(
-        "/DReleaseVersion=$Release", '/DProductName=Crypto Investment Management', '/DFileVersion=2.0.0.0',
+        "/DReleaseVersion=$Release", '/DProductName=Crypto Investment Management', '/DFileVersion=2.0.0.0', "/DPublisher=$publisher",
         "/DPublishPath=$Payload", "/DOutputPath=$output", "/DFixtureRoot=$root", (Join-Path $repository 'installer/CIM.iss')
     )
     & $compiler @arguments | Set-Content -LiteralPath (Join-Path $output 'compiler.log')
@@ -93,6 +95,7 @@ try {
     Require (Test-Snapshot $fixtureData $before) 'Data unchanged after rejected install'
     Require ((Invoke-Installer $current '03-upgrade' @('/LANG=ptbr','/TASKS=desktopicon')) -eq 0) 'Upgrade to rc.1 with Brazilian Portuguese'
     $registered = Get-ItemProperty -LiteralPath $registration
+    Require ($registered.Publisher -eq $publisher -and !$registered.HelpLink) 'Developer identified as publisher without a support link'
     Require ($registered.DisplayVersion -eq '2.0.0-rc.1' -and $registered.InstallLocation.TrimEnd('\') -eq $fixtureInstall) 'Upgrade retained directory and per-user identity'
     Require (Test-Snapshot $fixtureData $before) 'Upgrade preserved the full wallet'
     $start = Read-Shortcut 'Start'

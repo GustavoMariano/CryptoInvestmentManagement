@@ -378,7 +378,12 @@
   <data name="AboutName" xml:space="preserve"><value>Crypto Investment Management</value></data>
   <data name="MaintenanceInProgress" xml:space="preserve"><value>Wait for CIM setup or uninstall to finish, then open CIM again.</value></data>
   <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
-  <data name="AboutDescription" xml:space="preserve"><value>Free Windows app for tracking a personal cryptocurrency portfolio in USD. Positions are entered manually and stored locally. Quotes come from Binance Spot.</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>CIM — Crypto Investment Management is a desktop application for managing and tracking cryptocurrency portfolios, designed to provide financial accuracy, simplicity, privacy, and control over investments.</value></data>
+  <data name="AboutLocalPortfolio" xml:space="preserve"><value>Positions are entered manually and stored locally. Values are shown in USD, with quotes from Binance Spot.</value></data>
+  <data name="AboutDevelopment" xml:space="preserve"><value>Authorship and development</value></data>
+  <data name="AboutCredits" xml:space="preserve"><value>Conceived and developed by Gustavo Mariano, with AI-assisted software development using OpenAI Codex.</value></data>
+  <data name="AboutDeveloperProfile" xml:space="preserve"><value>Professional profile on LinkedIn</value></data>
+  <data name="AboutDeveloperProfileError" xml:space="preserve"><value>The profile could not be opened. Check your default browser settings and try again.</value></data>
   <data name="AboutLicenses" xml:space="preserve"><value>CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core and Open XML SDK use MIT licenses. SQLite is in the public domain. SQLitePCLRaw uses Apache-2.0.</value></data>
   <data name="AboutBinancePending" xml:space="preserve"><value>Authorization for public distribution of Binance market data remains pending.</value></data>
   <data name="GoalSurplus" xml:space="preserve"><value>Margin beyond target</value></data>

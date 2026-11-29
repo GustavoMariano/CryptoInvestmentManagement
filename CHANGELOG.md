@@ -9,3 +9,4 @@
 - Added Fluent light and dark themes, English and Brazilian Portuguese, and the official CIM identity.
 - Improved responsive layouts, quote and data states, input validation during language changes and backup confirmation.
 - Prepared a self-contained Windows x64 publication, per-user installer, standard and optional complete uninstall, user guides and dependency notices.
+- Updated the product description and added Gustavo Mariano's development credits and professional profile to About and the guides.

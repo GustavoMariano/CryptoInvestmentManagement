@@ -2,7 +2,7 @@
 
 <img src="CryptoInvestmentManagement.Desktop/Assets/Branding/branding/CIM-lockup-dark.png" width="360" alt="CIM — Crypto Investment Management">
 
-CIM is a free Windows desktop app for tracking a personal cryptocurrency portfolio in USD. You enter positions manually. The app stores the portfolio on your device and fetches market quotes from Binance Spot.
+CIM — Crypto Investment Management is a desktop application for managing and tracking cryptocurrency portfolios, designed to provide financial accuracy, simplicity, privacy, and control over investments. You enter positions manually. The app stores them on your device, shows values in USD, and fetches market quotes from Binance Spot.
 
 [Guia em português brasileiro](docs/USER-GUIDE.pt-BR.md) · [English guide](docs/USER-GUIDE.md) · [Release notes](docs/RELEASE-NOTES.md)
 
@@ -37,4 +37,8 @@ The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Service
 
 Program files use `%LocalAppData%\Programs\CIM` by default. Wallet data uses `%LocalAppData%\CryptoInvestmentManagement`. [Architecture](docs/ARQUITETURA.md) · [Privacy](docs/PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
-**Release status.** 2.0.0-rc.1 is an internal candidate. Public distribution awaits confirmation of applicable Binance market-data terms and approval by the product owner. The CIM source-code license remains undecided.
+## Authorship and development
+
+Conceived and developed by Gustavo Mariano, with AI-assisted software development using OpenAI Codex. [Gustavo Mariano on LinkedIn](https://www.linkedin.com/in/gustavo-mariano/)
+
+**Release status.** 2.0.0-rc.1 is an internal candidate. The commercial and distribution models and the product license remain undecided. Public distribution awaits confirmation of applicable Binance market-data terms and approval by the product owner.

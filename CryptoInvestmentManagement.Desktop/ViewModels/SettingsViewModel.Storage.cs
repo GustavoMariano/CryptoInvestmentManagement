@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Infra.Diagnostics;
@@ -25,8 +24,6 @@ public sealed partial class SettingsViewModel
     }
 
     public string WalletPath => _shell.Portfolio.Services.Wallet.DatabasePath;
-    public string Version => typeof(SettingsViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-        ?.InformationalVersion.Split('+')[0] ?? typeof(SettingsViewModel).Assembly.GetName().Version?.ToString() ?? "—";
 
     [RelayCommand]
     private Task OpenStorageAsync() => RunStorageAsync(DiagnosticEvent.WalletRead, () =>

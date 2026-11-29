@@ -174,6 +174,32 @@ public sealed class ManagementPageTests
         Assert.Empty(services.History.GetSeries());
     }
 
+    [Fact]
+    public void DeveloperProfileOpensOnlyOnCommandAndReportsBrowserFailures()
+    {
+        using var root = new TemporaryFolder();
+        using var services = new DesktopServices(root.Path, new PendingTransport());
+        var dialogs = new ManagementStub();
+        var texts = new LocalizationSource();
+        using var portfolio = new PortfolioViewModel(services, texts, new NoPositionDialogs());
+        var settings = new MainViewModel(services.Settings, texts, portfolio, dialogs: dialogs).Settings;
+
+        Assert.Equal("Gustavo Mariano", settings.DeveloperName);
+        Assert.Empty(dialogs.ProfileRequests);
+        settings.OpenDeveloperProfileCommand.Execute(null);
+        var requested = Assert.Single(dialogs.ProfileRequests);
+        Assert.Equal("https://www.linkedin.com/in/gustavo-mariano/", requested.AbsoluteUri);
+        Assert.False(settings.HasDeveloperProfileError);
+
+        dialogs.BrowserUnavailable = true;
+        settings.OpenDeveloperProfileCommand.Execute(null);
+        Assert.True(settings.HasDeveloperProfileError);
+
+        dialogs.BrowserUnavailable = false;
+        settings.OpenDeveloperProfileCommand.Execute(null);
+        Assert.False(settings.HasDeveloperProfileError);
+    }
+
     private static void Record(DesktopServices services, DateOnly day, decimal? value)
     {
         var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
@@ -212,10 +238,18 @@ public sealed class ManagementPageTests
         public bool Approve { get; set; }
         public string? Destination { get; init; }
         public string? Source { get; init; }
+        public List<Uri> ProfileRequests { get; } = [];
+        public bool BrowserUnavailable { get; set; }
         public string? ChooseBackupDestination() => Destination;
         public string? ChooseBackupSource() => Source;
         public bool Confirm(string titleKey, string detail, string noticeKey, string actionKey, string automationId) => Approve;
         public void OpenFolder(string path) => throw new InvalidOperationException();
+        public void OpenExternalLink(Uri address)
+        {
+            if (BrowserUnavailable)
+                throw new System.ComponentModel.Win32Exception();
+            ProfileRequests.Add(address);
+        }
     }
 
     private sealed class NoPositionDialogs : IPortfolioDialogs

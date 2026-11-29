@@ -2,6 +2,8 @@
 
 [English](USER-GUIDE.md)
 
+CIM — Crypto Investment Management é um software desktop para gerenciamento e acompanhamento de carteiras de criptomoedas, desenvolvido para proporcionar precisão financeira, simplicidade, privacidade e controle sobre os investimentos.
+
 ## Instalação e primeira execução
 
 Use uma versão com suporte do Windows x64, a partir da build 19041. O pacote inclui o runtime desktop do .NET. Confira o SHA-256 fornecido, selecione o idioma e o diretório e escolha se deseja um atalho na área de trabalho. O CIM também fica no menu Iniciar. Para usar o ZIP, extraia a pasta e abra `CryptoInvestmentManagement.Desktop.exe`. Os dois pacotes usam a mesma carteira local do usuário.
@@ -48,3 +50,7 @@ Abra **Aplicativos instalados** no Windows. A desinstalação padrão e a silenc
 - Se a carteira falhar ao abrir, use a recuperação para validar uma cópia separada. Preserve os arquivos originais.
 
 O CIM acompanha posições registradas manualmente em USD. Ele funciona sem contas de corretoras e sem realizar compras ou vendas reais. As simulações não fazem previsões de mercado. [Privacidade e cotações](PRIVACY.md)
+
+## Autoria e desenvolvimento
+
+Idealizado e desenvolvido por Gustavo Mariano, com o auxílio de inteligência artificial no desenvolvimento de software, utilizando OpenAI Codex. [Gustavo Mariano no LinkedIn](https://www.linkedin.com/in/gustavo-mariano/)

@@ -11,6 +11,9 @@
     <Product>Crypto Investment Management</Product>
     <AssemblyTitle>$(Product)</AssemblyTitle>
     <Description>$(Product)</Description>
+    <Authors>Gustavo Mariano</Authors>
+    <Company>$(Authors)</Company>
+    <CimDeveloperUrl>https://www.linkedin.com/in/gustavo-mariano/</CimDeveloperUrl>
     <CimRuntimeVersion>10.0.15</CimRuntimeVersion>
   </PropertyGroup>
 </Project>

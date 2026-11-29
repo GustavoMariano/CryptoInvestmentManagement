@@ -378,7 +378,12 @@
   <data name="AboutName" xml:space="preserve"><value>Crypto Investment Management</value></data>
   <data name="MaintenanceInProgress" xml:space="preserve"><value>Aguarde a instalação ou desinstalação do CIM terminar e abra o aplicativo novamente.</value></data>
   <data name="AboutVersion" xml:space="preserve"><value>Versão</value></data>
-  <data name="AboutDescription" xml:space="preserve"><value>Aplicativo gratuito para Windows que acompanha sua carteira pessoal de criptomoedas em USD. As posições são cadastradas manualmente e armazenadas no dispositivo. As cotações vêm da Binance Spot.</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>CIM — Crypto Investment Management é um software desktop para gerenciamento e acompanhamento de carteiras de criptomoedas, desenvolvido para proporcionar precisão financeira, simplicidade, privacidade e controle sobre os investimentos.</value></data>
+  <data name="AboutLocalPortfolio" xml:space="preserve"><value>As posições são cadastradas manualmente e armazenadas no dispositivo. Os valores são exibidos em USD, com cotações da Binance Spot.</value></data>
+  <data name="AboutDevelopment" xml:space="preserve"><value>Autoria e desenvolvimento</value></data>
+  <data name="AboutCredits" xml:space="preserve"><value>Idealizado e desenvolvido por Gustavo Mariano, com o auxílio de inteligência artificial no desenvolvimento de software, utilizando OpenAI Codex.</value></data>
+  <data name="AboutDeveloperProfile" xml:space="preserve"><value>Perfil profissional no LinkedIn</value></data>
+  <data name="AboutDeveloperProfileError" xml:space="preserve"><value>Não foi possível abrir o perfil. Verifique a configuração do navegador padrão e tente novamente.</value></data>
   <data name="AboutLicenses" xml:space="preserve"><value>CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core e Open XML SDK usam licenças MIT. O SQLite é de domínio público. SQLitePCLRaw usa Apache-2.0.</value></data>
   <data name="AboutBinancePending" xml:space="preserve"><value>A autorização para distribuição pública dos dados de mercado da Binance segue pendente.</value></data>
   <data name="GoalSurplus" xml:space="preserve"><value>Margem além da meta</value></data>

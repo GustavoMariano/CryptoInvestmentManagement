@@ -2,6 +2,8 @@
 
 [Português brasileiro](USER-GUIDE.pt-BR.md)
 
+CIM — Crypto Investment Management is a desktop application for managing and tracking cryptocurrency portfolios, designed to provide financial accuracy, simplicity, privacy, and control over investments.
+
 ## Install and open a wallet
 
 Use a supported Windows x64 release at or above build 19041. The internal installer includes the .NET Desktop Runtime. Review the supplied SHA-256 checksums, choose a language, select the program folder, and choose whether to add a desktop shortcut. CIM appears in Start. You can also extract the ZIP and run `CryptoInvestmentManagement.Desktop.exe`. Both packages open the same local wallet for the current user.
@@ -48,3 +50,7 @@ Use Windows **Installed apps** to uninstall. Standard and silent uninstall remov
 - If a wallet cannot open, use recovery to validate a separate backup. Preserve the original files.
 
 CIM tracks manually entered positions in USD. It does not connect to exchange accounts or execute real purchases or sales. [Privacy and market data](PRIVACY.md)
+
+## Authorship and development
+
+Conceived and developed by Gustavo Mariano, with AI-assisted software development using OpenAI Codex. [Gustavo Mariano on LinkedIn](https://www.linkedin.com/in/gustavo-mariano/)

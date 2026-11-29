@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\Branding\CIM.ico;Assets\Branding\png\CIM-32.png;Assets\Branding\png\CIM-128.png" />
+    <AssemblyMetadata Include="DeveloperUrl" Value="$(CimDeveloperUrl)" />
   </ItemGroup>
 
   <ItemGroup>
