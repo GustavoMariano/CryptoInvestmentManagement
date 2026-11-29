@@ -1,4 +1,4 @@
-﻿namespace CryptoInvestmentManagement.UI.Features.Coins
+namespace CryptoInvestmentManagement.UI.Features.Coins
 {
     partial class AddCoin
     {
@@ -75,7 +75,7 @@
             labelTargetProfitPercentage.Name = "labelTargetProfitPercentage";
             labelTargetProfitPercentage.Size = new Size(96, 15);
             labelTargetProfitPercentage.TabIndex = 4;
-            labelTargetProfitPercentage.Text = "Target Profit USD";
+            labelTargetProfitPercentage.Text = "Target Value USD";
             // 
             // textBoxSymbol
             // 

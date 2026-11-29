@@ -2,6 +2,12 @@ namespace CryptoInvestmentManagement.Domain.Finance;
 
 internal static class FinancialArithmetic
 {
+    public static decimal? Sum(IEnumerable<decimal> amounts)
+    {
+        try { return amounts.Sum(); }
+        catch (OverflowException) { return null; }
+    }
+
     // A positive result smaller than the decimal range can round to zero.
     public static decimal? DividePositive(decimal dividend, decimal divisor)
     {

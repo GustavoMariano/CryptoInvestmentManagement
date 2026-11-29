@@ -30,7 +30,7 @@ public partial class AddCoin : Form
     {
         if (!TryReadNumber(textBoxQuantity, "Quantity", out var quantity) ||
             !TryReadNumber(textBoxAmountInvested, "Amount Invested", out var amountInvested) ||
-            !TryReadNumber(textBoxTargetProfitPrice, "Target Profit", out var targetProfitPrice, allowEmpty: true))
+            !TryReadNumber(textBoxTargetProfitPrice, "Target Value", out var targetProfitPrice, allowEmpty: true))
             return;
 
         var position = new Coin(Coin?.Id ?? 0, textBoxSymbol.Text, quantity, amountInvested, targetProfitPrice);

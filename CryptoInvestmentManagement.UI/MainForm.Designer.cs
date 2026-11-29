@@ -1,4 +1,4 @@
-﻿namespace CryptoInvestmentManagement.UI
+namespace CryptoInvestmentManagement.UI
 {
     partial class MainForm
     {
@@ -148,7 +148,7 @@
             labelTargetProfit.Name = "labelTargetProfit";
             labelTargetProfit.Size = new Size(99, 15);
             labelTargetProfit.TabIndex = 9;
-            labelTargetProfit.Text = "Total Target Profit";
+            labelTargetProfit.Text = "Total Target Value";
             // 
             // MainForm
             // 

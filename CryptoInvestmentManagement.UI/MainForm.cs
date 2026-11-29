@@ -278,7 +278,7 @@ public partial class MainForm : Form
         else if (snapshot.HasStalePrices)
             labelCurrent.Text += " (estimated)";
 
-        labelTargetProfit.Text = $"Total Target Profit: {FormatUsd(portfolio.TotalLegacyTarget)}";
+        labelTargetProfit.Text = $"Total Target Value: {FormatUsd(portfolio.TotalLegacyTarget)}";
         ShowMarketStatus();
     }
 
@@ -321,7 +321,8 @@ public partial class MainForm : Form
 
         _autoMenu.DropDownItems.Add("Off", null, (_, _) => ChangeAutoRefresh(_settings with { AutoRefreshEnabled = false }));
         foreach (var minutes in LocalSettings.RefreshIntervals)
-            _autoMenu.DropDownItems.Add($"{minutes} min", null, (_, _) => ChangeAutoRefresh(new LocalSettings(true, minutes)));
+            _autoMenu.DropDownItems.Add($"{minutes} min", null, (_, _) =>
+                ChangeAutoRefresh(_settings with { AutoRefreshEnabled = true, AutoRefreshMinutes = minutes }));
         _autoMenu.Text = _settings.AutoRefreshEnabled ? $"Auto {_settings.AutoRefreshMinutes} min" : "Auto off";
     }
 

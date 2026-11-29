@@ -6,6 +6,7 @@ using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.Services.Export;
+using CryptoInvestmentManagement.Services.History;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 using CryptoInvestmentManagement.UI.Shared;
@@ -40,7 +41,8 @@ internal static class Program
                 Timeout = Timeout.InfiniteTimeSpan
             };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/2.0");
-            var portfolio = new PortfolioService(coins, new MarketQuoteService(http, cache));
+            var history = new PortfolioHistoryService(new HistoryStore(wallet), settings, diagnostics: diagnostics);
+            var portfolio = new PortfolioService(coins, new MarketQuoteService(http, cache), history);
             Application.Run(new MainForm(coins, portfolio, new PortfolioExporter(), settings, diagnostics));
         }
         catch (Exception error)

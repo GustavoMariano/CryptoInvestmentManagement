@@ -163,6 +163,17 @@ public sealed class WalletDatabase
         }
     }
 
+    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, T> operation)
+    {
+        RequireExistingFile(DatabasePath);
+        using var connection = Open(DatabasePath, write ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly);
+        using var transaction = connection.BeginTransaction(deferred: !write);
+        WalletSchema.CheckSchema(connection, transaction, legacy: false);
+        var result = operation(connection, transaction);
+        transaction.Commit();
+        return result;
+    }
+
     internal FileStream AcquireAccess(bool createDirectory = false)
     {
         if (createDirectory)
@@ -235,8 +246,22 @@ public sealed class WalletDatabase
         return WalletSchema.Read(connection, transaction, legacy, allowPrevious);
     }
 
-    private static bool SameContents(WalletSnapshot left, WalletSnapshot right) =>
-        left.Sequence == right.Sequence && left.Positions.SequenceEqual(right.Positions);
+    private static bool SameContents(WalletSnapshot left, WalletSnapshot right)
+    {
+        if (left.Sequence != right.Sequence || !left.Positions.SequenceEqual(right.Positions))
+            return false;
+        if (right.Extras is null)
+            return left.Extras is null || (left.Extras.History.Count == 0 &&
+                left.Extras.Goals.Count == right.Positions.Count(position => position.TargetProfitPrice > 0m) &&
+                left.Extras.Goals.All(goal => goal.IsLegacy));
+        if (left.Extras is not { } actual || !actual.Goals.SequenceEqual(right.Extras.Goals) ||
+            actual.History.Count != right.Extras.History.Count)
+            return false;
+
+        return actual.History.Zip(right.Extras.History).All(pair => pair.First.StartOrder == pair.Second.StartOrder &&
+            pair.First.Snapshot.Summary == pair.Second.Snapshot.Summary &&
+            pair.First.Snapshot.Positions.SequenceEqual(pair.Second.Snapshot.Positions));
+    }
 
     private static SqliteConnection Open(string path, SqliteOpenMode mode)
     {
@@ -262,7 +287,7 @@ public sealed class WalletDatabase
     }
 
     private static string ConnectionString(string path, SqliteOpenMode mode) =>
-        new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 2 }.ToString();
+        new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 2, ForeignKeys = true }.ToString();
 
     private string DistinctPath(string path)
     {

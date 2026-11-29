@@ -38,7 +38,8 @@ public sealed class LocalSettingsTests
         Assert.Equal(new LocalSettings(enabled, minutes), reopened.Settings);
         using var json = JsonDocument.Parse(File.ReadAllText(path));
         Assert.Equal(1, json.RootElement.GetProperty("version").GetInt32());
-        Assert.Equal(3, json.RootElement.EnumerateObject().Count());
+        Assert.False(json.RootElement.GetProperty("portfolioHistoryEnabled").GetBoolean());
+        Assert.Equal(4, json.RootElement.EnumerateObject().Count());
         Assert.Empty(files.StagingFiles);
     }
 

@@ -3,7 +3,8 @@ using CryptoInvestmentManagement.Infra.Files;
 
 namespace CryptoInvestmentManagement.Infra.Settings;
 
-public sealed record LocalSettings(bool AutoRefreshEnabled = true, int AutoRefreshMinutes = 5)
+public sealed record LocalSettings(bool AutoRefreshEnabled = true, int AutoRefreshMinutes = 5,
+    bool PortfolioHistoryEnabled = false)
 {
     public static IReadOnlyList<int> RefreshIntervals { get; } = Array.AsReadOnly(new[] { 5, 15, 30 });
 }
@@ -46,7 +47,14 @@ public sealed class LocalSettingsStore(string path)
                 !LocalSettings.RefreshIntervals.Contains(minutes))
                 throw new InvalidDataException("The auto-refresh preference is missing or invalid.");
 
-            return new SettingsLoadResult(new LocalSettings(enabled.GetBoolean(), minutes), SettingsLoadState.Loaded);
+            var historyEnabled = false;
+            if (root.TryGetProperty("portfolioHistoryEnabled", out var history))
+            {
+                if (history.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    throw new InvalidDataException("The portfolio history preference is invalid.");
+                historyEnabled = history.GetBoolean();
+            }
+            return new SettingsLoadResult(new LocalSettings(enabled.GetBoolean(), minutes, historyEnabled), SettingsLoadState.Loaded);
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -76,7 +84,7 @@ public sealed class LocalSettingsStore(string path)
             throw new IOException("The existing settings file could not be checked.", current.Cause);
 
         AtomicFile.Write(_path, stream => JsonSerializer.Serialize(stream,
-            new SettingsDocument(CurrentVersion, settings.AutoRefreshEnabled, settings.AutoRefreshMinutes), JsonOptions),
+            new SettingsDocument(CurrentVersion, settings.AutoRefreshEnabled, settings.AutoRefreshMinutes, settings.PortfolioHistoryEnabled), JsonOptions),
             overwrite: true);
     }
 
@@ -86,5 +94,5 @@ public sealed class LocalSettingsStore(string path)
             throw new IOException("Choose a regular settings file.");
     }
 
-    private sealed record SettingsDocument(int Version, bool AutoRefreshEnabled, int AutoRefreshMinutes);
+    private sealed record SettingsDocument(int Version, bool AutoRefreshEnabled, int AutoRefreshMinutes, bool PortfolioHistoryEnabled);
 }

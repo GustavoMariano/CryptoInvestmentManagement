@@ -12,6 +12,7 @@ public sealed class MarketQuoteService
     private readonly TimeProvider _clock;
     private readonly BinanceApiService _binance;
     private readonly Dictionary<string, MarketPrice> _memory = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ambiguous = new(StringComparer.Ordinal);
     private int _refreshing;
 
     public MarketQuoteService(HttpClient http, MarketQuoteCache cache, MarketQuoteOptions? options = null, TimeProvider? clock = null)
@@ -33,15 +34,23 @@ public sealed class MarketQuoteService
     public MarketSnapshot Reassess(MarketSnapshot snapshot)
     {
         var now = _clock.GetUtcNow();
-        var expired = snapshot.Quotes.Where(pair => pair.Value.Availability != QuoteAvailability.Stale &&
+        var quotes = Age(snapshot.Quotes, now);
+        var earlier = Age(snapshot.EarlierQuotes, now);
+        return ReferenceEquals(quotes, snapshot.Quotes) && ReferenceEquals(earlier, snapshot.EarlierQuotes)
+            ? snapshot : snapshot with { Quotes = quotes, EarlierQuotes = earlier };
+    }
+
+    private IReadOnlyDictionary<string, QuoteStatus> Age(IReadOnlyDictionary<string, QuoteStatus> source, DateTimeOffset now)
+    {
+        var expired = source.Where(pair => pair.Value.Availability != QuoteAvailability.Stale &&
             pair.Value.Price is { } price && !IsFreshAt(now, price)).ToArray();
         if (expired.Length == 0)
-            return snapshot;
+            return source;
 
-        var quotes = new Dictionary<string, QuoteStatus>(snapshot.Quotes, StringComparer.Ordinal);
+        var quotes = new Dictionary<string, QuoteStatus>(source, StringComparer.Ordinal);
         foreach (var (symbol, status) in expired)
             quotes[symbol] = status with { Availability = QuoteAvailability.Stale };
-        return snapshot with { Quotes = new ReadOnlyDictionary<string, QuoteStatus>(quotes) };
+        return new ReadOnlyDictionary<string, QuoteStatus>(quotes);
     }
 
     public async Task<MarketSnapshot> RefreshAsync(IEnumerable<string?> symbols, CancellationToken cancellation = default)
@@ -95,15 +104,29 @@ public sealed class MarketQuoteService
 
         var now = _clock.GetUtcNow();
         Dictionary<string, QuoteStatus> quotes;
+        Dictionary<string, QuoteStatus> earlier;
         lock (_memory)
         {
+            foreach (var (symbol, reason) in result.Errors)
+                if (reason == MarketError.Ambiguous)
+                    _ambiguous.Add(symbol);
+            _ambiguous.ExceptWith(result.Prices.Keys);
             quotes = symbols.ToDictionary(symbol => symbol, BuildQuote, StringComparer.Ordinal);
+            earlier = _memory.Keys.Concat(_ambiguous).Distinct(StringComparer.Ordinal).Where(symbol => !symbols.Contains(symbol))
+                .ToDictionary(symbol => symbol, symbol => _ambiguous.Contains(symbol)
+                    ? new QuoteStatus(null, QuoteAvailability.Unavailable, MarketError.Ambiguous)
+                    : new QuoteStatus(_memory[symbol], IsFreshAt(now, _memory[symbol]) ? QuoteAvailability.Cached : QuoteAvailability.Stale),
+                    StringComparer.Ordinal);
         }
-        return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), update, failures.AsReadOnly());
+        return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), update, failures.AsReadOnly())
+        {
+            EarlierQuotes = new ReadOnlyDictionary<string, QuoteStatus>(earlier)
+        };
 
         QuoteStatus BuildQuote(string symbol)
         {
-            var error = result.Errors.TryGetValue(symbol, out var reason) ? reason : result.Failure?.Error;
+            var error = _ambiguous.Contains(symbol) ? MarketError.Ambiguous
+                : result.Errors.TryGetValue(symbol, out var reason) ? reason : result.Failure?.Error;
             if (!_memory.TryGetValue(symbol, out var quote))
                 return new QuoteStatus(null, QuoteAvailability.Unavailable, error);
 

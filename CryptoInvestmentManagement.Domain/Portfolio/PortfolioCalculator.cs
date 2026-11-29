@@ -21,10 +21,10 @@ public static class PortfolioCalculator
         var valuedRows = rows.Where(row => row.CurrentValue.HasValue).ToArray();
         var invested = rows.Any(row => row.AmountInvested <= 0m)
             ? null
-            : Sum(rows.Select(row => row.AmountInvested));
+            : FinancialArithmetic.Sum(rows.Select(row => row.AmountInvested));
         var subtotal = rows.Length > 0 && valuedRows.Length == 0
             ? null
-            : Sum(valuedRows.Select(row => row.CurrentValue.GetValueOrDefault()));
+            : FinancialArithmetic.Sum(valuedRows.Select(row => row.CurrentValue.GetValueOrDefault()));
         var currentValue = valuedRows.Length == rows.Length ? subtotal : null;
         var profit = currentValue - invested;
 
@@ -41,7 +41,7 @@ public static class PortfolioCalculator
         return new PortfolioSummary(
             Array.AsReadOnly(rows), invested, currentValue, subtotal, profit,
             FinancialArithmetic.Percentage(profit, invested),
-            Sum(rows.Select(row => row.TargetProfitPrice)), valuedRows.Length);
+            FinancialArithmetic.Sum(rows.Select(row => row.TargetProfitPrice)), valuedRows.Length);
     }
 
     private static PositionValuation ValuePosition(int id, string? symbol, decimal quantity, decimal investedUsd,
@@ -57,15 +57,4 @@ public static class PortfolioCalculator
             FinancialArithmetic.Percentage(profit, investedUsd));
     }
 
-    private static decimal? Sum(IEnumerable<decimal> amounts)
-    {
-        try
-        {
-            return amounts.Sum();
-        }
-        catch (OverflowException)
-        {
-            return null;
-        }
-    }
 }
