@@ -17,6 +17,18 @@ namespace CryptoInvestmentManagement.Desktop.Tests;
 public sealed class ManagementPageTests
 {
     [Fact]
+    public void GoalDraftUsesOriginalIntentWhenChangingLanguage()
+    {
+        var texts = new LocalizationSource();
+        var editor = new GoalEditor(texts, [], null) { Desired = "1,25" };
+        texts.SetLanguage(LocalSettings.BrazilianPortugueseLanguage);
+        editor.Relocalize();
+        Assert.Null(editor.ReadDraft());
+        editor.Desired = "1,250";
+        Assert.Equal(1.25m, editor.ReadDraft()!.Desired);
+    }
+
+    [Fact]
     public async Task GoalsIntegrateEveryScopeAndKeepAnOrphanEditable()
     {
         using var root = new TemporaryFolder();
@@ -135,6 +147,7 @@ public sealed class ManagementPageTests
         await shell.Settings.CreateBackupCommand.ExecuteAsync(null);
         Assert.True(File.Exists(path));
         Assert.Equal(texts["BackupCreated"], shell.Settings.StorageMessage);
+        Assert.Equal(Path.GetFileName(path), shell.Settings.BackupFileName);
 
         services.Coins.InsertCoin(new Coin(0, "OTHER", 2m, 120m, 0m));
         services.Goals.Create(new GoalDraft(GoalType.AssetQuote, 60m, "OTHER"));

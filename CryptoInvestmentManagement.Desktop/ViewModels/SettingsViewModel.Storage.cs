@@ -3,13 +3,20 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Services.Diagnostics;
 
 namespace CryptoInvestmentManagement.Desktop.ViewModels;
 
 public sealed partial class SettingsViewModel
 {
     [ObservableProperty] private bool _isStorageBusy;
-    [ObservableProperty] private string? _storageMessage;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasStorageMessage))] private string? _storageMessage;
+    [ObservableProperty] private string? _backupFileName;
+    private string? _storageMessageKey;
+    private OperationError? _storageError;
+
+    public bool HasStorageMessage => StorageMessage is not null;
+    public bool IsStorageError => _storageError.HasValue;
 
     public bool HistoryEnabled
     {
@@ -37,7 +44,7 @@ public sealed partial class SettingsViewModel
         await _shell.Portfolio.RunWalletOperationAsync(() => _shell.Portfolio.Services.History.Clear(authorized: true),
             reload: false, invalidateRefresh: true);
         _shell.NotifyHistoryChanged();
-        StorageMessage = _shell.Texts["HistoryCleared"];
+        SetStorageMessage("HistoryCleared");
     });
 
     [RelayCommand]
@@ -52,7 +59,8 @@ public sealed partial class SettingsViewModel
 
         await _shell.Portfolio.RunWalletOperationAsync(() => _shell.Portfolio.Services.Wallet.CreateBackup(destination, overwrite),
             reload: false, invalidateRefresh: false);
-        StorageMessage = _shell.Texts["BackupCreated"];
+        BackupFileName = Path.GetFileName(destination);
+        SetStorageMessage("BackupCreated");
     });
 
     [RelayCommand]
@@ -81,7 +89,7 @@ public sealed partial class SettingsViewModel
             if (restored && !services.ShutdownToken.IsCancellationRequested)
                 _shell.NotifyWalletRestored();
         }
-        StorageMessage = _shell.Texts["BackupRestored"];
+        SetStorageMessage("BackupRestored");
     });
 
     private async Task RunStorageAsync(DiagnosticEvent operation, Func<Task> execute)
@@ -90,19 +98,30 @@ public sealed partial class SettingsViewModel
         if (IsStorageBusy || services.ShutdownToken.IsCancellationRequested)
             return;
         IsStorageBusy = true;
-        StorageMessage = null;
+        BackupFileName = null;
+        SetStorageMessage(null);
         try { await execute(); }
         catch (OperationCanceledException) when (services.ShutdownToken.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (!services.ShutdownToken.IsCancellationRequested)
             {
-                var failure = CryptoInvestmentManagement.Services.Diagnostics.OperationFailure.FromException(error);
+                var failure = OperationFailure.FromException(error);
                 services.Diagnostics.TryWrite(operation, error, reason: (int)failure.Kind);
-                StorageMessage = _shell.Texts.Describe(error is WalletOperationBusyException
-                    ? CryptoInvestmentManagement.Services.Diagnostics.OperationError.Busy : failure.Kind);
+                SetStorageMessage(null, error is WalletOperationBusyException ? OperationError.Busy : failure.Kind);
             }
         }
         finally { IsStorageBusy = false; }
     }
+
+    private void SetStorageMessage(string? key, OperationError? error = null)
+    {
+        _storageMessageKey = key;
+        _storageError = error;
+        UpdateStorageMessage();
+        OnPropertyChanged(nameof(IsStorageError));
+    }
+
+    private void UpdateStorageMessage() => StorageMessage = _storageError is { } error
+        ? _shell.Texts.Describe(error) : _storageMessageKey is { } key ? _shell.Texts[key] : null;
 }

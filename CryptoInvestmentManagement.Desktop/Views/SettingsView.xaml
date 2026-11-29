@@ -153,25 +153,51 @@
                 <TextBlock Style="{StaticResource LabelText}" Text="{Binding [StorageWalletPath], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,8,0,0" />
                 <TextBox Style="{StaticResource TextInput}" Text="{Binding WalletPath, Mode=OneWay}" IsReadOnly="True"
                          AutomationProperties.Name="{Binding [StorageWalletPath], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,4,0,9" />
+                <Border Style="{StaticResource InformationPanel}" Padding="10,7" Margin="0,0,0,8"
+                        Visibility="{Binding HasStorageMessage, Converter={StaticResource ShowWhenTrue}}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding StorageMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
+                                   AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="StorageMessage">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="Foreground" Value="{DynamicResource PositiveBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsStorageError}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource NegativeBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource CaptionText}" Text="{Binding BackupFileName}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="BackupCompletedFile" />
+                    </StackPanel>
+                </Border>
                 <WrapPanel>
                     <Button Style="{StaticResource SecondaryButton}" Content="{Binding [StorageOpenFolder], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding OpenStorageCommand}" AutomationProperties.AutomationId="OpenStorage" Margin="0,0,8,6" />
                     <Button Style="{StaticResource PrimaryButton}" Content="{Binding [BackupCreate], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding CreateBackupCommand}" AutomationProperties.AutomationId="CreateBackup" Margin="0,0,8,6" />
                     <Button Style="{StaticResource SecondaryButton}" Content="{Binding [BackupRestore], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding RestoreBackupCommand}" AutomationProperties.AutomationId="RestoreBackup" Margin="0,0,8,6" />
                 </WrapPanel>
                 <ProgressBar Style="{StaticResource LoadingIndicator}" Visibility="{Binding IsStorageBusy, Converter={StaticResource ShowWhenTrue}}" Margin="0,6,0,0"/>
-                <TextBlock Style="{StaticResource BodyText}" Text="{Binding StorageMessage}" TextWrapping="Wrap"
-                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="StorageMessage"/>
             </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource SurfaceCard}" Margin="0,16,0,0">
+        <Border Style="{StaticResource SurfaceCard}" Margin="0,16,0,0" AutomationProperties.AutomationId="AboutCim">
             <StackPanel>
                 <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [AboutHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level2" />
-                <TextBlock Style="{StaticResource LabelText}" Text="{Binding [AboutName], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,8,0,0" />
-                <WrapPanel Margin="0,4,0,0">
-                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [AboutVersion], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,0,6,0" />
-                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Version}" AutomationProperties.AutomationId="CimVersion" />
-                </WrapPanel>
+                <DockPanel Margin="0,12,0,6">
+                    <Image DockPanel.Dock="Left" Width="64" Height="64" Margin="0,0,14,0" Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.AutomationId="CimAboutLogo"
+                           Source="/CryptoInvestmentManagement.Desktop;component/Assets/Branding/png/CIM-128.png" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding [AppName], Source={x:Static loc:LocalizationSource.Shared}}" />
+                        <TextBlock Style="{StaticResource LabelText}" Text="{Binding [AboutName], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" />
+                        <WrapPanel Margin="0,4,0,0">
+                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [AboutVersion], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,0,6,0" />
+                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Version}" AutomationProperties.AutomationId="CimVersion" />
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
                 <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutDescription], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutLicenses], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [AboutBinancePending], Source={x:Static loc:LocalizationSource.Shared}}" TextWrapping="Wrap" Margin="0,6,0,0" />

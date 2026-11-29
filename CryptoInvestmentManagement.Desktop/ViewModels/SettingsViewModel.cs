@@ -83,5 +83,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IRelayCommand ToggleMenuCommand => _shell.ToggleMenuCommand;
 
-    internal void RefreshBindings() => OnPropertyChanged(string.Empty);
+    internal void RefreshBindings()
+    {
+        UpdateStorageMessage();
+        OnPropertyChanged(string.Empty);
+    }
 }

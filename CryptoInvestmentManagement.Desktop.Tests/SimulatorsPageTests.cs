@@ -13,6 +13,30 @@ namespace CryptoInvestmentManagement.Desktop.Tests;
 
 public sealed class SimulatorsPageTests
 {
+    [Fact]
+    public void CultureChangesKeepInvalidInputInvalidUntilEditedAndClearPriorResults()
+    {
+        var texts = new LocalizationSource();
+        var model = new SimulatorsViewModel(texts, () => null) { Tool = SimulatorTool.FutureValue };
+        Set(model, "SimQuantity", "1,25");
+        Set(model, "SimInvested", "100");
+        Set(model, "SimFuturePrice", "120");
+        texts.SetLanguage(LocalSettings.BrazilianPortugueseLanguage);
+        model.Relocalize();
+
+        model.CalculateCommand.Execute(null);
+        Assert.Equal(SimulationStatus.InvalidInput, model.Status);
+        Set(model, "SimQuantity", "1,250");
+        model.CalculateCommand.Execute(null);
+        var primary = Assert.Single(model.Results, result => result.IsPrimary);
+        Assert.Same(model.Results[0], primary);
+        Assert.Equal(texts["SimProjectedValue"], primary.Label);
+        Assert.Equal(150m, primary.Value);
+        Set(model, "SimFuturePrice", "125");
+        Assert.Empty(model.Results);
+        Assert.Null(model.Outcome);
+    }
+
     [Theory]
     [InlineData(SimulatorTool.Contribution, "SimNewAverage", 45)]
     [InlineData(SimulatorTool.TargetAverage, "SimContributionRequired", 80)]

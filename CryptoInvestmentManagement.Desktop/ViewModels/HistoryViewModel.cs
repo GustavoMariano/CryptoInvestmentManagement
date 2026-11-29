@@ -130,6 +130,7 @@ public sealed partial class HistoryViewModel(LocalizationSource texts, DesktopSe
         OnPropertyChanged(nameof(MetricLabel));
         PresentRows();
         PresentDetails();
+        RelocalizeMessage();
     }
 
     [RelayCommand]
@@ -140,7 +141,7 @@ public sealed partial class HistoryViewModel(LocalizationSource texts, DesktopSe
     {
         if (!TryBounds(out var from, out var through))
         {
-            Message = Texts["HistoryBadRange"];
+            ShowPageMessage("HistoryBadRange");
             return;
         }
 
@@ -148,13 +149,13 @@ public sealed partial class HistoryViewModel(LocalizationSource texts, DesktopSe
         var reference = Reference;
         if (scope == HistoryScope.Asset && MarketPrice.NormalizeSymbol(reference) is null)
         {
-            Message = Texts["GoalInvalidAsset"];
+            ShowPageMessage("GoalInvalidAsset");
             return;
         }
         if (scope == HistoryScope.Position &&
             (!int.TryParse(reference, NumberStyles.None, Texts.Culture, out var id) || id <= 0))
         {
-            Message = Texts["HistoryBadPosition"];
+            ShowPageMessage("HistoryBadPosition");
             return;
         }
 

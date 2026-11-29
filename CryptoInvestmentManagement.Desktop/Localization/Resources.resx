@@ -377,7 +377,8 @@
   <data name="AboutHeading" xml:space="preserve"><value>About CIM</value></data>
   <data name="AboutName" xml:space="preserve"><value>Crypto Investment Management</value></data>
   <data name="AboutVersion" xml:space="preserve"><value>Version</value></data>
-  <data name="AboutDescription" xml:space="preserve"><value>Free Windows application for manually managed cryptocurrency portfolios in USD. Quotes use Binance Spot.</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Free Windows app for tracking a personal cryptocurrency portfolio in USD. Positions are entered manually and stored locally. Quotes come from Binance Spot.</value></data>
   <data name="AboutLicenses" xml:space="preserve"><value>CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core and Open XML SDK use MIT licenses. SQLite is in the public domain. SQLitePCLRaw uses Apache-2.0.</value></data>
   <data name="AboutBinancePending" xml:space="preserve"><value>Authorization for public distribution of Binance market data remains pending.</value></data>
+  <data name="GoalSurplus" xml:space="preserve"><value>Margin beyond target</value></data>
 </root>

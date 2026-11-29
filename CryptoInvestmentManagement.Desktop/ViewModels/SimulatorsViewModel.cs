@@ -19,6 +19,8 @@ public sealed partial class SimulationField(string key, string label, string? as
     public string? Asset { get; } = asset;
     public int? Index { get; } = index;
     [ObservableProperty] private string _input = "";
+    internal bool RequiresCorrection { get; set; }
+    partial void OnInputChanged(string value) => RequiresCorrection = false;
 }
 
 public sealed record ProjectionRow(ProjectedPosition Position, LocalizationSource Texts)
@@ -111,7 +113,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     public bool HasProjection => Projection.Count > 0;
     public bool HasAlternatives => Alternatives.Count > 0;
     public bool UsesPosition => Tool != SimulatorTool.Projection;
-    public bool HasReferenceQuote => FindPosition()?.ReferencePriceUsd is not null;
+    public bool HasReferenceQuote => Tool is not SimulatorTool.ProfitTarget && FindPosition()?.ReferencePriceUsd is not null;
     public string ReferenceQuote => Format(FindPosition()?.ReferencePriceUsd, PortfolioNumberKind.UnitUsd);
     public object? Outcome => _outcome;
     public SimulationStatus? Status { get; private set; }
@@ -142,8 +144,12 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         var previousStatus = Status;
         foreach (var field in Fields)
         {
+            if (field.RequiresCorrection || string.IsNullOrWhiteSpace(field.Input))
+                continue;
             if (DecimalInput.TryParse(field.Input, _inputCulture, out var value))
                 field.Input = DecimalInput.Format(value, _texts.Culture);
+            else
+                field.RequiresCorrection = true;
         }
         _inputCulture = _texts.Culture;
         ResetFields(keepValues: true);
@@ -287,7 +293,18 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         const PortfolioNumberKind unit = PortfolioNumberKind.UnitUsd;
         const PortfolioNumberKind qty = PortfolioNumberKind.Quantity;
         const PortfolioNumberKind pct = PortfolioNumberKind.Percent;
-        ResultValue R(string key, decimal? value, PortfolioNumberKind kind = usd) => new(_texts[key], value, kind, _texts);
+        ResultValue R(string key, decimal? value, PortfolioNumberKind kind = usd) =>
+            new(_texts[key], value, kind, _texts)
+            {
+                IsPrimary = key switch
+                {
+                    "SimNewAverage" or "SimContributionRequired" or "SimRequiredQuote" or "SimProceeds" or "SimRealizedProfit" => true,
+                    "SimBreakEvenPrice" => Tool == SimulatorTool.BreakEven,
+                    "SimProjectedValue" => Outcome is not PortfolioProjectionOutcome { Projected.ValueUsd: null },
+                    "SimProjectedSubtotal" => Outcome is PortfolioProjectionOutcome { Projected.ValueUsd: null },
+                    _ => false
+                }
+            };
         Results = Outcome switch
         {
             ContributionOutcome c => [R("SimPreviousAverage", c.PreviousAverageUsd, unit), R("SimNewAverage", c.NewAverageUsd, unit),
@@ -318,6 +335,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
                 R("SimValueChangePct", p.ValueChangePercentage, pct)],
             _ => []
         };
+        Results = Results.OrderByDescending(result => result.IsPrimary).ToArray();
         Projection = Outcome is PortfolioProjectionOutcome projection
             ? projection.Positions.Select(row => new ProjectionRow(row, _texts)).ToArray() : [];
         if (Outcome is BreakEvenOutcome { ReferenceRelation: { } relation })
@@ -343,7 +361,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         var field = Fields.Single(item => item.Key == key);
         if (optional && string.IsNullOrWhiteSpace(field.Input))
             return null;
-        if (!DecimalInput.TryParse(field.Input, _inputCulture, out var parsed))
+        if (field.RequiresCorrection || !DecimalInput.TryParse(field.Input, _inputCulture, out var parsed))
             throw new InvalidInput(field.Label);
         return parsed;
     }
@@ -369,7 +387,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
 
     private void ResetFields(bool keepValues = false)
     {
-        var previous = keepValues ? Fields.ToDictionary(field => field.Key, field => field.Input, StringComparer.Ordinal) : [];
+        var previous = keepValues ? Fields.ToDictionary(field => field.Key, StringComparer.Ordinal) : [];
         string[] keys = Tool switch
         {
             SimulatorTool.Contribution => [.. Holdings, "SimPurchasePrice", "SimContribution"],
@@ -386,7 +404,10 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         foreach (var field in Fields)
         {
             if (previous.TryGetValue(field.Key, out var value))
-                field.Input = value;
+            {
+                field.Input = value.Input;
+                field.RequiresCorrection = value.RequiresCorrection;
+            }
             else if (field.Key is "SimQuantity" or "SimInvested" && Tool == SimulatorTool.Contribution)
                 field.Input = "0";
             field.PropertyChanged += (_, _) => ClearOutcome();

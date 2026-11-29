@@ -2,7 +2,16 @@
     <StackPanel>
         <TextBlock Style="{StaticResource PageTitle}" Text="{Binding [SimulatorsHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level1" />
         <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [SimHypothetical], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,5,0,14" TextWrapping="Wrap" />
-        <Border Style="{StaticResource SurfaceCard}" Padding="16" Margin="0,0,0,12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="FormColumn" />
+                <ColumnDefinition x:Name="ResultsColumn" Width="0" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border x:Name="FormCard" Style="{StaticResource SurfaceCard}" Padding="16" Margin="0,0,0,12" VerticalAlignment="Top">
             <StackPanel>
                 <WrapPanel>
                     <StackPanel Margin="0,0,12,8" ><TextBlock Style="{StaticResource LabelText}" Text="{Binding [SimTool], Source={x:Static loc:LocalizationSource.Shared}}"  />
@@ -24,7 +33,7 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="0,0,12,8" Width="215">
+                            <StackPanel Margin="0,0,12,8" Width="204">
                                 <Label Target="{Binding ElementName=ValueInput}" Content="{Binding Label}" Padding="0,2"
                                        Foreground="{DynamicResource PrimaryTextBrush}" />
                                 <TextBox x:Name="ValueInput" Style="{StaticResource TextInput}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
@@ -40,19 +49,42 @@
                 <TextBlock Style="{StaticResource BodyText}" Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="SimulationStatus" />
             </StackPanel>
         </Border>
-        <ItemsControl ItemsSource="{Binding Results}" AutomationProperties.AutomationId="SimulationResults">
+        <ItemsControl x:Name="ResultsCards" Grid.Row="1" VerticalAlignment="Top" ItemsSource="{Binding Results}" AutomationProperties.AutomationId="SimulationResults">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Style="{StaticResource SurfaceCard}" Padding="12,9" Width="205" Margin="0,0,10,10">
+                    <Border Padding="12,9" Width="204" Margin="0,0,10,10">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource SurfaceCard}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource SurfaceInsetBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel>
                             <TextBlock Style="{StaticResource CaptionText}" Text="{Binding Label}" TextWrapping="Wrap"/>
-                            <TextBlock Style="{StaticResource LabelText}" FontSize="17" Text="{Binding Display}" ToolTip="{Binding Exact}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Display, Mode=OneWay}" ToolTip="{Binding Exact}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource LabelText}">
+                                        <Setter Property="FontSize" Value="16" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPrimary}" Value="True">
+                                                <Setter Property="FontSize" Value="25" />
+                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </Grid>
         <DataGrid x:Name="ProjectionTable" AutomationProperties.AutomationId="ProjectionTable" Style="{StaticResource PortfolioTable}" ItemsSource="{Binding Projection}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" ColumnHeaderHeight="36" MinRowHeight="28" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" VirtualizingPanel.VirtualizationMode="Recycling" Height="276" Visibility="{Binding HasProjection, Converter={StaticResource ShowWhenTrue}}">
 <DataGrid.Columns>
 <DataGridTextColumn Header="{Binding [PortfolioAssetColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Asset, Mode=OneWay}" Width="110" />

@@ -42,8 +42,18 @@
                                            AutomationProperties.AutomationId="HistoryChart" AutomationProperties.Name="{Binding MetricLabel}" />
                 </StackPanel>
             </Border>
-            <WrapPanel><Button Style="{StaticResource SecondaryButton}" Content="{Binding [HistoryDetails], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ShowDetailsCommand}" AutomationProperties.AutomationId="HistoryDetails" Margin="0,0,8,6" /></WrapPanel>
-            <DataGrid x:Name="HistoryRows" AutomationProperties.AutomationId="HistoryRows" Style="{StaticResource PortfolioTable}" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" ColumnHeaderHeight="36" MinRowHeight="28" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" VirtualizingPanel.VirtualizationMode="Recycling" Height="195" SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition x:Name="DetailsColumn" Width="0" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="SummariesPane">
+                    <WrapPanel><Button Style="{StaticResource SecondaryButton}" Content="{Binding [HistoryDetails], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ShowDetailsCommand}" AutomationProperties.AutomationId="HistoryDetails" Margin="0,0,8,6" /></WrapPanel>
+                    <DataGrid x:Name="HistoryRows" AutomationProperties.AutomationId="HistoryRows" Style="{StaticResource PortfolioTable}" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" ColumnHeaderHeight="36" MinRowHeight="28" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" VirtualizingPanel.VirtualizationMode="Recycling" Height="195" SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
 <DataGrid.Columns>
 <DataGridTextColumn Header="{Binding [HistoryDate], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Date, Mode=OneWay}" Width="106" />
 <DataGridTextColumn Header="{Binding [PortfolioInvestedColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Invested, Mode=OneWay}" Width="127" />
@@ -53,7 +63,8 @@
 <DataGridTextColumn Header="{Binding [HistoryState], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding State, Mode=OneWay}" Width="160" />
 <DataGridTextColumn Header="{Binding [PortfolioPositions], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Positions, Mode=OneWay}" Width="104" />
 </DataGrid.Columns></DataGrid>
-            <StackPanel Visibility="{Binding HasDetails, Converter={StaticResource ShowWhenTrue}}" Margin="0,12,0,0">
+                </StackPanel>
+            <StackPanel x:Name="DetailsPane" Grid.Row="1" Visibility="{Binding HasDetails, Converter={StaticResource ShowWhenTrue}}" Margin="0,12,0,0">
                 <TextBlock Style="{StaticResource LabelText}" Text="{Binding DetailHeading}" TextWrapping="Wrap" Margin="0,0,0,8" />
                 <WrapPanel><Button Style="{StaticResource SecondaryButton}" Content="{Binding [HistoryUseAsset], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding UseAssetCommand}" AutomationProperties.AutomationId="HistoryUseAsset" Margin="0,0,8,6" /> <Button Style="{StaticResource SecondaryButton}" Content="{Binding [HistoryUsePosition], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding UsePositionCommand}" AutomationProperties.AutomationId="HistoryUsePosition" Margin="0,0,8,6" /></WrapPanel>
                 <DataGrid x:Name="HistoryDetailsTable" AutomationProperties.AutomationId="HistoryDetailsTable" Style="{StaticResource PortfolioTable}" ItemsSource="{Binding Details}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" ColumnHeaderHeight="36" MinRowHeight="28" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" VirtualizingPanel.VirtualizationMode="Recycling" Height="175" SelectedItem="{Binding SelectedPosition, Mode=TwoWay}">
@@ -70,6 +81,7 @@
 <DataGridTextColumn Header="{Binding [HistoryQuoteTime], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding QuoteTime, Mode=OneWay}" Width="147" />
 </DataGrid.Columns></DataGrid>
             </StackPanel>
+            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

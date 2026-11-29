@@ -6,8 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Branding\CIM.ico</ApplicationIcon>
     <AssemblyTitle>Crypto Investment Management</AssemblyTitle>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Branding\CIM.ico;Assets\Branding\png\CIM-32.png;Assets\Branding\png\CIM-128.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />

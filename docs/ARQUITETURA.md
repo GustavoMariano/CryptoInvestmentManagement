@@ -73,6 +73,8 @@ O painel usa toda a largura de conteúdo. O DataGrid de 12 colunas ordena os val
 
 Os dicionários Fluent nativos são combinados com as paletas semânticas do Desktop. Os estilos compartilhados cobrem controles de entrada, botões, tabelas e cabeçalhos, cartões, menus, tooltips e estados de carregamento e erro. A barra usa `WindowChrome` e `SystemCommands`. O mínimo é **680 × 360 DIPs**. Os cartões da Carteira passam para duas colunas em larguras menores e a janela declara consciência de DPI por monitor.
 
+A arte oficial fica em `CryptoInvestmentManagement.Desktop/Assets/Branding`. O `CIM.ico` é incorporado ao executável por `ApplicationIcon` e define o `Window.Icon` da janela. A barra de título usa `png/CIM-32.png` e a seção Sobre usa `png/CIM-128.png` nos dois temas. Os arquivos de divulgação ficam disponíveis no repositório para documentação e empacotamento.
+
 O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. O WinForms usa a mesma operação ao salvar seu intervalo. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
 
 O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é `net10.0-windows10.0.19041.0`, que seleciona a variante moderna das dependências do LiveCharts2. A janela de validação de rosca e linha usa dados sintéticos e está disponível em Debug com armazenamento temporário explícito. [Fluent nativo no WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/styles-and-templates) · [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) · [LiveCharts2 para WPF](https://www.nuget.org/packages/LiveChartsCore.SkiaSharpView.WPF/2.2.0)
@@ -82,6 +84,8 @@ O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é
 `MainViewModel` mantém as páginas e a composição dos serviços durante a navegação. O instantâneo vigente de Carteira alimenta os seletores de posição, a projeção consolidada e a avaliação das metas. `SimulatorsViewModel` interpreta decimais na cultura em uso e encaminha as sete ferramentas ao Domain. As projeções mantêm posições sem identidade resolvida em entradas individuais. Uma cotação disponível pode preencher um campo aplicável por ação explícita.
 
 `GoalsViewModel` usa `FinancialGoalService` e preserva a identificação de cada meta. Alterações do patrimônio-alvo legado passam pela sincronização transacional do núcleo. A edição permite manter o vínculo histórico de uma meta com uma posição já excluída. O progresso exibido usa os campos bruto e visual da avaliação.
+
+Os simuladores dispõem entradas e resultados lado a lado quando a largura permite. Metas distribui os cartões em até três colunas e Histórico amplia o gráfico e dispõe as tabelas lado a lado em janelas largas. As três páginas se reorganizam verticalmente em janelas estreitas.
 
 `HistoryViewModel` consulta `PortfolioHistoryService` em segundo plano. A série pode ser filtrada por janela de datas, carteira, ativo ou posição. O gráfico exibe uma métrica por vez, com unidade explícita e lacunas em dias sem registros ou valores. Os detalhes mantêm a data civil e o horário da avaliação registrados na origem. [LiveCharts2 e lacunas em séries](https://www.livecharts.dev/docs/wpf/2.0.0-rc2/CartesianChart.Line%20series%20properties)
 

@@ -31,7 +31,9 @@ public sealed record GoalRow(GoalEvaluation Evaluation, string? PositionName, Lo
     public string ProgressLabel => string.Format(Texts.Culture, Texts["GoalProgress"], ProgressText);
     public string Current => Format(Evaluation.Current, AmountKind(Goal.Definition.Type));
     public string Desired => Format(Evaluation.Desired, AmountKind(Goal.Definition.Type));
-    public string Distance => Format(Evaluation.Distance, AmountKind(Goal.Definition.Type));
+    public string DistanceLabel => Texts[Evaluation is { State: GoalState.Achieved, Distance: < 0m } ? "GoalSurplus" : "GoalDistance"];
+    public string Distance => Format(Evaluation.State == GoalState.Achieved ? Evaluation.AbsoluteDistance : Evaluation.Distance,
+        AmountKind(Goal.Definition.Type));
     public string State => Texts["GoalState" + Evaluation.State];
     public string Quality => Texts["GoalQuality" + Evaluation.Quality];
     public bool IsAchieved => Evaluation.State == GoalState.Achieved;
@@ -55,12 +57,15 @@ public sealed partial class GoalEditor : ObservableObject
     private readonly IReadOnlyList<PositionChoice> _positions;
     private readonly FinancialGoal? _existing;
     private System.Globalization.CultureInfo _culture;
+    private bool _requiresCorrection;
     [ObservableProperty] private GoalType _type;
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _desired = "";
     [ObservableProperty] private string _asset = "";
     [ObservableProperty] private int? _positionId;
     [ObservableProperty] private string? _error;
+
+    partial void OnDesiredChanged(string value) => _requiresCorrection = false;
 
     public GoalEditor(LocalizationSource texts, IReadOnlyList<PositionChoice> positions, FinancialGoal? existing)
     {
@@ -109,7 +114,7 @@ public sealed partial class GoalEditor : ObservableObject
     public GoalDraft? ReadDraft()
     {
         Error = null;
-        if (!DecimalInput.TryParse(Desired, _culture, out var amount))
+        if (_requiresCorrection || !DecimalInput.TryParse(Desired, _culture, out var amount))
         {
             Error = _texts["GoalInvalidAmount"];
             return null;
@@ -135,8 +140,13 @@ public sealed partial class GoalEditor : ObservableObject
 
     public void Relocalize()
     {
-        if (DecimalInput.TryParse(Desired, _culture, out var amount))
-            Desired = DecimalInput.Format(amount, _texts.Culture);
+        if (!_requiresCorrection && !string.IsNullOrWhiteSpace(Desired))
+        {
+            if (DecimalInput.TryParse(Desired, _culture, out var amount))
+                Desired = DecimalInput.Format(amount, _texts.Culture);
+            else
+                _requiresCorrection = true;
+        }
         _culture = _texts.Culture;
         OnPropertyChanged(nameof(Types));
         OnPropertyChanged(nameof(Type));
@@ -157,6 +167,12 @@ public sealed partial class GoalsViewModel(LocalizationSource texts, DesktopServ
 
     [ObservableProperty] private GoalEditor? _editor;
     [ObservableProperty] private GoalRow? _selectedGoal;
+
+    partial void OnSelectedGoalChanged(GoalRow? value)
+    {
+        EditCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+    }
 
     public IReadOnlyList<PageChoice<GoalFilter>> Filters => Enum.GetValues<GoalFilter>()
         .Select(filter => new PageChoice<GoalFilter>(filter, "GoalScope" + filter, Texts)).ToArray();
@@ -184,6 +200,7 @@ public sealed partial class GoalsViewModel(LocalizationSource texts, DesktopServ
         OnPropertyChanged(nameof(Filter));
         Editor?.Relocalize();
         Evaluate();
+        RelocalizeMessage();
     }
 
     public void ResetEditor() => Editor = null;
@@ -194,7 +211,9 @@ public sealed partial class GoalsViewModel(LocalizationSource texts, DesktopServ
     [RelayCommand]
     private void Add() => Editor = new GoalEditor(Texts, Choices(), null);
 
-    [RelayCommand]
+    private bool CanManageSelection() => SelectedGoal is not null;
+
+    [RelayCommand(CanExecute = nameof(CanManageSelection))]
     private void Edit()
     {
         if (SelectedGoal is { Goal: var goal })
@@ -220,10 +239,10 @@ public sealed partial class GoalsViewModel(LocalizationSource texts, DesktopServ
         if (saved is not null)
             Editor = null;
         await LoadAsync(token);
-        Message = Texts[saved is null ? "ErrorMissing" : "GoalSaved"];
+        ShowPageMessage(saved is null ? "ErrorMissing" : "GoalSaved");
     });
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanManageSelection))]
     private Task DeleteAsync() => RunAsync(DiagnosticEvent.PositionWrite, async token =>
     {
         if (SelectedGoal is not { } row || !dialogs.Confirm("GoalDelete", row.Title, "GoalDeleteNotice", "GoalDeleteAction", "GoalDeleteDialog"))
@@ -236,7 +255,7 @@ public sealed partial class GoalsViewModel(LocalizationSource texts, DesktopServ
         if (Editor?.Id == row.Goal.Id)
             Editor = null;
         await LoadAsync(token);
-        Message = Texts[deleted ? "GoalDeleted" : "ErrorMissing"];
+        ShowPageMessage(deleted ? "GoalDeleted" : "ErrorMissing");
     });
 
     private async Task LoadAsync(CancellationToken token)

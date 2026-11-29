@@ -7,6 +7,7 @@
         xmlns:vm="clr-namespace:CryptoInvestmentManagement.Desktop.ViewModels"
         xmlns:views="clr-namespace:CryptoInvestmentManagement.Desktop.Views"
         Title="{Binding [WindowTitle], Source={x:Static loc:LocalizationSource.Shared}}"
+        Icon="/CryptoInvestmentManagement.Desktop;component/Assets/Branding/CIM.ico"
         Width="1160" Height="760" MinWidth="680" MinHeight="360"
         WindowStartupLocation="CenterScreen" WindowStyle="SingleBorderWindow" ResizeMode="CanResize"
         Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
@@ -43,10 +44,9 @@
                         MinHeight="32" MinWidth="40" Padding="0" Click="ShowSystemMenuClick"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         AutomationProperties.Name="{Binding [WindowTitle], Source={x:Static loc:LocalizationSource.Shared}}">
-                    <Border Style="{StaticResource IconTile}" Width="28" Height="28" CornerRadius="7">
-                        <Path Data="{StaticResource BrandIcon}" Style="{StaticResource LineIcon}"
-                              Width="15" Height="15" Stroke="{DynamicResource PrimaryBrush}" />
-                    </Border>
+                    <Image Width="26" Height="26" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="/CryptoInvestmentManagement.Desktop;component/Assets/Branding/png/CIM-32.png"
+                           AutomationProperties.AutomationId="CimTitleLogo" />
                 </Button>
                 <TextBlock Grid.Column="1" Margin="5,0,0,0" VerticalAlignment="Center"
                            Style="{StaticResource LabelText}" FontSize="15"
@@ -265,7 +265,16 @@
                                 <ControlTemplate TargetType="ContentControl">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                                   Focusable="False" PanningMode="VerticalOnly" HorizontalContentAlignment="Stretch">
-                                        <Border MaxWidth="960" Padding="{StaticResource PagePadding}">
+                                        <Border Padding="{StaticResource PagePadding}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSettingsSelected}" Value="True">
+                                                            <Setter Property="MaxWidth" Value="960" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <ContentPresenter ContentSource="Content" />
                                         </Border>
                                     </ScrollViewer>

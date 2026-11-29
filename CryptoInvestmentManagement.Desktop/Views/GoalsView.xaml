@@ -36,13 +36,20 @@
                 </StackPanel>
             </Border>
             <ListBox x:Name="GoalList" AutomationProperties.AutomationId="GoalList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedGoal}"
-                     AutomationProperties.Name="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" MaxHeight="478" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" Tag="1"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                      Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
                      BorderThickness="0" HorizontalContentAlignment="Stretch"
-                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                     KeyboardNavigation.DirectionalNavigation="Contained">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
                         <Setter Property="Padding" Value="3"/>
                     </Style>
                 </ListBox.ItemContainerStyle>
@@ -69,7 +76,7 @@
                                 <WrapPanel>
                                     <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalCurrent], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Current}"/></StackPanel>
                                     <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalDesired], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Desired}"/></StackPanel>
-                                    <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding [GoalDistance], Source={x:Static loc:LocalizationSource.Shared}}"  /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Distance}"/></StackPanel>
+                                    <StackPanel Margin="0,0,24,5" MinWidth="100"><TextBlock Style="{StaticResource CaptionText}" Text="{Binding DistanceLabel}" /><TextBlock Style="{StaticResource LabelText}" Text="{Binding Distance}"/></StackPanel>
                                 </WrapPanel>
                                 <StackPanel Visibility="{Binding HasProgress, Converter={StaticResource ShowWhenTrue}}">
                                     <ProgressBar Value="{Binding Progress, Mode=OneWay}" Minimum="0" Maximum="100" Height="6" Margin="0,2,0,3"
@@ -80,7 +87,11 @@
                                     <TextBlock Text="{Binding State}" FontWeight="SemiBold" Margin="0,0,12,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-                                                <Style.Triggers><DataTrigger Binding="{Binding IsAchieved}" Value="True"><Setter Property="Foreground" Value="{DynamicResource PositiveBrush}"/></DataTrigger></Style.Triggers>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsAchieved}" Value="True"><Setter Property="Foreground" Value="{DynamicResource PositiveBrush}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Evaluation.State}" Value="MissingPosition"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Evaluation.State}" Value="InProgress"><Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}"/></DataTrigger>
+                                                </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>

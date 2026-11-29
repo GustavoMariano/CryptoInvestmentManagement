@@ -18,6 +18,7 @@ public partial class HistoryView : UserControl
     private static readonly DependencyProperty GridInkProperty = Palette("HistoryGridInk");
     private static readonly DependencyProperty SurfaceProperty = Palette("HistorySurface");
     private HistoryViewModel? _model;
+    private Window? _host;
 
     public HistoryView()
     {
@@ -26,8 +27,25 @@ public partial class HistoryView : UserControl
         SetResourceReference(AccentProperty, "PrimaryBrush");
         SetResourceReference(GridInkProperty, "BorderBrush");
         SetResourceReference(SurfaceProperty, "SurfaceInsetBrush");
-        Loaded += (_, _) => Observe(DataContext as HistoryViewModel);
-        Unloaded += (_, _) => Observe(null);
+        Loaded += (_, _) =>
+        {
+            _host = Window.GetWindow(this);
+            if (_host is not null)
+                _host.SizeChanged += OnHostResized;
+            Observe(DataContext as HistoryViewModel);
+        };
+        Unloaded += (_, _) =>
+        {
+            if (_host is not null)
+                _host.SizeChanged -= OnHostResized;
+            _host = null;
+            Observe(null);
+        };
+        SizeChanged += (_, change) =>
+        {
+            if (change.WidthChanged)
+                ArrangePanels();
+        };
         DataContextChanged += (_, _) => { if (IsLoaded) Observe(DataContext as HistoryViewModel); };
     }
 
@@ -42,12 +60,33 @@ public partial class HistoryView : UserControl
         if (_model is not null)
             _model.PropertyChanged += OnChanged;
         Draw();
+        ArrangePanels();
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(HistoryViewModel.Points) or nameof(HistoryViewModel.Metric) or nameof(HistoryViewModel.MetricLabel))
             Draw();
+        if (e.PropertyName == nameof(HistoryViewModel.HasDetails))
+            ArrangePanels();
+    }
+
+    private void OnHostResized(object sender, SizeChangedEventArgs args)
+    {
+        if (args.HeightChanged)
+            ArrangePanels();
+    }
+
+    private void ArrangePanels()
+    {
+        var height = _host?.ActualHeight ?? 760;
+        HistoryChart.Height = Math.Clamp((height - 140) * 0.36, 190, 430);
+        HistoryRows.Height = HistoryDetailsTable.Height = Math.Clamp((height - 200) * 0.32, 148, 320);
+        var sideBySide = ActualWidth >= 1240 && _model?.HasDetails == true;
+        DetailsColumn.Width = sideBySide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Grid.SetColumn(DetailsPane, sideBySide ? 1 : 0);
+        Grid.SetRow(DetailsPane, sideBySide ? 0 : 1);
+        DetailsPane.Margin = sideBySide ? new Thickness(12, 0, 0, 0) : new Thickness(0, 12, 0, 0);
     }
 
     private void Draw()
