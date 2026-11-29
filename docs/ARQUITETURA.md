@@ -111,13 +111,15 @@ dotnet test CryptoInvestmentManagement.Tests -c Release
 dotnet test CryptoInvestmentManagement.Desktop.Tests -c Release
 dotnet package list --project CryptoInvestmentManagement.sln --include-transitive --vulnerable
 dotnet publish CryptoInvestmentManagement.UI -c Release -r win-x64 --self-contained false -o <destino-temporario>
-dotnet publish CryptoInvestmentManagement.Desktop -c Release -r win-x64 --self-contained false -o <destino-temporario>
+pwsh -File scripts/Build-Release.ps1 -InnoCompiler ISCC.exe
 ~~~
 
 A suíte usa dados fictícios, pastas temporárias, relógios controlados e respostas HTTP simuladas. Uma verificação real da Binance deve ser separada da suíte. Para medir primeiro carregamento local, suspenda a resposta HTTP ou execute os serviços com transporte sintético. Os tempos do WinForms pertencem a essa interface.
 
 ## Distribuição e licenciamento
 
-A distribuição Windows deve incluir os avisos aplicáveis dos componentes. Código-fonte .NET, EF Core e Open XML SDK seguem MIT. Binários do runtime Windows seguem a licença de distribuição da Microsoft. O motor SQLite é de domínio público e o wrapper SQLitePCLRaw usa Apache 2.0. A distribuição verificável nesta auditoria é Windows x64 dependente do runtime. [Licenças .NET](https://github.com/dotnet/core/blob/main/license-information.md) · [EF Core](https://github.com/dotnet/efcore/blob/main/LICENSE.txt) · [Open XML SDK](https://www.nuget.org/packages/DocumentFormat.OpenXml/3.5.1) · [SQLite](https://www.sqlite.org/copyright.html) · [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw)
+A publicação Windows x64 do WPF inclui o runtime desktop. `Version.props` define a versão do produto e o nível de correção do runtime. O script de empacotamento verifica os dois pacotes de runtime, gera o instalador e o ZIP, e inclui as licenças e avisos aplicáveis. O projeto WinForms é mantido na solução como interface legada. [Empacotamento](PACKAGING.md) · [Avisos de terceiros](../THIRD-PARTY-NOTICES.txt) · [Licenças .NET](https://github.com/dotnet/core/blob/main/license-information.md)
+
+O instalador registra o produto por usuário e mantém os binários fora de `LocalPaths.Root`. A desinstalação padrão e a silenciosa preservam os dados. A opção interativa completa exige duas decisões explícitas e verifica se o caminho é regular, se o aplicativo está fechado e se o conteúdo pode ser removido. A verificação recusa caminhos redirecionados e arquivos bloqueados. O instalador mantém a carteira sob responsabilidade do aplicativo.
 
 O acesso público permite consultar os endpoints documentados. Os termos da Binance descrevem uso pessoal não comercial e uso interno nas condições do contrato consultado. A distribuição pública gratuita do aplicativo, a exportação local das cotações e a redistribuição de dados de mercado exigem confirmação sobre as condições aplicáveis. Essa decisão permanece pendente de publicação. [Termos Spot](https://developers.binance.com/en/docs/products/spot/PROD-TERMS-OF-USE) · [Termos globais consultados](https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/ba68c39023fe6c69d304cce43e2dfd2bdce6e0eebef312e7fbcfecf8a2e6d653.pdf)

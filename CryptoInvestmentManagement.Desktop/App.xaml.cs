@@ -6,6 +6,7 @@ using CryptoInvestmentManagement.Desktop.Services;
 using CryptoInvestmentManagement.Desktop.ViewModels;
 using CryptoInvestmentManagement.Desktop.Views;
 using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Infra.Files;
 using CryptoInvestmentManagement.Services.Diagnostics;
 #if DEBUG
 using CryptoInvestmentManagement.Desktop.Development;
@@ -35,6 +36,13 @@ public partial class App : Application
 
         try
         {
+            if (ApplicationActivity.IsMaintenanceInProgress())
+            {
+                MessageBox.Show(localization["MaintenanceInProgress"], localization["WindowTitle"],
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown(1);
+                return;
+            }
             var options = DesktopLaunchOptions.Parse(e.Args);
             var services = _services = _createServices(options);
             var dialogs = new PortfolioDialogs(() => MainWindow, localization, options.ValidationRoot);

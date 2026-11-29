@@ -1,0 +1,45 @@
+CIM — Crypto Investment Management
+Third-party licenses and notices for the Windows x64 distribution
+
+See licenses/dependency-inventory.json for the versions and package metadata
+from the self-contained publication. The licenses directory includes the
+license and third-party notice files shipped in the restored packages.
+
+.NET Runtime, .NET Desktop Runtime, WPF and Microsoft.Extensions
+  Microsoft and contributors. See the runtime package licenses and notices,
+  WPF-Third-Party-Notices.txt and DotNet-License-Information.md.
+  https://github.com/dotnet/core/blob/main/license-information.md
+  https://dotnet.microsoft.com/en-us/dotnet_library_license.htm
+
+Microsoft.Windows.SDK.NET.Ref
+  See Windows-SDK-License.rtf and the Windows SDK REDIST list.
+  https://aka.ms/WinSDKLicenseURL
+  https://learn.microsoft.com/en-us/legal/windows-sdk/redist#microsoftwindowssdknetref
+
+EF Core and Microsoft.Data.Sqlite
+  Microsoft and contributors. MIT. See EF-Core.txt.
+
+DocumentFormat.OpenXml and DocumentFormat.OpenXml.Framework
+  Microsoft and contributors. MIT. See Open-XML-SDK.txt.
+
+CommunityToolkit.Mvvm
+  .NET Foundation and contributors. See the package license and notices.
+
+LiveCharts2
+  MIT. See LiveCharts2.txt for the LiveChartsCore family.
+
+SkiaSharp and HarfBuzzSharp
+  See each package's license and native third-party notices. These include the
+  applicable Skia and HarfBuzz terms for native binaries.
+
+OpenTK, GLWpfControl and GLFW
+  See OpenTK.txt, GLWpfControl.txt and the COPYING.md from OpenTK.redist.glfw.
+
+SQLite and SQLitePCLRaw
+  SQLite is in the public domain. The SQLitePCLRaw wrapper is Apache-2.0.
+  See the SQLite package notice and SQLitePCLRaw.txt.
+  https://www.sqlite.org/copyright.html
+
+Inno Setup 6.7.4
+  The setup and uninstall programs were generated with Inno Setup.
+  See Inno-Setup.txt and https://jrsoftware.org/.

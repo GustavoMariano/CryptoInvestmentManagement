@@ -376,6 +376,7 @@
   <data name="BackupRestored" xml:space="preserve"><value>Carteira restaurada.</value></data>
   <data name="AboutHeading" xml:space="preserve"><value>Sobre o CIM</value></data>
   <data name="AboutName" xml:space="preserve"><value>Crypto Investment Management</value></data>
+  <data name="MaintenanceInProgress" xml:space="preserve"><value>Aguarde a instalação ou desinstalação do CIM terminar e abra o aplicativo novamente.</value></data>
   <data name="AboutVersion" xml:space="preserve"><value>Versão</value></data>
   <data name="AboutDescription" xml:space="preserve"><value>Aplicativo gratuito para Windows que acompanha sua carteira pessoal de criptomoedas em USD. As posições são cadastradas manualmente e armazenadas no dispositivo. As cotações vêm da Binance Spot.</value></data>
   <data name="AboutLicenses" xml:space="preserve"><value>CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core e Open XML SDK usam licenças MIT. O SQLite é de domínio público. SQLitePCLRaw usa Apache-2.0.</value></data>

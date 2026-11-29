@@ -22,6 +22,12 @@ internal static class Program
         LocalDiagnosticLog? diagnostics = null;
         try
         {
+            if (ApplicationActivity.IsMaintenanceInProgress())
+            {
+                MessageBox.Show("Wait for CIM setup or uninstall to finish, then open CIM again.", "CIM",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             var root = LocalPaths.Root;
             diagnostics = new LocalDiagnosticLog(Path.Combine(root, "Logs"));
             var wallet = new WalletDatabase(WalletDatabase.DefaultPath, diagnostics);
