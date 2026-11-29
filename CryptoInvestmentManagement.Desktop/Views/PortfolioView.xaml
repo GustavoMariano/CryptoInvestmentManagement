@@ -2,102 +2,441 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
-             xmlns:converters="clr-namespace:CryptoInvestmentManagement.Desktop.Converters" AutomationProperties.AutomationId="PortfolioView">
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls"
+             xmlns:converters="clr-namespace:CryptoInvestmentManagement.Desktop.Converters"
+             xmlns:charts="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             AutomationProperties.AutomationId="PortfolioView">
     <UserControl.Resources>
         <converters:WidthThresholdConverter x:Key="IsNarrow" />
+        <converters:PortfolioNumberConverter x:Key="PortfolioNumbers" />
+        <converters:AllocationColorConverter x:Key="AllocationColor" />
+        <Geometry x:Key="AddPositionIcon">M 12,4 V 20 M 4,12 H 20</Geometry>
+        <Geometry x:Key="RefreshPositionsIcon">M 20,11 A 8,8 0 1 0 19,17 M 20,5 V 11 H 14</Geometry>
+        <Geometry x:Key="ExportPositionsIcon">M 12,3 V 16 M 7,11 L 12,16 17,11 M 4,17 V 21 H 20 V 17</Geometry>
+        <Style x:Key="PortfolioActionLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=PortfolioLayout, Converter={StaticResource IsNarrow}, ConverterParameter=505}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FinancialCard" TargetType="Border" BasedOn="{StaticResource SurfaceCard}">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="MinHeight" Value="53" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsNarrow}, ConverterParameter=450}" Value="True">
+                    <Setter Property="Padding" Value="8,2" />
+                    <Setter Property="Margin" Value="4,1" />
+                    <Setter Property="MinHeight" Value="41" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CardAmount" TargetType="TextBlock" BasedOn="{StaticResource FinancialValue}">
+            <Setter Property="TextAlignment" Value="Left"/>
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsNarrow}, ConverterParameter=450}" Value="True">
+                    <Setter Property="FontSize" Value="17"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TableText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="PortfolioRowStyle" TargetType="DataGridRow">
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PortfolioCellStyle" TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource TransparentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PortfolioPositionTable" TargetType="DataGrid" BasedOn="{StaticResource PortfolioTable}">
+            <Setter Property="MinColumnWidth" Value="90" />
+            <Setter Property="MinRowHeight" Value="30" />
+            <Setter Property="ColumnHeaderHeight" Value="39" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsNarrow}, ConverterParameter=450}" Value="True">
+                    <Setter Property="MinRowHeight" Value="25" />
+                    <Setter Property="ColumnHeaderHeight" Value="31" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CompactTableHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource TableHeader}">
+            <Setter Property="Padding" Value="8,2"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
-    <StackPanel>
-        <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="Level1"
-                   Text="{Binding [PortfolioHeading], Source={x:Static loc:LocalizationSource.Shared}}" />
-        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,6,0,0" Text="{Binding [PortfolioLead], Source={x:Static loc:LocalizationSource.Shared}}" />
 
-        <Grid x:Name="WorkspaceCards" Margin="0,24,0,0">
+    <Grid x:Name="PortfolioLayout">
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Setter Property="Margin" Value="22,14,22,0" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsNarrow}, ConverterParameter=450}" Value="True">
+                        <Setter Property="Margin" Value="22,4,22,0" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="32" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2.1*" />
-                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource PageTitle}" FontSize="29" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1"
+                       Text="{Binding [PortfolioHeading], Source={x:Static loc:LocalizationSource.Shared}}" />
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="AddPositionButton" AutomationProperties.AutomationId="AddPositionButton" AutomationProperties.Name="{Binding [PortfolioAdd], Source={x:Static loc:LocalizationSource.Shared}}"
+                            Style="{StaticResource PrimaryButton}" Margin="6,0,0,0" MinWidth="32" MinHeight="0" Height="33" Padding="8,0"
+                            Command="{Binding AddPositionCommand}" ToolTip="{Binding [PortfolioAdd], Source={x:Static loc:LocalizationSource.Shared}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource AddPositionIcon}"
+                                  Margin="0,0,5,0" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource PortfolioActionLabel}" Text="{Binding [PortfolioAdd], Source={x:Static loc:LocalizationSource.Shared}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="RefreshPositionsButton" AutomationProperties.AutomationId="RefreshPositionsButton" AutomationProperties.Name="{Binding [PortfolioRefresh], Source={x:Static loc:LocalizationSource.Shared}}"
+                            Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" MinWidth="32" MinHeight="0" Height="33" Padding="8,0"
+                            Command="{Binding RefreshCommand}" ToolTip="{Binding [PortfolioRefresh], Source={x:Static loc:LocalizationSource.Shared}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource RefreshPositionsIcon}"
+                                  Margin="0,0,5,0" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource PortfolioActionLabel}" Text="{Binding [PortfolioRefresh], Source={x:Static loc:LocalizationSource.Shared}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ExportPortfolioButton" AutomationProperties.AutomationId="ExportPortfolioButton" AutomationProperties.Name="{Binding [PortfolioExport], Source={x:Static loc:LocalizationSource.Shared}}"
+                            Style="{StaticResource SecondaryButton}" Margin="6,0,0,0" MinWidth="32" MinHeight="0" Height="33" Padding="8,0"
+                            Command="{Binding ExportCommand}" ToolTip="{Binding [PortfolioExport], Source={x:Static loc:LocalizationSource.Shared}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource ExportPositionsIcon}"
+                                  Margin="0,0,5,0" Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Style="{StaticResource PortfolioActionLabel}" Text="{Binding [PortfolioExport], Source={x:Static loc:LocalizationSource.Shared}}" />
+                        </StackPanel>
+                    </Button>
+            </WrapPanel>
+        </Grid>
 
-            <Border x:Name="PortfolioEmptyState" MinHeight="220">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource SurfaceCard}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ActualWidth, ElementName=WorkspaceCards, Converter={StaticResource IsNarrow}, ConverterParameter=660}" Value="True">
-                                <Setter Property="Grid.ColumnSpan" Value="3" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <Border Style="{StaticResource IconTile}" Width="56" Height="56" HorizontalAlignment="Left">
-                        <Path Style="{StaticResource LineIcon}" Data="{StaticResource AnalyticsIcon}"
-                              Width="26" Height="26" Stroke="{DynamicResource PrimaryBrush}" />
+        <ScrollViewer Grid.Row="1" x:Name="SummaryViewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <UniformGrid x:Name="FinancialCards" Columns="4" Margin="-4,0,-4,3">
+                    <Border Style="{StaticResource FinancialCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconTile}" Height="26" Width="26" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource CurrencyIcon}" Width="13" Height="13" Stroke="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [PortfolioTotalInvested], Source={x:Static loc:LocalizationSource.Shared}}" ToolTip="{Binding [PortfolioTotalInvested], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                                <TextBlock Style="{StaticResource CardAmount}" x:Name="TotalInvestedValue">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                            <Binding Path="TotalInvested" />
+                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
                     </Border>
-                    <StackPanel Grid.Row="1" Margin="0,20,0,0" VerticalAlignment="Top">
-                        <TextBlock Style="{StaticResource SectionTitle}" AutomationProperties.HeadingLevel="Level2"
-                                   Text="{Binding [PortfolioEmptyHeading], Source={x:Static loc:LocalizationSource.Shared}}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Margin="0,7,0,0"
-                                   Text="{Binding [PortfolioEmptyMessage], Source={x:Static loc:LocalizationSource.Shared}}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
+                    <Border Style="{StaticResource FinancialCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconTile}" Height="26" Width="26" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource PortfolioIcon}" Width="13" Height="13" Stroke="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [PortfolioTotalValue], Source={x:Static loc:LocalizationSource.Shared}}" ToolTip="{Binding [PortfolioTotalValue], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                                <TextBlock Style="{StaticResource CardAmount}" x:Name="PortfolioValueValue">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                            <Binding Path="PortfolioValue" />
+                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource FinancialCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconTile}" Height="26" Width="26" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource AnalyticsIcon}" Width="13" Height="13" Stroke="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [PortfolioTotalProfit], Source={x:Static loc:LocalizationSource.Shared}}" ToolTip="{Binding [PortfolioTotalProfit], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                                <TextBlock Style="{StaticResource CardAmount}" x:Name="TotalProfitValue" controls:FinancialTone.Amount="{Binding TotalProfit}">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                            <Binding Path="TotalProfit" />
+                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource FinancialCard}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconTile}" Height="26" Width="26" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Path Style="{StaticResource LineIcon}" Data="{StaticResource HistoryIcon}" Width="13" Height="13" Stroke="{DynamicResource PrimaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [PortfolioTotalReturn], Source={x:Static loc:LocalizationSource.Shared}}" ToolTip="{Binding [PortfolioTotalReturn], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                                <TextBlock Style="{StaticResource CardAmount}" x:Name="TotalReturnValue" controls:FinancialTone.Amount="{Binding TotalReturn}">
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Percent}">
+                                            <Binding Path="TotalReturn" />
+                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </UniformGrid>
 
-            <Border x:Name="WorkspaceDetails">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource SurfaceCard}">
-                        <Setter Property="Grid.Column" Value="2" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ActualWidth, ElementName=WorkspaceCards, Converter={StaticResource IsNarrow}, ConverterParameter=660}" Value="True">
-                                <Setter Property="Grid.Column" Value="0" />
-                                <Setter Property="Grid.ColumnSpan" Value="3" />
-                                <Setter Property="Grid.Row" Value="1" />
-                                <Setter Property="Margin" Value="0,16,0,0" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" AutomationProperties.HeadingLevel="Level2"
-                               Text="{Binding [Workspace], Source={x:Static loc:LocalizationSource.Shared}}" />
-                    <Grid Margin="0,18,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource IconTile}" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0">
-                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource CurrencyIcon}" Width="14" Height="14"
-                                  Stroke="{DynamicResource PrimaryBrush}" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [Currency], Source={x:Static loc:LocalizationSource.Shared}}" />
-                            <TextBlock Style="{StaticResource LabelText}" Text="{Binding [USD], Source={x:Static loc:LocalizationSource.Shared}}" />
-                        </StackPanel>
-                    </Grid>
-                    <Border Height="1" Margin="0,12,0,12" Background="{DynamicResource BorderBrush}" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource IconTile}" Width="34" Height="34" CornerRadius="8" Margin="0,0,10,0">
-                            <Path Style="{StaticResource LineIcon}" Data="{StaticResource QuoteIcon}" Width="14" Height="14"
-                                  Stroke="{DynamicResource PrimaryBrush}" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [QuoteSource], Source={x:Static loc:LocalizationSource.Shared}}" />
-                            <TextBlock Style="{StaticResource LabelText}" Text="{Binding [BinanceSpot], Source={x:Static loc:LocalizationSource.Shared}}" />
-                        </StackPanel>
-                    </Grid>
+                <Expander x:Name="DistributionExpander" IsExpanded="True" Margin="0,0,0,4" Foreground="{DynamicResource PrimaryTextBrush}"
+                          AutomationProperties.AutomationId="PortfolioAllocationExpander" AutomationProperties.Name="{Binding [PortfolioDistribution], Source={x:Static loc:LocalizationSource.Shared}}">
+                    <Expander.Header>
+                        <TextBlock Style="{StaticResource LabelText}" Text="{Binding [PortfolioDistribution], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level2"/>
+                    </Expander.Header>
+                    <Border Style="{StaticResource SurfaceCard}" Padding="8,3,12,3" Margin="0,3,0,1" CornerRadius="8">
+                        <Grid MinHeight="44">
+                            <Grid MaxWidth="660" HorizontalAlignment="Left"
+                                  Visibility="{Binding HasDistribution, Converter={StaticResource ShowWhenTrue}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="167" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Height="130" Width="158" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <charts:PieChart x:Name="AllocationPie" Background="{DynamicResource SurfaceBrush}" LegendPosition="Hidden"
+                                                     AutomationProperties.AutomationId="PortfolioAllocationChart"
+                                                     AutomationProperties.Name="{Binding [PortfolioDistribution], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Width="110">
+                                        <TextBlock HorizontalAlignment="Center" TextAlignment="Center" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" FontSize="14" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                                    <Binding Path="DistributionTotal" />
+                                                    <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                        <TextBlock HorizontalAlignment="Center" TextAlignment="Center" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{Binding [PortfolioDistributionTotal], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPartial}" Value="True">
+                                                            <Setter Property="Text" Value="{Binding [PortfolioDistributionSubtotal], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                                <ListBox Grid.Column="1" ItemsSource="{Binding Distribution}" MaxHeight="138" VerticalAlignment="Center" BorderThickness="0"
+                                         Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                         AutomationProperties.Name="{Binding [PortfolioDistribution], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.AutomationId="PortfolioAllocationLegend">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Padding" Value="3,0"/>
+                                            <Setter Property="Margin" Value="0"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid MinHeight="21">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="60" />
+                                                </Grid.ColumnDefinitions>
+                                                <DockPanel VerticalAlignment="Center">
+                                                    <Ellipse DockPanel.Dock="Left" Height="8" Width="8" VerticalAlignment="Center" Margin="0,0,7,0"
+                                                             Fill="{Binding ColorIndex, Converter={StaticResource AllocationColor}}"/>
+                                                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock Grid.Column="1" Margin="10,0,0,0" TextAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis">
+                                                    <TextBlock.Text>
+                                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                                            <Binding Path="Value" />
+                                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="2" Margin="8,0,2,0" TextAlignment="Right" FontWeight="SemiBold">
+                                                    <TextBlock.Text>
+                                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Percent}">
+                                                            <Binding Path="Percent" />
+                                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                            <TextBlock Margin="3,3,0,3" VerticalAlignment="Center" Text="{Binding [PortfolioDistributionEmpty], Source={x:Static loc:LocalizationSource.Shared}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasDistribution}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" Margin="0,0,0,3" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasPositions, Converter={StaticResource ShowWhenTrue}}">
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding EditPositionCommand}" Height="28" MinHeight="0" MinWidth="0" Padding="8,0"
+                        AutomationProperties.AutomationId="EditPositionButton" Content="{Binding [PortfolioEdit], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding DeletePositionCommand}" Height="28" MinHeight="0" MinWidth="0" Padding="8,0" Margin="5,0,0,0"
+                        AutomationProperties.AutomationId="DeletePositionButton" Content="{Binding [PortfolioDelete], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource SectionTitle}" FontSize="19" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"
+                       Text="{Binding [PortfolioPositions], Source={x:Static loc:LocalizationSource.Shared}}" />
+        </DockPanel>
+
+        <Grid Grid.Row="3">
+            <DataGrid x:Name="PositionsTable" Style="{StaticResource PortfolioPositionTable}" AutoGenerateColumns="False" IsReadOnly="True"
+                      ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedPosition, Mode=TwoWay}" SelectionMode="Single" SelectionUnit="FullRow"
+                      RowStyle="{StaticResource PortfolioRowStyle}" CellStyle="{StaticResource PortfolioCellStyle}"
+                      ColumnHeaderStyle="{StaticResource CompactTableHeader}"
+                      CanUserSortColumns="True" CanUserResizeColumns="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                      FontSize="13" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+                      PreviewMouseRightButtonDown="SelectContextRow" MouseDoubleClick="EditPositionOnDoubleClick"
+                      AutomationProperties.Name="{Binding [PortfolioPositions], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.AutomationId="PositionsTable"
+                      Visibility="{Binding HasPositions, Converter={StaticResource ShowWhenTrue}}">
+                 <DataGrid.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding EditPositionCommand}" />
+                    <KeyBinding Key="Delete" Command="{Binding DeletePositionCommand}" />
+                 </DataGrid.InputBindings>
+                 <DataGrid.ContextMenu>
+                    <ContextMenu Style="{StaticResource CimContextMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{Binding [PortfolioEdit], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding EditPositionCommand}" />
+                        <MenuItem Header="{Binding [PortfolioDelete], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding DeletePositionCommand}" />
+                    </ContextMenu>
+                 </DataGrid.ContextMenu>
+                 <DataGrid.Columns>
+                      <DataGridTextColumn Header="{Binding [PortfolioAssetColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Symbol}" SortMemberPath="Symbol" Width="112" ElementStyle="{StaticResource TableText}" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioQuantityColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="Quantity" Width="115" NumberKind="Quantity" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioPriceColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="UnitPriceUsd" Width="120" NumberKind="UnitUsd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioAverageColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="AveragePurchaseValue" Width="117" NumberKind="UnitUsd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioInvestedColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="AmountInvested" Width="126" NumberKind="Usd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioValueColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="CurrentValue" Width="131" NumberKind="Usd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioProfitColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="UnrealizedProfit" Width="120" NumberKind="Usd" ColorBySign="True" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioReturnColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="ReturnPercentage" Width="106" NumberKind="Percent" ColorBySign="True" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioInvestedPercentColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="InvestedWeightPercentage" Width="130" NumberKind="Percent" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioAllocationColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="AssetWeightPercentage" Width="139" NumberKind="Percent" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PortfolioTargetColumn], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="TargetProfitPrice" Width="125" NumberKind="Usd" />
+                      <DataGridTemplateColumn Header="{Binding [PortfolioQuoteColumn], Source={x:Static loc:LocalizationSource.Shared}}" SortMemberPath="QuoteAvailability" Width="154">
+                         <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Style="{StaticResource TableText}" Text="{Binding QuoteText}" ToolTip="{Binding QuoteTooltip}" />
+                            </DataTemplate>
+                         </DataGridTemplateColumn.CellTemplate>
+                     </DataGridTemplateColumn>
+                 </DataGrid.Columns>
+            </DataGrid>
+
+            <Border x:Name="PortfolioEmptyState" Style="{StaticResource SurfaceCard}" Padding="10" AutomationProperties.AutomationId="PortfolioEmptyState"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource ShowWhenTrue}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource LabelText}" TextAlignment="Center" Text="{Binding [PortfolioEmptyHeading], Source={x:Static loc:LocalizationSource.Shared}}" />
+                    <TextBlock Style="{StaticResource CaptionText}" TextAlignment="Center" Margin="0,3,0,6"
+                               Text="{Binding [PortfolioEmptyMessage], Source={x:Static loc:LocalizationSource.Shared}}" />
+                    <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Height="31" Padding="10,0"
+                            AutomationProperties.AutomationId="AddFirstPositionButton" Content="{Binding [PortfolioAdd], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding AddPositionCommand}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource SurfaceCard}" Padding="8" Visibility="{Binding IsLoading, Converter={StaticResource ShowWhenTrue}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding [PortfolioLoading], Source={x:Static loc:LocalizationSource.Shared}}" TextAlignment="Center" />
+                    <ProgressBar Style="{StaticResource LoadingIndicator}" Width="105" Margin="0,4,0,0" />
                 </StackPanel>
             </Border>
         </Grid>
-    </StackPanel>
+
+        <StackPanel Grid.Row="4">
+            <ProgressBar Style="{StaticResource LoadingIndicator}" Height="2" Visibility="{Binding IsRefreshing, Converter={StaticResource ShowWhenTrue}}" />
+            <StackPanel Margin="1,4,1,5" AutomationProperties.AutomationId="PortfolioQuoteStatus">
+                    <TextBlock Style="{StaticResource CaptionText}" Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding OperationNotice}" TextWrapping="Wrap" FontSize="12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasOperationNotice}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsOperationError}" Value="True"><Setter Property="Foreground" Value="{DynamicResource NegativeBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CryptoInvestmentManagement.Infra.Features;
 using CryptoInvestmentManagement.Infra.Files;
 using CryptoInvestmentManagement.Services.Portfolio;
 using Microsoft.Data.Sqlite;
@@ -23,7 +24,7 @@ public sealed record OperationFailure(OperationError Kind, Exception Cause)
             var kind = current switch
             {
                 OperationCanceledException => OperationError.Cancelled,
-                PortfolioSnapshotOutdatedException => OperationError.StaleSnapshot,
+                PortfolioSnapshotOutdatedException or WalletRevisionMismatchException => OperationError.StaleSnapshot,
                 InvalidDataException or JsonException => OperationError.InvalidData,
                 FileNotFoundException or DirectoryNotFoundException => OperationError.MissingFile,
                 UnauthorizedAccessException => OperationError.AccessDenied,

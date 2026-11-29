@@ -106,13 +106,18 @@ public sealed class WalletDatabase
     }
 
     public void RestoreBackup(string backupPath) =>
-        RunMaintenance(DiagnosticEvent.Restore, () => Restore(backupPath));
+        RunMaintenance(DiagnosticEvent.Restore, () => Restore(backupPath, requireNewDestination: false));
 
-    private void Restore(string backupPath)
+    public void RestoreBackupToNewWallet(string backupPath) =>
+        RunMaintenance(DiagnosticEvent.Restore, () => Restore(backupPath, requireNewDestination: true));
+
+    private void Restore(string backupPath, bool requireNewDestination)
     {
         var backup = DistinctPath(backupPath);
         RequireExistingFile(backup);
         using var access = AcquireAccess(createDirectory: true);
+        if (requireNewDestination)
+            RequireNewDestination(DatabasePath);
         // The backup itself must remain read-only, including when Windows opens it through another hard link.
         using var protectBackup = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
         var snapshot = ReadSource(backup, allowPrevious: true);

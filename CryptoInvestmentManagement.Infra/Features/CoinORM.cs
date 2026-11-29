@@ -4,15 +4,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CryptoInvestmentManagement.Infra.Features;
 
+public sealed class WalletRevisionMismatchException()
+    : InvalidOperationException("The wallet changed after this portfolio assessment.");
+
 public sealed class CoinORM(WalletDatabase wallet)
 {
-    public bool Insert(Coin position)
+    public bool Insert(Coin position) => Insert(position, expected: null);
+
+    public bool Insert(Coin position, WalletRevision? expected)
     {
         Validate(position);
         if (position.Id != 0)
             throw new ArgumentException("A new position must not specify its identifier.", nameof(position));
 
         using var access = wallet.AcquireAccess();
+        RequireRevision(access, expected);
         using var context = wallet.CreateContext();
         context.Coins.Add(position);
         WalletDatabase.AdvanceRevision(access);
@@ -35,7 +41,9 @@ public sealed class CoinORM(WalletDatabase wallet)
         return wallet.Exists && wallet.ReadRevision(access) == revision;
     }
 
-    public bool Update(int id, Coin position)
+    public bool Update(int id, Coin position) => Update(id, position, expected: null);
+
+    public bool Update(int id, Coin position, WalletRevision? expected)
     {
         Validate(position);
         using var access = wallet.AcquireAccess();
@@ -43,6 +51,7 @@ public sealed class CoinORM(WalletDatabase wallet)
         var existing = context.Coins.Find(id);
         if (existing is null)
             return false;
+        RequireRevision(access, expected);
 
         existing.Symbol = position.Symbol;
         existing.Quantity = position.Quantity;
@@ -54,13 +63,16 @@ public sealed class CoinORM(WalletDatabase wallet)
         return true;
     }
 
-    public bool Delete(int id)
+    public bool Delete(int id) => Delete(id, expected: null);
+
+    public bool Delete(int id, WalletRevision? expected)
     {
         using var access = wallet.AcquireAccess();
         using var context = wallet.CreateContext();
         var existing = context.Coins.Find(id);
         if (existing is null)
             return false;
+        RequireRevision(access, expected);
 
         context.Coins.Remove(existing);
         WalletDatabase.AdvanceRevision(access);
@@ -73,6 +85,12 @@ public sealed class CoinORM(WalletDatabase wallet)
         using var access = wallet.AcquireAccess();
         using var context = wallet.CreateContext();
         return context.Coins.AsNoTracking().SingleOrDefault(position => position.Id == id);
+    }
+
+    private void RequireRevision(FileStream access, WalletRevision? expected)
+    {
+        if (expected is { } revision && wallet.ReadRevision(access) != revision)
+            throw new WalletRevisionMismatchException();
     }
 
     private static void Validate(Coin position)

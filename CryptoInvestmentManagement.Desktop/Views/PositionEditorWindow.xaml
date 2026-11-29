@@ -1,0 +1,188 @@
+<Window x:Class="CryptoInvestmentManagement.Desktop.Views.PositionEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="{Binding Title}" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" SizeToContent="Height" Width="568" MaxHeight="720"
+        Background="{DynamicResource ApplicationBackgroundBrush}" UseLayoutRounding="True"
+        FontFamily="{StaticResource ApplicationFontFamily}" AutomationProperties.AutomationId="PositionEditorDialog"
+        AutomationProperties.Name="{Binding Title}"
+        FocusManager.FocusedElement="{Binding ElementName=SymbolInput}">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="44" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="FieldError" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Foreground" Value="{DynamicResource NegativeBrush}" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                <Trigger Property="Text" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FormInput" TargetType="TextBox" BasedOn="{StaticResource TextInput}">
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Style.Triggers>
+                <Trigger Property="IsReadOnly" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AmountInput" TargetType="TextBox" BasedOn="{StaticResource FormInput}">
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        </Style>
+        <Style x:Key="CalculatedTag" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="8,1,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+            <Setter Property="Text" Value="{Binding [PositionEditorCalculated], Source={x:Static loc:LocalizationSource.Shared}}" />
+        </Style>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource CloseCaptionButton}" Click="CloseClick"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            AutomationProperties.AutomationId="PositionEditorClose"
+                            AutomationProperties.Name="{Binding [Close], Source={x:Static loc:LocalizationSource.Shared}}">
+                        <Path Style="{StaticResource LineIcon}" Data="{StaticResource CloseIcon}" Width="11" Height="11" />
+                    </Button>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="20,0" />
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="24,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock x:Name="SymbolLabel" Style="{StaticResource LabelText}"
+                                       Text="{Binding [PositionEditorSymbol], Source={x:Static loc:LocalizationSource.Shared}}" />
+                            <TextBox x:Name="SymbolInput" Style="{StaticResource FormInput}" Text="{Binding SymbolText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="PositionSymbol" AutomationProperties.LabeledBy="{Binding ElementName=SymbolLabel}" />
+                            <TextBlock Style="{StaticResource FieldError}" Text="{Binding SymbolError}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock x:Name="ModeLabel" Style="{StaticResource LabelText}"
+                                       Text="{Binding [PositionEditorMode], Source={x:Static loc:LocalizationSource.Shared}}" />
+                            <ComboBox Style="{StaticResource DropdownInput}" Margin="0,4,0,0" ItemsSource="{Binding Modes}"
+                                      DisplayMemberPath="Description" SelectedValuePath="Mode" SelectedValue="{Binding Mode, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="PositionMode" AutomationProperties.LabeledBy="{Binding ElementName=ModeLabel}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="16" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel>
+                            <WrapPanel>
+                                <TextBlock x:Name="QuantityLabel" Style="{StaticResource LabelText}"
+                                           Text="{Binding [PositionEditorQuantity], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                <TextBlock Style="{StaticResource CalculatedTag}"
+                                           Visibility="{Binding IsQuantityCalculated, Converter={StaticResource ShowWhenTrue}}" />
+                            </WrapPanel>
+                            <TextBox Style="{StaticResource AmountInput}" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsQuantityCalculated}"
+                                     AutomationProperties.AutomationId="PositionQuantity" AutomationProperties.LabeledBy="{Binding ElementName=QuantityLabel}" />
+                            <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <WrapPanel>
+                                <TextBlock x:Name="InvestedLabel" Style="{StaticResource LabelText}"
+                                           Text="{Binding [PositionEditorInvested], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                <TextBlock Style="{StaticResource CalculatedTag}"
+                                           Visibility="{Binding IsInvestedCalculated, Converter={StaticResource ShowWhenTrue}}" />
+                            </WrapPanel>
+                            <TextBox Style="{StaticResource AmountInput}" Text="{Binding InvestedText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsInvestedCalculated}"
+                                     AutomationProperties.AutomationId="PositionInvested" AutomationProperties.LabeledBy="{Binding ElementName=InvestedLabel}" />
+                            <TextBlock Style="{StaticResource FieldError}" Text="{Binding InvestedError}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2">
+                            <WrapPanel>
+                                <TextBlock x:Name="AverageLabel" Style="{StaticResource LabelText}"
+                                           Text="{Binding [PositionEditorAverage], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                <TextBlock Style="{StaticResource CalculatedTag}"
+                                           Visibility="{Binding IsAverageCalculated, Converter={StaticResource ShowWhenTrue}}" />
+                            </WrapPanel>
+                            <TextBox Style="{StaticResource AmountInput}" Text="{Binding AverageText, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{Binding IsAverageCalculated}"
+                                     AutomationProperties.AutomationId="PositionAverage" AutomationProperties.LabeledBy="{Binding ElementName=AverageLabel}" />
+                            <TextBlock Style="{StaticResource FieldError}" Text="{Binding AverageError}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <WrapPanel>
+                                <TextBlock x:Name="TargetLabel" Style="{StaticResource LabelText}"
+                                           Text="{Binding [PositionEditorTarget], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                <TextBlock Style="{StaticResource CaptionText}" Margin="8,1,0,0"
+                                           Text="{Binding [PositionEditorOptional], Source={x:Static loc:LocalizationSource.Shared}}" />
+                            </WrapPanel>
+                            <TextBox Style="{StaticResource AmountInput}" Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.AutomationId="PositionTarget" AutomationProperties.LabeledBy="{Binding ElementName=TargetLabel}" />
+                            <TextBlock Style="{StaticResource FieldError}" Text="{Binding TargetError}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource SurfaceCard}" Margin="0,20,0,0" Padding="12,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Style="{StaticResource CaptionText}"
+                                           Text="{Binding [PositionEditorMarketQuote], Source={x:Static loc:LocalizationSource.Shared}}" />
+                                <TextBlock Style="{StaticResource LabelText}" Text="{Binding QuoteValue}" AutomationProperties.AutomationId="PositionMarketQuote" />
+                                <TextBlock Style="{StaticResource CaptionText}" Text="{Binding QuoteDetails}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Command="{Binding UseQuoteCommand}"
+                                    Visibility="{Binding CanUseQuote, Converter={StaticResource ShowWhenTrue}}" VerticalAlignment="Center"
+                                    Content="{Binding [PositionEditorUseQuote], Source={x:Static loc:LocalizationSource.Shared}}"
+                                    AutomationProperties.AutomationId="PositionUseQuote" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="24,12">
+                    <Button Style="{StaticResource SecondaryButton}" IsCancel="True" MinWidth="90"
+                            AutomationProperties.AutomationId="PositionCancel"
+                            Content="{Binding [PositionEditorCancel], Source={x:Static loc:LocalizationSource.Shared}}" />
+                    <Button Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="8,0,0,0"
+                            Command="{Binding SaveCommand}" AutomationProperties.AutomationId="PositionSave"
+                            Content="{Binding [PositionEditorSave], Source={x:Static loc:LocalizationSource.Shared}}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

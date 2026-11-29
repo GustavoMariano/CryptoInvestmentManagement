@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O WinForms mantém os fluxos existentes e o projeto Desktop oferece a fundação WPF para a próxima etapa.
+O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece o painel Carteira e o gerenciamento diário das posições. O WinForms mantém seus fluxos existentes.
 
 ## Responsabilidades e dependências
 
@@ -10,9 +10,9 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
 | UI | Entrada, formatação, temporizadores, diálogos e composição WinForms | Domain, Infra, Services |
-| Desktop | Shell WPF, navegação, estilos, localização, preferências e composição dos serviços | Domain, Infra, Services |
+| Desktop | Shell WPF, painel de carteira, edição de posições, navegação, aparência, localização e composição | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
-| Desktop.Tests | Comandos, seleção, traduções e ciclo de vida dos serviços com dados sintéticos | Desktop |
+| Desktop.Tests | Painel, preferências, edição, traduções e atualização de cotações com dados sintéticos | Desktop |
 
 A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços e a persistência independem de WinForms. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
 
@@ -47,7 +47,7 @@ Com o histórico habilitado, o núcleo registra somente avaliações realizadas,
 
 ## Contratos para WPF
 
-`DesktopServices` compõe os serviços uma vez e cancela as operações vinculadas a `ShutdownToken` no encerramento. A janela inicial carrega as preferências e apresenta a Carteira. A primeira avaliação funcional poderá usar o SQLite e o cache enquanto a atualização de rede prossegue. O shell provisório abre sem consultas à Binance e sem iniciar um temporizador.
+`DesktopServices` compõe os serviços uma vez e cancela as operações vinculadas a `ShutdownToken` no encerramento. `WalletStartup.PrepareAsync` valida o banco existente em segundo plano e oferece criação, importação legada ou restauração explícitas quando o banco ainda não existe. A recuperação de um banco ilegível grava uma cópia validada em outro caminho com `RestoreBackupToNewWallet`. O usuário pode reabrir a carteira padrão após recuperar seus arquivos.
 
 | Fluxo | Projeto e contrato público | Entrada e saída | Dependências e estados |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Com o histórico habilitado, o núcleo registra somente avaliações realizadas,
 | CRUD de posições | Services · `CoinAppService.InsertCoin`, `GetAllCoins`, `GetCoinById`, `UpdateCoin`, `DeleteCoin` | `Coin`, ID interno, lista ou resultado de gravação | `CoinORM` e `WalletDatabase`. Validação de símbolo, quantidades, capital e registro ausente |
 | Avaliação e distribuição | Services · `PortfolioService.Load`, `IsCurrent`, `Reassess` | Carteira local → `PortfolioSnapshot` com totais, posições, pesos, erros de histórico e qualidade das cotações | `CoinAppService`, `MarketQuoteService`, histórico opcional. Campos financeiros anuláveis e revisão obsoleta |
 | Atualização e cache | Services · `PortfolioService.RefreshAsync`, `MarketQuoteService.ReadCached` | Snapshot ou símbolos e `CancellationToken` → avaliação e referência de mercado | Cache SQLite, `HttpClient` com redirecionamento desabilitado. Estados atualizado, parcial, falhou, ocupado e cancelamento. Use a avaliação mais recente e valide sua revisão antes de exibi-la |
-| Ciclo automático | Infra/Services · `LocalSettingsStore.Load`, `Save`, `PortfolioService.RefreshAsync` | Habilitação e intervalo → atualização acionada pelo temporizador da interface | Cancele na edição, restauração ou saída e descarte resultados superados. `ReadCached` atende ao fluxo offline |
+| Ciclo automático | Desktop/Infra/Services · `PortfolioViewModel.UsePreferences`, `LocalSettingsStore.Update`, `PortfolioService.RefreshAsync` | Habilitação e intervalo de 5, 15 ou 30 minutos → atualização única na instância | Revisão da carteira impede publicar resultados superados. `ReadCached` atende ao fluxo offline |
 | Simuladores | Domain · `ContributionSimulator.AfterPurchase` e `ForTargetAverage`, `PositionSimulator.FutureValue`, `QuoteForProfit`, `QuoteForReturn` e `BreakEven`, `SaleSimulator.ByQuantity` e `ByPercentage`, `PortfolioSimulator.WithGeneralChange` e `WithAssetPrices` | Posição manual ou `PortfolioSnapshot.GetSimulationPositions`, preços e percentuais → `SimulationResult<T>` | Cálculo local puro. Estados válido, entrada inválida, impossível, limite de precisão e indisponibilidade por campo |
 | Metas | Services · `FinancialGoalService.Create`, `Get`, `GetAll`, `Update`, `Delete` e `Evaluate` | `GoalDraft`, ID ou snapshot → definições e avaliações | `GoalStore`, SQLite e cotação já disponível. Estados de progresso, falta de dados e vínculo excluído |
 | Histórico | Services · `PortfolioHistoryService.GetSeries`, `GetLatest`, `GetDetails`, `GetPositionSeries`, `GetAssetSeries` e `Clear` | ID da posição ou data, símbolo ou intervalo → séries tipadas e detalhe. Exclusão recebe autorização explícita | `HistoryStore` e `LocalSettingsStore`. Cobertura completa, parcial, vazia, indisponível e indicação de cotação desatualizada |
@@ -63,11 +63,15 @@ Com o histórico habilitado, o núcleo registra somente avaliações realizadas,
 | XLSX e CSV | Services · `PortfolioExporter.Export` | Caminho absoluto e snapshot validado. O XLSX preserva valores além da precisão do Excel como texto e o CSV usa UTF‑8 com BOM e números invariantes | Open XML SDK no XLSX, escrita atômica. Erros de extensão, destino existente, permissão e I/O |
 | Configurações e diagnóstico | Infra/Services · `LocalSettingsStore`, `LocalDiagnosticLog.TryWrite`, `OperationFailure.FromException` | Preferências, evento e exceção → estado ou causa classificada | JSON versionado, log local sem mensagens de exceção, dados da carteira ou credenciais |
 
-## Fundação visual WPF
+## Carteira WPF
 
-`MainViewModel` seleciona uma das cinco páginas e o `ContentControl` resolve a View por `DataTemplate`. O menu lateral e as opções de Configurações integram os estados de seleção nativos da automação do Windows. Configure a próxima página funcional por associação de ViewModel e View.
+`MainViewModel` seleciona uma das cinco páginas e o `ContentControl` resolve a View por `DataTemplate`. O menu lateral mede 180 DIPs expandido e 64 DIPs recolhido. As opções de Configurações integram os estados de seleção nativos da automação do Windows.
 
-Os dicionários Fluent nativos são combinados com as paletas semânticas do Desktop. Os estilos compartilhados cobrem controles de entrada, botões, tabelas e cabeçalhos, cartões, menus, tooltips e estados de carregamento e erro. A barra usa `WindowChrome` e `SystemCommands`. O mínimo é **640 × 320 DIPs**. A área de conteúdo rola verticalmente, os cartões da Carteira empilham em larguras menores e a janela declara consciência de DPI por monitor.
+`PortfolioViewModel.InitializeAsync` publica a avaliação local com as cotações do cache antes da atualização assíncrona de mercado. Uma avaliação vigente alimenta os quatro totais, a tabela, a distribuição, os estados das cotações e a exportação. O cálculo de distribuição usa os valores do núcleo e consolida apenas identidades de mercado resolvidas. `PortfolioService` aplica a preferência de histórico existente no fluxo de avaliações.
+
+O painel usa toda a largura de conteúdo. O DataGrid de 12 colunas ordena os valores originais, permite redimensionamento de colunas e usa rolagem própria. A distribuição fica compacta e pode ser recolhida. `PositionEditorViewModel` mantém quantidade e capital como referência, calcula o terceiro campo pelo núcleo e utiliza a avaliação de mercado como auxílio opcional. Os diálogos chamam os contratos existentes de posições e exportação.
+
+Os dicionários Fluent nativos são combinados com as paletas semânticas do Desktop. Os estilos compartilhados cobrem controles de entrada, botões, tabelas e cabeçalhos, cartões, menus, tooltips e estados de carregamento e erro. A barra usa `WindowChrome` e `SystemCommands`. O mínimo é **680 × 360 DIPs**. Os cartões da Carteira passam para duas colunas em larguras menores e a janela declara consciência de DPI por monitor.
 
 O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. O WinForms usa a mesma operação ao salvar seu intervalo. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
 
@@ -77,6 +81,8 @@ O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é
 $validationRoot = [IO.Directory]::CreateTempSubdirectory('CIM-Desktop-Validation-').FullName
 dotnet run --project CryptoInvestmentManagement.Desktop -c Debug -- --validation-root $validationRoot --validate-charts
 ~~~
+
+No primeiro uso do caminho de validação, escolha criar uma carteira vazia para abrir o painel e a janela de gráficos sintéticos.
 
 ## Compilação e verificações
 

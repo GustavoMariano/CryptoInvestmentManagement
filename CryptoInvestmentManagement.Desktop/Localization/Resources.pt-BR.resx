@@ -22,8 +22,8 @@
   <data name="Workspace" xml:space="preserve"><value>Área de trabalho</value></data>
   <data name="PortfolioHeading" xml:space="preserve"><value>Carteira</value></data>
   <data name="PortfolioLead" xml:space="preserve"><value>Suas posições e o desempenho da carteira em um só lugar.</value></data>
-  <data name="PortfolioEmptyHeading" xml:space="preserve"><value>Painel da carteira em preparação</value></data>
-  <data name="PortfolioEmptyMessage" xml:space="preserve"><value>As posições, a distribuição e o desempenho serão exibidos aqui.</value></data>
+  <data name="PortfolioEmptyHeading" xml:space="preserve"><value>Sua carteira está vazia</value></data>
+  <data name="PortfolioEmptyMessage" xml:space="preserve"><value>Adicione sua primeira posição para acompanhar a carteira.</value></data>
   <data name="SimulatorsHeading" xml:space="preserve"><value>Simuladores</value></data>
   <data name="SimulatorsLead" xml:space="preserve"><value>Explore o impacto financeiro de alterações nas posições.</value></data>
   <data name="SimulatorsEmptyHeading" xml:space="preserve"><value>Área de simuladores em preparação</value></data>
@@ -86,4 +86,107 @@
   <data name="ChartWeek2" xml:space="preserve"><value>Semana 2</value></data>
   <data name="ChartWeek3" xml:space="preserve"><value>Semana 3</value></data>
   <data name="ChartWeek4" xml:space="preserve"><value>Semana 4</value></data>
+  <data name="AutoRefresh" xml:space="preserve"><value>Atualização automática de cotações</value></data>
+  <data name="AutoRefreshDescription" xml:space="preserve"><value>Atualize as cotações da Binance Spot enquanto o CIM estiver aberto.</value></data>
+  <data name="AutoRefreshInterval" xml:space="preserve"><value>Intervalo (minutos)</value></data>
+  <data name="QuoteSettings" xml:space="preserve"><value>Cotações de mercado</value></data>
+  <data name="WalletSetupTitle" xml:space="preserve"><value>Configurar carteira</value></data>
+  <data name="WalletSetupDescription" xml:space="preserve"><value>Escolha como configurar a carteira local do CIM compartilhada com o Windows Forms.</value></data>
+  <data name="WalletCreate" xml:space="preserve"><value>Criar carteira vazia</value></data>
+  <data name="WalletImport" xml:space="preserve"><value>Importar carteira legada</value></data>
+  <data name="WalletRestore" xml:space="preserve"><value>Restaurar de um backup</value></data>
+  <data name="WalletOpenFailed" xml:space="preserve"><value>Não foi possível abrir a carteira</value></data>
+  <data name="WalletRecoveryDescription" xml:space="preserve"><value>Tente abrir a carteira novamente ou recupere um backup em outro arquivo. A carteira existente será preservada.</value></data>
+  <data name="WalletTryAgain" xml:space="preserve"><value>Tentar novamente</value></data>
+  <data name="WalletRecoverCopy" xml:space="preserve"><value>Recuperar em outro arquivo</value></data>
+  <data name="WalletRecoverySaved" xml:space="preserve"><value>Cópia recuperada salva em {0}.</value></data>
+  <data name="WalletFileFilter" xml:space="preserve"><value>Carteira SQLite (*.db)|*.db|Todos os arquivos (*.*)|*.*</value></data>
+  <data name="PortfolioAdd" xml:space="preserve"><value>Adicionar posição</value></data>
+  <data name="PortfolioEdit" xml:space="preserve"><value>Editar posição</value></data>
+  <data name="PortfolioDelete" xml:space="preserve"><value>Excluir posição</value></data>
+  <data name="PortfolioRefresh" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="PortfolioExport" xml:space="preserve"><value>Exportar</value></data>
+  <data name="PortfolioPositions" xml:space="preserve"><value>Investimentos</value></data>
+  <data name="PortfolioDistribution" xml:space="preserve"><value>Distribuição patrimonial</value></data>
+  <data name="PortfolioDistributionTotal" xml:space="preserve"><value>Patrimônio total</value></data>
+  <data name="PortfolioDistributionSubtotal" xml:space="preserve"><value>Subtotal avaliado</value></data>
+  <data name="PortfolioDistributionEmpty" xml:space="preserve"><value>Nenhuma posição avaliada para exibir.</value></data>
+  <data name="PortfolioLoading" xml:space="preserve"><value>Carregando carteira…</value></data>
+  <data name="PortfolioAdjustColumns" xml:space="preserve"><value>Role horizontalmente para ver mais colunas.</value></data>
+  <data name="PortfolioTotalInvested" xml:space="preserve"><value>Total Investido</value></data>
+  <data name="PortfolioTotalValue" xml:space="preserve"><value>Patrimônio Total</value></data>
+  <data name="PortfolioTotalProfit" xml:space="preserve"><value>Lucro / Prejuízo Total</value></data>
+  <data name="PortfolioTotalReturn" xml:space="preserve"><value>Rentabilidade Total</value></data>
+  <data name="PortfolioAssetColumn" xml:space="preserve"><value>Criptomoeda</value></data>
+  <data name="PortfolioQuantityColumn" xml:space="preserve"><value>Quantidade</value></data>
+  <data name="PortfolioPriceColumn" xml:space="preserve"><value>Cotação Atual</value></data>
+  <data name="PortfolioAverageColumn" xml:space="preserve"><value>Preço Médio</value></data>
+  <data name="PortfolioInvestedColumn" xml:space="preserve"><value>Capital Investido</value></data>
+  <data name="PortfolioValueColumn" xml:space="preserve"><value>Patrimônio Atual</value></data>
+  <data name="PortfolioProfitColumn" xml:space="preserve"><value>Lucro / Prejuízo</value></data>
+  <data name="PortfolioReturnColumn" xml:space="preserve"><value>Rentabilidade (%)</value></data>
+  <data name="PortfolioInvestedPercentColumn" xml:space="preserve"><value>Participação no Capital</value></data>
+  <data name="PortfolioAllocationColumn" xml:space="preserve"><value>Participação Patrimonial</value></data>
+  <data name="PortfolioTargetColumn" xml:space="preserve"><value>Patrimônio-alvo</value></data>
+  <data name="PortfolioQuoteColumn" xml:space="preserve"><value>Estado da Cotação</value></data>
+  <data name="PortfolioMarketRefreshing" xml:space="preserve"><value>Atualizando cotações…</value></data>
+  <data name="PortfolioMarketFresh" xml:space="preserve"><value>Cotações atualizadas</value></data>
+  <data name="PortfolioMarketPartial" xml:space="preserve"><value>Algumas cotações não foram atualizadas</value></data>
+  <data name="PortfolioMarketFailed" xml:space="preserve"><value>Falha na atualização pela Binance</value></data>
+  <data name="PortfolioMarketCached" xml:space="preserve"><value>Exibindo cotações do cache</value></data>
+  <data name="PortfolioMarketUnavailable" xml:space="preserve"><value>Cotações indisponíveis</value></data>
+  <data name="PortfolioMarketStale" xml:space="preserve"><value>Cotações desatualizadas</value></data>
+  <data name="PortfolioAssessmentPartial" xml:space="preserve"><value>Avaliação parcial ({0}/{1})</value></data>
+  <data name="PortfolioLastQuote" xml:space="preserve"><value>Cotação mais recente: {0}</value></data>
+  <data name="PortfolioQuoteFresh" xml:space="preserve"><value>Atualizada</value></data>
+  <data name="PortfolioQuoteCached" xml:space="preserve"><value>Em cache</value></data>
+  <data name="PortfolioQuoteStale" xml:space="preserve"><value>Desatualizada</value></data>
+  <data name="PortfolioQuoteUnavailable" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="PortfolioQuoteAmbiguous" xml:space="preserve"><value>Ativo ambíguo</value></data>
+  <data name="PortfolioQuoteMissing" xml:space="preserve"><value>Par indisponível</value></data>
+  <data name="PortfolioQuoteConversion" xml:space="preserve"><value>Conversão para USD indisponível</value></data>
+  <data name="PortfolioPositionAdded" xml:space="preserve"><value>Posição cadastrada.</value></data>
+  <data name="PortfolioPositionEdited" xml:space="preserve"><value>Posição atualizada.</value></data>
+  <data name="PortfolioPositionDeleted" xml:space="preserve"><value>Posição excluída.</value></data>
+  <data name="PortfolioExported" xml:space="preserve"><value>Carteira exportada.</value></data>
+  <data name="PositionAddTitle" xml:space="preserve"><value>Cadastrar posição</value></data>
+  <data name="PositionEditTitle" xml:space="preserve"><value>Editar posição</value></data>
+  <data name="PositionEditorMode" xml:space="preserve"><value>Modo de cálculo</value></data>
+  <data name="PositionEditorModeAverage" xml:space="preserve"><value>Calcular preço médio</value></data>
+  <data name="PositionEditorModeInvested" xml:space="preserve"><value>Calcular capital investido</value></data>
+  <data name="PositionEditorModeQuantity" xml:space="preserve"><value>Calcular quantidade</value></data>
+  <data name="PositionEditorSymbol" xml:space="preserve"><value>Símbolo da criptomoeda</value></data>
+  <data name="PositionEditorQuantity" xml:space="preserve"><value>Quantidade</value></data>
+  <data name="PositionEditorInvested" xml:space="preserve"><value>Capital investido (USD)</value></data>
+  <data name="PositionEditorAverage" xml:space="preserve"><value>Preço médio (USD)</value></data>
+  <data name="PositionEditorTarget" xml:space="preserve"><value>Patrimônio-alvo (USD)</value></data>
+  <data name="PositionEditorOptional" xml:space="preserve"><value>Opcional</value></data>
+  <data name="PositionEditorCalculated" xml:space="preserve"><value>Calculado</value></data>
+  <data name="PositionEditorRequired" xml:space="preserve"><value>Informe um valor.</value></data>
+  <data name="PositionEditorInvalidSymbol" xml:space="preserve"><value>Informe um símbolo sem espaços internos nem caracteres de controle (até 128 caracteres).</value></data>
+  <data name="PositionEditorInvalidNumber" xml:space="preserve"><value>Informe um número válido sem separadores de milhar.</value></data>
+  <data name="PositionEditorPositive" xml:space="preserve"><value>Informe um valor maior que zero.</value></data>
+  <data name="PositionEditorNonnegative" xml:space="preserve"><value>Informe um patrimônio-alvo não negativo.</value></data>
+  <data name="PositionEditorPrecision" xml:space="preserve"><value>O valor calculado está fora do intervalo decimal compatível.</value></data>
+  <data name="PositionEditorMarketQuote" xml:space="preserve"><value>Cotação da Binance Spot</value></data>
+  <data name="PositionEditorQuoteFresh" xml:space="preserve"><value>Atualizada</value></data>
+  <data name="PositionEditorQuoteCached" xml:space="preserve"><value>Em cache</value></data>
+  <data name="PositionEditorQuoteStale" xml:space="preserve"><value>Desatualizada</value></data>
+  <data name="PositionEditorQuoteAmbiguous" xml:space="preserve"><value>Ativo ambíguo</value></data>
+  <data name="PositionEditorQuoteMissing" xml:space="preserve"><value>Cotação indisponível</value></data>
+  <data name="PositionEditorQuoteTime" xml:space="preserve"><value>{0} · {1:g}</value></data>
+  <data name="PositionEditorUseQuote" xml:space="preserve"><value>Usar como preço médio</value></data>
+  <data name="PositionEditorSave" xml:space="preserve"><value>Salvar posição</value></data>
+  <data name="PositionEditorCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="PositionDeleteTitle" xml:space="preserve"><value>Excluir posição?</value></data>
+  <data name="PositionDeleteDetails" xml:space="preserve"><value>{0} · posição nº {1} · quantidade {2}</value></data>
+  <data name="PositionDeleteNotice" xml:space="preserve"><value>Essa ação exclui a posição selecionada. Suas metas e seu histórico continuam disponíveis.</value></data>
+  <data name="PositionDeleteAction" xml:space="preserve"><value>Excluir posição</value></data>
+  <data name="PositionExportTitle" xml:space="preserve"><value>Exportar carteira</value></data>
+  <data name="PositionExportExcel" xml:space="preserve"><value>Pasta de trabalho do Excel (*.xlsx)</value></data>
+  <data name="PositionExportCsv" xml:space="preserve"><value>Arquivo CSV (*.csv)</value></data>
+  <data name="PositionOverwriteTitle" xml:space="preserve"><value>Substituir arquivo existente?</value></data>
+  <data name="PositionOverwriteNotice" xml:space="preserve"><value>A exportação substituirá este arquivo.</value></data>
+  <data name="PositionOverwriteAction" xml:space="preserve"><value>Substituir arquivo</value></data>
+  <data name="PortfolioSavedReloadFailed" xml:space="preserve"><value>A posição foi salva. Atualize a carteira para exibir os dados atuais.</value></data>
 </root>

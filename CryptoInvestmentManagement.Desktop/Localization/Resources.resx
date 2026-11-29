@@ -22,8 +22,8 @@
   <data name="Workspace" xml:space="preserve"><value>Workspace</value></data>
   <data name="PortfolioHeading" xml:space="preserve"><value>Portfolio</value></data>
   <data name="PortfolioLead" xml:space="preserve"><value>Your positions and portfolio performance in one place.</value></data>
-  <data name="PortfolioEmptyHeading" xml:space="preserve"><value>Portfolio dashboard in preparation</value></data>
-  <data name="PortfolioEmptyMessage" xml:space="preserve"><value>Positions, allocation, and performance will appear here.</value></data>
+  <data name="PortfolioEmptyHeading" xml:space="preserve"><value>Your portfolio is empty</value></data>
+  <data name="PortfolioEmptyMessage" xml:space="preserve"><value>Add your first position to start tracking your portfolio.</value></data>
   <data name="SimulatorsHeading" xml:space="preserve"><value>Simulators</value></data>
   <data name="SimulatorsLead" xml:space="preserve"><value>Explore the financial effects of changes to positions.</value></data>
   <data name="SimulatorsEmptyHeading" xml:space="preserve"><value>Simulator workspace in preparation</value></data>
@@ -86,4 +86,107 @@
   <data name="ChartWeek2" xml:space="preserve"><value>Week 2</value></data>
   <data name="ChartWeek3" xml:space="preserve"><value>Week 3</value></data>
   <data name="ChartWeek4" xml:space="preserve"><value>Week 4</value></data>
+  <data name="AutoRefresh" xml:space="preserve"><value>Automatic quote refresh</value></data>
+  <data name="AutoRefreshDescription" xml:space="preserve"><value>Refresh Binance Spot quotes while CIM is open.</value></data>
+  <data name="AutoRefreshInterval" xml:space="preserve"><value>Interval (minutes)</value></data>
+  <data name="QuoteSettings" xml:space="preserve"><value>Market quotes</value></data>
+  <data name="WalletSetupTitle" xml:space="preserve"><value>Set up your wallet</value></data>
+  <data name="WalletSetupDescription" xml:space="preserve"><value>Choose how to set up the local CIM wallet shared with Windows Forms.</value></data>
+  <data name="WalletCreate" xml:space="preserve"><value>Create empty wallet</value></data>
+  <data name="WalletImport" xml:space="preserve"><value>Import legacy wallet</value></data>
+  <data name="WalletRestore" xml:space="preserve"><value>Restore from backup</value></data>
+  <data name="WalletOpenFailed" xml:space="preserve"><value>Could not open the wallet</value></data>
+  <data name="WalletRecoveryDescription" xml:space="preserve"><value>Retry opening the wallet or recover a backup to a separate file. The existing wallet is preserved.</value></data>
+  <data name="WalletTryAgain" xml:space="preserve"><value>Try again</value></data>
+  <data name="WalletRecoverCopy" xml:space="preserve"><value>Recover to a separate file</value></data>
+  <data name="WalletRecoverySaved" xml:space="preserve"><value>Recovered copy saved to {0}.</value></data>
+  <data name="WalletFileFilter" xml:space="preserve"><value>SQLite wallet (*.db)|*.db|All files (*.*)|*.*</value></data>
+  <data name="PortfolioAdd" xml:space="preserve"><value>Add position</value></data>
+  <data name="PortfolioEdit" xml:space="preserve"><value>Edit position</value></data>
+  <data name="PortfolioDelete" xml:space="preserve"><value>Delete position</value></data>
+  <data name="PortfolioRefresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="PortfolioExport" xml:space="preserve"><value>Export</value></data>
+  <data name="PortfolioPositions" xml:space="preserve"><value>Investments</value></data>
+  <data name="PortfolioDistribution" xml:space="preserve"><value>Portfolio allocation</value></data>
+  <data name="PortfolioDistributionTotal" xml:space="preserve"><value>Portfolio value</value></data>
+  <data name="PortfolioDistributionSubtotal" xml:space="preserve"><value>Valued subtotal</value></data>
+  <data name="PortfolioDistributionEmpty" xml:space="preserve"><value>No valued positions to display.</value></data>
+  <data name="PortfolioLoading" xml:space="preserve"><value>Loading wallet…</value></data>
+  <data name="PortfolioAdjustColumns" xml:space="preserve"><value>Scroll horizontally for more columns.</value></data>
+  <data name="PortfolioTotalInvested" xml:space="preserve"><value>Total Invested</value></data>
+  <data name="PortfolioTotalValue" xml:space="preserve"><value>Portfolio Value</value></data>
+  <data name="PortfolioTotalProfit" xml:space="preserve"><value>Total Profit / Loss</value></data>
+  <data name="PortfolioTotalReturn" xml:space="preserve"><value>Total Return</value></data>
+  <data name="PortfolioAssetColumn" xml:space="preserve"><value>Asset</value></data>
+  <data name="PortfolioQuantityColumn" xml:space="preserve"><value>Quantity</value></data>
+  <data name="PortfolioPriceColumn" xml:space="preserve"><value>Current Price</value></data>
+  <data name="PortfolioAverageColumn" xml:space="preserve"><value>Average Cost</value></data>
+  <data name="PortfolioInvestedColumn" xml:space="preserve"><value>Invested</value></data>
+  <data name="PortfolioValueColumn" xml:space="preserve"><value>Current Value</value></data>
+  <data name="PortfolioProfitColumn" xml:space="preserve"><value>Profit / Loss</value></data>
+  <data name="PortfolioReturnColumn" xml:space="preserve"><value>Return (%)</value></data>
+  <data name="PortfolioInvestedPercentColumn" xml:space="preserve"><value>Invested (%)</value></data>
+  <data name="PortfolioAllocationColumn" xml:space="preserve"><value>Allocation (%)</value></data>
+  <data name="PortfolioTargetColumn" xml:space="preserve"><value>Target Value</value></data>
+  <data name="PortfolioQuoteColumn" xml:space="preserve"><value>Quote Status</value></data>
+  <data name="PortfolioMarketRefreshing" xml:space="preserve"><value>Updating quotes…</value></data>
+  <data name="PortfolioMarketFresh" xml:space="preserve"><value>Quotes updated</value></data>
+  <data name="PortfolioMarketPartial" xml:space="preserve"><value>Some quotes could not be updated</value></data>
+  <data name="PortfolioMarketFailed" xml:space="preserve"><value>Binance update failed</value></data>
+  <data name="PortfolioMarketCached" xml:space="preserve"><value>Showing cached quotes</value></data>
+  <data name="PortfolioMarketUnavailable" xml:space="preserve"><value>Quotes unavailable</value></data>
+  <data name="PortfolioMarketStale" xml:space="preserve"><value>Stale quotes</value></data>
+  <data name="PortfolioAssessmentPartial" xml:space="preserve"><value>Partial valuation ({0}/{1})</value></data>
+  <data name="PortfolioLastQuote" xml:space="preserve"><value>Latest quote: {0}</value></data>
+  <data name="PortfolioQuoteFresh" xml:space="preserve"><value>Updated</value></data>
+  <data name="PortfolioQuoteCached" xml:space="preserve"><value>Cached</value></data>
+  <data name="PortfolioQuoteStale" xml:space="preserve"><value>Stale</value></data>
+  <data name="PortfolioQuoteUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="PortfolioQuoteAmbiguous" xml:space="preserve"><value>Ambiguous asset</value></data>
+  <data name="PortfolioQuoteMissing" xml:space="preserve"><value>Pair unavailable</value></data>
+  <data name="PortfolioQuoteConversion" xml:space="preserve"><value>USD conversion unavailable</value></data>
+  <data name="PortfolioPositionAdded" xml:space="preserve"><value>Position added.</value></data>
+  <data name="PortfolioPositionEdited" xml:space="preserve"><value>Position updated.</value></data>
+  <data name="PortfolioPositionDeleted" xml:space="preserve"><value>Position deleted.</value></data>
+  <data name="PortfolioExported" xml:space="preserve"><value>Portfolio exported.</value></data>
+  <data name="PositionAddTitle" xml:space="preserve"><value>Add position</value></data>
+  <data name="PositionEditTitle" xml:space="preserve"><value>Edit position</value></data>
+  <data name="PositionEditorMode" xml:space="preserve"><value>Calculation mode</value></data>
+  <data name="PositionEditorModeAverage" xml:space="preserve"><value>Calculate average cost</value></data>
+  <data name="PositionEditorModeInvested" xml:space="preserve"><value>Calculate invested capital</value></data>
+  <data name="PositionEditorModeQuantity" xml:space="preserve"><value>Calculate quantity</value></data>
+  <data name="PositionEditorSymbol" xml:space="preserve"><value>Asset symbol</value></data>
+  <data name="PositionEditorQuantity" xml:space="preserve"><value>Quantity</value></data>
+  <data name="PositionEditorInvested" xml:space="preserve"><value>Invested capital (USD)</value></data>
+  <data name="PositionEditorAverage" xml:space="preserve"><value>Average cost (USD)</value></data>
+  <data name="PositionEditorTarget" xml:space="preserve"><value>Target value (USD)</value></data>
+  <data name="PositionEditorOptional" xml:space="preserve"><value>Optional</value></data>
+  <data name="PositionEditorCalculated" xml:space="preserve"><value>Calculated</value></data>
+  <data name="PositionEditorRequired" xml:space="preserve"><value>Enter a value.</value></data>
+  <data name="PositionEditorInvalidSymbol" xml:space="preserve"><value>Enter a symbol without internal spaces or control characters (up to 128 characters).</value></data>
+  <data name="PositionEditorInvalidNumber" xml:space="preserve"><value>Enter a valid number without grouping separators.</value></data>
+  <data name="PositionEditorPositive" xml:space="preserve"><value>Enter a value greater than zero.</value></data>
+  <data name="PositionEditorNonnegative" xml:space="preserve"><value>Enter a nonnegative target value.</value></data>
+  <data name="PositionEditorPrecision" xml:space="preserve"><value>The calculated value is outside the supported decimal range.</value></data>
+  <data name="PositionEditorMarketQuote" xml:space="preserve"><value>Binance Spot quote</value></data>
+  <data name="PositionEditorQuoteFresh" xml:space="preserve"><value>Updated</value></data>
+  <data name="PositionEditorQuoteCached" xml:space="preserve"><value>Cached</value></data>
+  <data name="PositionEditorQuoteStale" xml:space="preserve"><value>Out of date</value></data>
+  <data name="PositionEditorQuoteAmbiguous" xml:space="preserve"><value>Ambiguous asset</value></data>
+  <data name="PositionEditorQuoteMissing" xml:space="preserve"><value>No quote available</value></data>
+  <data name="PositionEditorQuoteTime" xml:space="preserve"><value>{0} · {1:g}</value></data>
+  <data name="PositionEditorUseQuote" xml:space="preserve"><value>Use as average cost</value></data>
+  <data name="PositionEditorSave" xml:space="preserve"><value>Save position</value></data>
+  <data name="PositionEditorCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="PositionDeleteTitle" xml:space="preserve"><value>Delete position?</value></data>
+  <data name="PositionDeleteDetails" xml:space="preserve"><value>{0} · position #{1} · quantity {2}</value></data>
+  <data name="PositionDeleteNotice" xml:space="preserve"><value>This deletes the selected position. Its goals and history remain available.</value></data>
+  <data name="PositionDeleteAction" xml:space="preserve"><value>Delete position</value></data>
+  <data name="PositionExportTitle" xml:space="preserve"><value>Export portfolio</value></data>
+  <data name="PositionExportExcel" xml:space="preserve"><value>Excel workbook (*.xlsx)</value></data>
+  <data name="PositionExportCsv" xml:space="preserve"><value>CSV file (*.csv)</value></data>
+  <data name="PositionOverwriteTitle" xml:space="preserve"><value>Replace existing file?</value></data>
+  <data name="PositionOverwriteNotice" xml:space="preserve"><value>The export will replace this file.</value></data>
+  <data name="PositionOverwriteAction" xml:space="preserve"><value>Replace file</value></data>
+  <data name="PortfolioSavedReloadFailed" xml:space="preserve"><value>The position was saved. Refresh the portfolio to update the view.</value></data>
 </root>

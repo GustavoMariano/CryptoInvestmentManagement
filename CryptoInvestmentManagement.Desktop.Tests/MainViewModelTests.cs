@@ -1,5 +1,6 @@
 using CryptoInvestmentManagement.Desktop.Localization;
 using CryptoInvestmentManagement.Desktop.Navigation;
+using CryptoInvestmentManagement.Desktop.Services;
 using CryptoInvestmentManagement.Desktop.ViewModels;
 using CryptoInvestmentManagement.Infra.Settings;
 using Xunit;
@@ -13,7 +14,8 @@ public sealed class MainViewModelTests
     {
         using var root = new TemporaryFolder();
         var path = Path.Combine(root.Path, "settings.json");
-        var shell = new MainViewModel(new LocalSettingsStore(path), new LocalizationSource());
+        using var composition = new ShellComposition(root.Path, new LocalSettingsStore(path), new LocalizationSource());
+        var shell = composition.Shell;
 
         Assert.Equal(NavigationDestination.Portfolio, shell.CurrentDestination);
         Assert.True(shell.IsPortfolioSelected);
@@ -43,7 +45,8 @@ public sealed class MainViewModelTests
     {
         using var root = new TemporaryFolder();
         var store = new LocalSettingsStore(Path.Combine(root.Path, "settings.json"));
-        var shell = new MainViewModel(store, new LocalizationSource());
+        using var composition = new ShellComposition(root.Path, store, new LocalizationSource());
+        var shell = composition.Shell;
 
         shell.IsGoalsSelected = true;
         shell.IsPortfolioSelected = false;
@@ -69,7 +72,8 @@ public sealed class MainViewModelTests
         using var root = new TemporaryFolder();
         var store = new LocalSettingsStore(Path.Combine(root.Path, "settings.json"));
         var initial = new LocalizationSource();
-        var shell = new MainViewModel(store, initial);
+        using var composition = new ShellComposition(root.Path, store, initial);
+        var shell = composition.Shell;
         Assert.True(shell.IsDarkTheme);
         Assert.True(shell.IsEnglish);
         Assert.True(shell.IsSidebarExpanded);
@@ -88,7 +92,8 @@ public sealed class MainViewModelTests
         Assert.Equal("Expandir menu de navegação", shell.Settings.SidebarToggleText);
 
         var nextLocale = new LocalizationSource();
-        var reopened = new MainViewModel(store, nextLocale);
+        using var nextComposition = new ShellComposition(root.Path, store, nextLocale);
+        var reopened = nextComposition.Shell;
         Assert.True(reopened.IsLightTheme);
         Assert.True(reopened.IsPortuguese);
         Assert.False(reopened.IsSidebarExpanded);
@@ -109,7 +114,8 @@ public sealed class MainViewModelTests
         const string newerSettings = """{"version":99,"theme":"ultraviolet"}""";
         File.WriteAllText(path, newerSettings);
         var localization = new LocalizationSource();
-        var shell = new MainViewModel(new LocalSettingsStore(path), localization);
+        using var composition = new ShellComposition(root.Path, new LocalSettingsStore(path), localization);
+        var shell = composition.Shell;
 
         Assert.True(shell.IsDarkTheme);
         Assert.Equal(localization["SettingsNewer"], shell.PreferenceNotice);
@@ -132,7 +138,8 @@ public sealed class MainViewModelTests
         File.WriteAllText(path, invalid);
         var store = new LocalSettingsStore(path);
         var locale = new LocalizationSource();
-        var shell = new MainViewModel(store, locale);
+        using var composition = new ShellComposition(root.Path, store, locale);
+        var shell = composition.Shell;
 
         Assert.True(shell.IsDarkTheme);
         Assert.True(shell.IsPortuguese);
@@ -147,5 +154,47 @@ public sealed class MainViewModelTests
         Assert.Equal(DesktopTheme.Light, updated.Settings.Theme);
         Assert.Equal(15, updated.Settings.AutoRefreshMinutes);
         Assert.True(updated.Settings.PortfolioHistoryEnabled);
+    }
+
+    [Fact]
+    public void AutoRefreshControlsPersistOnlySupportedIntervalsAndKeepOtherPreferences()
+    {
+        using var root = new TemporaryFolder();
+        var store = new LocalSettingsStore(Path.Combine(root.Path, "settings.json"));
+        store.Save(new LocalSettings(PortfolioHistoryEnabled: true) { Theme = DesktopTheme.Light });
+        using var composition = new ShellComposition(root.Path, store, new LocalizationSource());
+        var settings = composition.Shell.Settings;
+
+        Assert.True(settings.IsAutoRefreshEnabled);
+        Assert.Equal(new[] { 5, 15, 30 }, settings.AutoRefreshIntervals);
+        settings.AutoRefreshMinutes = 15;
+        settings.AutoRefreshMinutes = 7;
+        settings.IsAutoRefreshEnabled = false;
+
+        var saved = store.Load().Settings;
+        Assert.False(saved.AutoRefreshEnabled);
+        Assert.Equal(15, saved.AutoRefreshMinutes);
+        Assert.Equal(DesktopTheme.Light, saved.Theme);
+        Assert.True(saved.PortfolioHistoryEnabled);
+    }
+
+    private sealed class ShellComposition : IDisposable
+    {
+        private readonly DesktopServices _services;
+
+        public ShellComposition(string root, LocalSettingsStore store, LocalizationSource localization)
+        {
+            _services = new DesktopServices(root);
+            var dialogs = new PortfolioDialogs(() => null, localization);
+            Shell = new MainViewModel(store, localization, new PortfolioViewModel(_services, localization, dialogs));
+        }
+
+        public MainViewModel Shell { get; }
+
+        public void Dispose()
+        {
+            Shell.Portfolio.Dispose();
+            _services.Dispose();
+        }
     }
 }

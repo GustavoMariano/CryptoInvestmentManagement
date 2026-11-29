@@ -58,6 +58,20 @@ public sealed partial class SettingsViewModel(MainViewModel shell) : ObservableO
     public string SidebarToggleText => shell.SidebarToggleText;
     public string? PreferenceNotice => shell.PreferenceNotice;
 
+    public bool IsAutoRefreshEnabled
+    {
+        get => shell.Preferences.AutoRefreshEnabled;
+        set => shell.SetAutoRefreshEnabled(value);
+    }
+
+    public IReadOnlyList<int> AutoRefreshIntervals => LocalSettings.RefreshIntervals;
+
+    public int AutoRefreshMinutes
+    {
+        get => shell.Preferences.AutoRefreshMinutes;
+        set => shell.SelectAutoRefreshInterval(value);
+    }
+
     [RelayCommand]
     private void SelectTheme(DesktopTheme theme) => shell.SelectTheme(theme);
 

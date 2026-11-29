@@ -14,7 +14,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly LocalSettingsStore _store;
     private readonly LocalizationSource _localization;
     private readonly LocalDiagnosticLog? _diagnostics;
-    private readonly PortfolioViewModel _portfolio = new();
     private readonly SimulatorsViewModel _simulators = new();
     private readonly GoalsViewModel _goals = new();
     private readonly HistoryViewModel _history = new();
@@ -22,11 +21,13 @@ public sealed partial class MainViewModel : ObservableObject
     private NavigationDestination _currentDestination;
     private string? _noticeKey;
 
-    public MainViewModel(LocalSettingsStore store, LocalizationSource localization, LocalDiagnosticLog? diagnostics = null)
+    public MainViewModel(LocalSettingsStore store, LocalizationSource localization, PortfolioViewModel portfolio,
+        LocalDiagnosticLog? diagnostics = null)
     {
         _store = store;
         _localization = localization;
         _diagnostics = diagnostics;
+        Portfolio = portfolio;
         var loaded = store.Load();
         _preferences = loaded.Settings;
         _localization.SetLanguage(_preferences.Language);
@@ -43,6 +44,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public SettingsViewModel Settings { get; }
+    public PortfolioViewModel Portfolio { get; }
+    public LocalSettings Preferences => _preferences;
     public DesktopTheme Theme => _preferences.Theme;
     public string Language => _preferences.Language;
     public bool IsSidebarExpanded => _preferences.IsSidebarExpanded;
@@ -62,7 +65,7 @@ public sealed partial class MainViewModel : ObservableObject
         NavigationDestination.Goals => _goals,
         NavigationDestination.History => _history,
         NavigationDestination.Settings => Settings,
-        _ => _portfolio
+        _ => Portfolio
     };
 
     public bool IsPortfolioSelected
@@ -134,6 +137,18 @@ public sealed partial class MainViewModel : ObservableObject
             ChangePreferences(settings => settings with { Language = language });
     }
 
+    internal void SetAutoRefreshEnabled(bool enabled)
+    {
+        if (enabled != Preferences.AutoRefreshEnabled)
+            ChangePreferences(settings => settings with { AutoRefreshEnabled = enabled });
+    }
+
+    internal void SelectAutoRefreshInterval(int minutes)
+    {
+        if (minutes != Preferences.AutoRefreshMinutes && LocalSettings.RefreshIntervals.Contains(minutes))
+            ChangePreferences(settings => settings with { AutoRefreshMinutes = minutes });
+    }
+
     private void ChangePreferences(Func<LocalSettings, LocalSettings> update)
     {
         var previous = _preferences;
@@ -165,6 +180,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
         if (IsSidebarExpanded != previous.IsSidebarExpanded)
             OnPropertyChanged(nameof(IsSidebarExpanded));
+
+        if (Preferences.AutoRefreshEnabled != previous.AutoRefreshEnabled ||
+            Preferences.AutoRefreshMinutes != previous.AutoRefreshMinutes)
+            Portfolio.UsePreferences(Preferences);
 
         OnPropertyChanged(nameof(SidebarToggleText));
         OnPropertyChanged(nameof(PreferenceNotice));

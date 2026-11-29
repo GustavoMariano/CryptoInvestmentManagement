@@ -15,10 +15,19 @@ namespace CryptoInvestmentManagement.Desktop;
 
 public partial class App : Application
 {
+    private readonly Func<DesktopLaunchOptions, DesktopServices> _createServices;
     private DesktopServices? _services;
     private MainViewModel? _shell;
 
-    protected override void OnStartup(StartupEventArgs e)
+    public App() : this(options => options.ValidationRoot is { } path
+        ? new DesktopServices(path)
+        : DesktopServices.CreateProduction())
+    {
+    }
+
+    internal App(Func<DesktopLaunchOptions, DesktopServices> createServices) => _createServices = createServices;
+
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         var localization = LocalizationSource.Shared;
@@ -27,8 +36,10 @@ public partial class App : Application
         try
         {
             var options = DesktopLaunchOptions.Parse(e.Args);
-            _services = options.ValidationRoot is { } path ? new DesktopServices(path) : DesktopServices.CreateProduction();
-            _shell = new MainViewModel(_services.Settings, localization, _services.Diagnostics);
+            var services = _services = _createServices(options);
+            var dialogs = new PortfolioDialogs(() => MainWindow, localization, options.ValidationRoot);
+            var portfolio = new PortfolioViewModel(services, localization, dialogs);
+            _shell = new MainViewModel(services.Settings, localization, portfolio, services.Diagnostics);
             DesktopThemeManager.Apply(this, _shell.Theme);
 
             var window = new MainWindow { DataContext = _shell };
@@ -36,6 +47,13 @@ public partial class App : Application
             SetWindowLanguage(window);
             _shell.PropertyChanged += OnPresentationChanged;
             window.Show();
+            if (!await WalletStartup.PrepareAsync(window, services.Wallet, services.Diagnostics, localization, services.ShutdownToken))
+            {
+                window.Close();
+                return;
+            }
+            await portfolio.InitializeAsync(_shell.Preferences);
+            services.ShutdownToken.ThrowIfCancellationRequested();
 #if DEBUG
             if (options.ShowCharts)
             {
@@ -44,6 +62,9 @@ public partial class App : Application
                 charts.Show();
             }
 #endif
+        }
+        catch (OperationCanceledException) when (_services?.ShutdownToken.IsCancellationRequested == true)
+        {
         }
         catch (Exception error)
         {
@@ -57,15 +78,24 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (_shell is not null)
-            _shell.PropertyChanged -= OnPresentationChanged;
         try
         {
-            _services?.Dispose();
+            if (_shell is not null)
+            {
+                _shell.PropertyChanged -= OnPresentationChanged;
+                _shell.Portfolio.Dispose();
+            }
         }
         finally
         {
-            base.OnExit(e);
+            try
+            {
+                _services?.Dispose();
+            }
+            finally
+            {
+                base.OnExit(e);
+            }
         }
     }
 

@@ -49,19 +49,29 @@ public sealed record DesktopLaunchOptions(string? ValidationRoot, bool ShowChart
 
         foreach (var name in new[] { "Data", "Settings", "Cache", "Logs" })
             RequireRegularDirectory(Path.Combine(root, name));
+        foreach (var name in new[]
+        {
+            "Data/CIM.db", "Data/CIM.db.cim-lock", "Data/CIM.db-wal", "Data/CIM.db-shm", "Data/CIM.db-journal",
+            "Cache/market-binance-v1.db", "Cache/market-binance-v1.db-wal", "Cache/market-binance-v1.db-shm",
+            "Cache/market-binance-v1.db-journal", "Settings/settings.json", "Logs/cim.lock", "Logs/cim.log",
+            "Logs/cim.1.log", "Logs/cim.2.log"
+        })
+            RequireRegularPath(Path.Combine(root, name), directory: false);
         return root;
     }
 
     private static bool IsBelow(string path, string directory) =>
         path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private static void RequireRegularDirectory(string path)
+    private static void RequireRegularDirectory(string path) => RequireRegularPath(path, directory: true);
+
+    private static void RequireRegularPath(string path, bool directory)
     {
         try
         {
             var attributes = File.GetAttributes(path);
-            if ((attributes & FileAttributes.Directory) == 0 || (attributes & FileAttributes.ReparsePoint) != 0)
-                throw new ArgumentException("The validation directory must be a regular directory.", nameof(path));
+            if (attributes.HasFlag(FileAttributes.Directory) != directory || attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new ArgumentException("Validation storage must use regular local paths.", nameof(path));
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {

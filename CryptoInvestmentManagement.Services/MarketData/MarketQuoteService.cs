@@ -31,6 +31,22 @@ public sealed class MarketQuoteService
     public MarketSnapshot ReadCached(IEnumerable<string?> symbols) =>
         BuildSnapshot(Normalize(symbols), new BinanceQuotes(), MarketUpdateState.Local, []);
 
+    public MarketSnapshot ReadLocalCatalog()
+    {
+        List<MarketFailure> failures = [];
+        var prices = ReadCache(_cache.ReadAll, failures).ToDictionary(price => price.Symbol, StringComparer.Ordinal);
+        var now = _clock.GetUtcNow();
+        Dictionary<string, QuoteStatus> quotes;
+        lock (_memory)
+        {
+            KeepNewest(prices, _memory.Values);
+            quotes = prices.ToDictionary(pair => pair.Key, pair => StoredQuote(pair.Value, now), StringComparer.Ordinal);
+            foreach (var symbol in _ambiguous)
+                quotes[symbol] = new QuoteStatus(null, QuoteAvailability.Unavailable, MarketError.Ambiguous);
+        }
+        return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), MarketUpdateState.Local, failures.AsReadOnly());
+    }
+
     public MarketSnapshot Reassess(MarketSnapshot snapshot)
     {
         var now = _clock.GetUtcNow();
@@ -93,14 +109,7 @@ public sealed class MarketQuoteService
     private MarketSnapshot BuildSnapshot(IReadOnlySet<string> symbols, BinanceQuotes result,
         MarketUpdateState update, List<MarketFailure> failures)
     {
-        try
-        {
-            Remember(_cache.Read(symbols));
-        }
-        catch (Exception error) when (IsCacheFailure(error))
-        {
-            AddCacheFailure(failures, error);
-        }
+        Remember(ReadCache(() => _cache.Read(symbols), failures));
 
         var now = _clock.GetUtcNow();
         Dictionary<string, QuoteStatus> quotes;
@@ -115,7 +124,7 @@ public sealed class MarketQuoteService
             earlier = _memory.Keys.Concat(_ambiguous).Distinct(StringComparer.Ordinal).Where(symbol => !symbols.Contains(symbol))
                 .ToDictionary(symbol => symbol, symbol => _ambiguous.Contains(symbol)
                     ? new QuoteStatus(null, QuoteAvailability.Unavailable, MarketError.Ambiguous)
-                    : new QuoteStatus(_memory[symbol], IsFreshAt(now, _memory[symbol]) ? QuoteAvailability.Cached : QuoteAvailability.Stale),
+                    : StoredQuote(_memory[symbol], now),
                     StringComparer.Ordinal);
         }
         return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), update, failures.AsReadOnly())
@@ -153,13 +162,27 @@ public sealed class MarketQuoteService
     private void Remember(IEnumerable<MarketPrice> prices)
     {
         lock (_memory)
+            KeepNewest(_memory, prices);
+    }
+
+    private static void KeepNewest(Dictionary<string, MarketPrice> knownPrices, IEnumerable<MarketPrice> prices)
+    {
+        foreach (var price in prices)
+            if (!knownPrices.TryGetValue(price.Symbol, out var known) ||
+                (price.RequestedAtUtc, price.RetrievedAtUtc).CompareTo((known.RequestedAtUtc, known.RetrievedAtUtc)) > 0)
+                knownPrices[price.Symbol] = price;
+    }
+
+    private QuoteStatus StoredQuote(MarketPrice price, DateTimeOffset now) =>
+        new(price, IsFreshAt(now, price) ? QuoteAvailability.Cached : QuoteAvailability.Stale);
+
+    private static IReadOnlyList<MarketPrice> ReadCache(Func<IReadOnlyList<MarketPrice>> read, List<MarketFailure> failures)
+    {
+        try { return read(); }
+        catch (Exception error) when (IsCacheFailure(error))
         {
-            foreach (var price in prices)
-            {
-                if (!_memory.TryGetValue(price.Symbol, out var known) ||
-                    (price.RequestedAtUtc, price.RetrievedAtUtc).CompareTo((known.RequestedAtUtc, known.RetrievedAtUtc)) > 0)
-                    _memory[price.Symbol] = price;
-            }
+            AddCacheFailure(failures, error);
+            return [];
         }
     }
 

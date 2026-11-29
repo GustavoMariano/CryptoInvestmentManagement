@@ -7,7 +7,7 @@
         xmlns:vm="clr-namespace:CryptoInvestmentManagement.Desktop.ViewModels"
         xmlns:views="clr-namespace:CryptoInvestmentManagement.Desktop.Views"
         Title="{Binding [WindowTitle], Source={x:Static loc:LocalizationSource.Shared}}"
-        Width="1160" Height="760" MinWidth="640" MinHeight="320"
+        Width="1160" Height="760" MinWidth="680" MinHeight="360"
         WindowStartupLocation="CenterScreen" WindowStyle="SingleBorderWindow" ResizeMode="CanResize"
         Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
         FontFamily="{StaticResource ApplicationFontFamily}" FontSize="14"
@@ -116,7 +116,7 @@
                         <Setter Property="Width" Value="64" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsSidebarExpanded}" Value="True">
-                                <Setter Property="Width" Value="220" />
+                                <Setter Property="Width" Value="180" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -255,17 +255,51 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer x:Name="PageScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          Focusable="False" PanningMode="VerticalOnly" HorizontalContentAlignment="Stretch">
-                <Border Padding="{StaticResource PagePadding}" MaxWidth="1184">
-                    <ContentControl x:Name="PageContent" Focusable="False" HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Top" Content="{Binding CurrentPage}" />
-                </Border>
-            </ScrollViewer>
+            <ContentControl x:Name="PageContent" Grid.Column="1" Focusable="False"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                            Content="{Binding CurrentPage}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ContentControl">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  Focusable="False" PanningMode="VerticalOnly" HorizontalContentAlignment="Stretch">
+                                        <Border MaxWidth="960" Padding="{StaticResource PagePadding}">
+                                            <ContentPresenter ContentSource="Content" />
+                                        </Border>
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPortfolioSelected}" Value="True">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ContentControl">
+                                            <ContentPresenter ContentSource="Content" />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
         </Grid>
 
         <Border x:Name="StatusBar" Grid.Row="2" Background="{DynamicResource ChromeBackgroundBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSettingsSelected}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid Margin="16,7,16,7">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -287,8 +321,6 @@
                     <TextBlock Style="{StaticResource CaptionText}" Text="{Binding StatusText}"
                                AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" Margin="16,0,0,0" Style="{StaticResource CaptionText}"
-                           Text="{Binding [LocalData], Source={x:Static loc:LocalizationSource.Shared}}" />
             </Grid>
         </Border>
     </Grid>
