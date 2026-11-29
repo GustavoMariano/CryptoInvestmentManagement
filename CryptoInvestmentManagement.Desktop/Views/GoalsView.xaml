@@ -1,0 +1,8 @@
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.GoalsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls" AutomationProperties.AutomationId="GoalsView">
+    <controls:WorkspacePlaceholder Heading="{Binding [GoalsHeading], Source={x:Static loc:LocalizationSource.Shared}}" Description="{Binding [GoalsLead], Source={x:Static loc:LocalizationSource.Shared}}"
+                                   Icon="{StaticResource GoalsIcon}" />
+</UserControl>

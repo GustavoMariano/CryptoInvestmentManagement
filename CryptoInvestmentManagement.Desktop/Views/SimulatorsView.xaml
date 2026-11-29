@@ -1,0 +1,8 @@
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.SimulatorsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls" AutomationProperties.AutomationId="SimulatorsView">
+    <controls:WorkspacePlaceholder Heading="{Binding [SimulatorsHeading], Source={x:Static loc:LocalizationSource.Shared}}" Description="{Binding [SimulatorsLead], Source={x:Static loc:LocalizationSource.Shared}}"
+                                   Icon="{StaticResource SimulatorsIcon}" />
+</UserControl>

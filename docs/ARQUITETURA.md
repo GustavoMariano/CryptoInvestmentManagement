@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O WinForms compõe os serviços e apresenta dados. O mesmo núcleo atende a futura interface WPF.
+O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O WinForms mantém os fluxos existentes e o projeto Desktop oferece a fundação WPF para a próxima etapa.
 
 ## Responsabilidades e dependências
 
@@ -10,7 +10,9 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
 | UI | Entrada, formatação, temporizadores, diálogos e composição WinForms | Domain, Infra, Services |
+| Desktop | Shell WPF, navegação, estilos, localização, preferências e composição dos serviços | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
+| Desktop.Tests | Comandos, seleção, traduções e ciclo de vida dos serviços com dados sintéticos | Desktop |
 
 A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços e a persistência independem de WinForms. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
 
@@ -28,7 +30,7 @@ A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e
 | `Data\CIM.db` | Carteira principal, metas, resumos e posições históricas |
 | `Data\CIM.db.cim-lock` | Exclusão mútua de operações da carteira e identificação da revisão publicada |
 | `Cache\market-binance-v1.db` | Últimas cotações conhecidas para os ativos consultados |
-| `Settings\settings.json` | Atualização automática, intervalo de 5, 15 ou 30 minutos e opção de histórico |
+| `Settings\settings.json` | Atualização automática, intervalo de 5, 15 ou 30 minutos, histórico, tema, idioma e estado do menu lateral |
 | `Logs\cim.log` e até duas gerações | Diagnóstico local com metadados de erro e rotação por tamanho |
 
 O SQLite v4 usa decimais canônicos em texto e preserva IDs e sequência das posições. Versões v1, v2 e v3 são atualizadas em transação. O campo opcional antigo de identidade de mercado é preservado quando está presente. A importação de arquivos não versionados valida o formato de origem e cria outra carteira. Metas positivas do campo legado correspondem ao patrimônio desejado e são sincronizadas em transação. Zero e valores negativos são preservados no campo de origem.
@@ -45,7 +47,7 @@ Com o histórico habilitado, o núcleo registra somente avaliações realizadas,
 
 ## Contratos para WPF
 
-A composição pode seguir `UI/Program.cs`, com uma instância de `MarketQuoteService` e de `PortfolioService` por carteira. A interface decide quando abrir os diálogos, iniciar um temporizador e apresentar resultados. A primeira avaliação pode ser exibida a partir do SQLite e do cache enquanto a atualização de rede prossegue.
+`DesktopServices` compõe os serviços uma vez e cancela as operações vinculadas a `ShutdownToken` no encerramento. A janela inicial carrega as preferências e apresenta a Carteira. A primeira avaliação funcional poderá usar o SQLite e o cache enquanto a atualização de rede prossegue. O shell provisório abre sem consultas à Binance e sem iniciar um temporizador.
 
 | Fluxo | Projeto e contrato público | Entrada e saída | Dependências e estados |
 |---|---|---|---|
@@ -61,6 +63,21 @@ A composição pode seguir `UI/Program.cs`, com uma instância de `MarketQuoteSe
 | XLSX e CSV | Services · `PortfolioExporter.Export` | Caminho absoluto e snapshot validado. O XLSX preserva valores além da precisão do Excel como texto e o CSV usa UTF‑8 com BOM e números invariantes | Open XML SDK no XLSX, escrita atômica. Erros de extensão, destino existente, permissão e I/O |
 | Configurações e diagnóstico | Infra/Services · `LocalSettingsStore`, `LocalDiagnosticLog.TryWrite`, `OperationFailure.FromException` | Preferências, evento e exceção → estado ou causa classificada | JSON versionado, log local sem mensagens de exceção, dados da carteira ou credenciais |
 
+## Fundação visual WPF
+
+`MainViewModel` seleciona uma das cinco páginas e o `ContentControl` resolve a View por `DataTemplate`. O menu lateral e as opções de Configurações integram os estados de seleção nativos da automação do Windows. Configure a próxima página funcional por associação de ViewModel e View.
+
+Os dicionários Fluent nativos são combinados com as paletas semânticas do Desktop. Os estilos compartilhados cobrem controles de entrada, botões, tabelas e cabeçalhos, cartões, menus, tooltips e estados de carregamento e erro. A barra usa `WindowChrome` e `SystemCommands`. O mínimo é **640 × 320 DIPs**. A área de conteúdo rola verticalmente, os cartões da Carteira empilham em larguras menores e a janela declara consciência de DPI por monitor.
+
+O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. O WinForms usa a mesma operação ao salvar seu intervalo. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
+
+O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é `net10.0-windows10.0.19041.0`, que seleciona a variante moderna das dependências do LiveCharts2. A janela de validação de rosca e linha usa dados sintéticos e está disponível em Debug com armazenamento temporário explícito. [Fluent nativo no WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/styles-and-templates) · [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) · [LiveCharts2 para WPF](https://www.nuget.org/packages/LiveChartsCore.SkiaSharpView.WPF/2.2.0)
+
+~~~powershell
+$validationRoot = [IO.Directory]::CreateTempSubdirectory('CIM-Desktop-Validation-').FullName
+dotnet run --project CryptoInvestmentManagement.Desktop -c Debug -- --validation-root $validationRoot --validate-charts
+~~~
+
 ## Compilação e verificações
 
 No SDK .NET 10 já disponível e em uma pasta temporária para artefatos:
@@ -71,8 +88,10 @@ dotnet build CryptoInvestmentManagement.sln -c Debug
 dotnet build CryptoInvestmentManagement.sln -c Release
 dotnet test CryptoInvestmentManagement.Tests -c Debug --collect "XPlat Code Coverage"
 dotnet test CryptoInvestmentManagement.Tests -c Release
+dotnet test CryptoInvestmentManagement.Desktop.Tests -c Release
 dotnet package list --project CryptoInvestmentManagement.sln --include-transitive --vulnerable
 dotnet publish CryptoInvestmentManagement.UI -c Release -r win-x64 --self-contained false -o <destino-temporario>
+dotnet publish CryptoInvestmentManagement.Desktop -c Release -r win-x64 --self-contained false -o <destino-temporario>
 ~~~
 
 A suíte usa dados fictícios, pastas temporárias, relógios controlados e respostas HTTP simuladas. Uma verificação real da Binance deve ser separada da suíte. Para medir primeiro carregamento local, suspenda a resposta HTTP ou execute os serviços com transporte sintético. Os tempos do WinForms pertencem a essa interface.

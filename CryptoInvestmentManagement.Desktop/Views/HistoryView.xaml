@@ -1,0 +1,8 @@
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls" AutomationProperties.AutomationId="HistoryView">
+    <controls:WorkspacePlaceholder Heading="{Binding [HistoryHeading], Source={x:Static loc:LocalizationSource.Shared}}" Description="{Binding [HistoryLead], Source={x:Static loc:LocalizationSource.Shared}}"
+                                   Icon="{StaticResource HistoryIcon}" />
+</UserControl>

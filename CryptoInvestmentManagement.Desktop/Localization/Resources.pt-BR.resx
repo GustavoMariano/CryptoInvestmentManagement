@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>CIM</value></data>
+  <data name="AppName" xml:space="preserve"><value>CIM</value></data>
+  <data name="SidebarToggle" xml:space="preserve"><value>Alternar menu de navegação</value></data>
+  <data name="ExpandSidebar" xml:space="preserve"><value>Expandir menu de navegação</value></data>
+  <data name="CollapseSidebar" xml:space="preserve"><value>Recolher menu de navegação</value></data>
+  <data name="Minimize" xml:space="preserve"><value>Minimizar</value></data>
+  <data name="Maximize" xml:space="preserve"><value>Maximizar</value></data>
+  <data name="Restore" xml:space="preserve"><value>Restaurar</value></data>
+  <data name="Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="Portfolio" xml:space="preserve"><value>Carteira</value></data>
+  <data name="Simulators" xml:space="preserve"><value>Simuladores</value></data>
+  <data name="Goals" xml:space="preserve"><value>Metas</value></data>
+  <data name="History" xml:space="preserve"><value>Histórico</value></data>
+  <data name="Settings" xml:space="preserve"><value>Configurações</value></data>
+  <data name="StatusReady" xml:space="preserve"><value>Pronto</value></data>
+  <data name="Workspace" xml:space="preserve"><value>Área de trabalho</value></data>
+  <data name="PortfolioHeading" xml:space="preserve"><value>Carteira</value></data>
+  <data name="PortfolioLead" xml:space="preserve"><value>Suas posições e o desempenho da carteira em um só lugar.</value></data>
+  <data name="PortfolioEmptyHeading" xml:space="preserve"><value>Painel da carteira em preparação</value></data>
+  <data name="PortfolioEmptyMessage" xml:space="preserve"><value>As posições, a distribuição e o desempenho serão exibidos aqui.</value></data>
+  <data name="SimulatorsHeading" xml:space="preserve"><value>Simuladores</value></data>
+  <data name="SimulatorsLead" xml:space="preserve"><value>Explore o impacto financeiro de alterações nas posições.</value></data>
+  <data name="SimulatorsEmptyHeading" xml:space="preserve"><value>Área de simuladores em preparação</value></data>
+  <data name="SimulatorsEmptyMessage" xml:space="preserve"><value>Os sete simuladores financeiros ficarão disponíveis aqui.</value></data>
+  <data name="GoalsHeading" xml:space="preserve"><value>Metas</value></data>
+  <data name="GoalsLead" xml:space="preserve"><value>Acompanhe objetivos da carteira, de ativos ou de posições.</value></data>
+  <data name="GoalsEmptyHeading" xml:space="preserve"><value>Área de metas em preparação</value></data>
+  <data name="GoalsEmptyMessage" xml:space="preserve"><value>As metas da carteira, dos ativos e das posições serão exibidas aqui.</value></data>
+  <data name="HistoryHeading" xml:space="preserve"><value>Histórico</value></data>
+  <data name="HistoryLead" xml:space="preserve"><value>Consulte a evolução da carteira ao longo do tempo.</value></data>
+  <data name="HistoryEmptyHeading" xml:space="preserve"><value>Área de histórico em preparação</value></data>
+  <data name="HistoryEmptyMessage" xml:space="preserve"><value>Os registros diários e as séries históricas serão exibidos aqui.</value></data>
+  <data name="SettingsHeading" xml:space="preserve"><value>Configurações</value></data>
+  <data name="SettingsLead" xml:space="preserve"><value>Personalize a aparência e a navegação do CIM neste dispositivo.</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Aparência</value></data>
+  <data name="AppearanceDescription" xml:space="preserve"><value>Escolha a aparência do aplicativo.</value></data>
+  <data name="Theme" xml:space="preserve"><value>Tema</value></data>
+  <data name="ThemeDescription" xml:space="preserve"><value>Escolha um esquema de cores escuro ou claro.</value></data>
+  <data name="Dark" xml:space="preserve"><value>Escuro</value></data>
+  <data name="Light" xml:space="preserve"><value>Claro</value></data>
+  <data name="Language" xml:space="preserve"><value>Idioma</value></data>
+  <data name="LanguageDescription" xml:space="preserve"><value>Escolha o idioma exibido no aplicativo.</value></data>
+  <data name="EnglishLanguage" xml:space="preserve"><value>Inglês (Estados Unidos)</value></data>
+  <data name="PortugueseLanguage" xml:space="preserve"><value>Português (Brasil)</value></data>
+  <data name="Navigation" xml:space="preserve"><value>Navegação</value></data>
+  <data name="NavigationDescription" xml:space="preserve"><value>Ajuste como o menu de navegação é exibido.</value></data>
+  <data name="Sidebar" xml:space="preserve"><value>Menu lateral</value></data>
+  <data name="SidebarDescription" xml:space="preserve"><value>Mostre os nomes das seções ao lado dos ícones.</value></data>
+  <data name="QuoteSource" xml:space="preserve"><value>Fonte das cotações</value></data>
+  <data name="Currency" xml:space="preserve"><value>Moeda</value></data>
+  <data name="BinanceSpot" xml:space="preserve"><value>Binance Spot</value></data>
+  <data name="USD" xml:space="preserve"><value>USD</value></data>
+  <data name="LocalData" xml:space="preserve"><value>Ambiente local</value></data>
+  <data name="UsdSymbol" xml:space="preserve"><value>US$</value></data>
+  <data name="UnavailableValue" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="SettingsFallback" xml:space="preserve"><value>Algumas preferências eram inválidas. Os padrões foram usados quando necessário.</value></data>
+  <data name="SettingsNewer" xml:space="preserve"><value>As preferências foram salvas por uma versão mais recente. Os padrões estão em uso.</value></data>
+  <data name="SettingsUnavailable" xml:space="preserve"><value>Não foi possível ler as preferências. Os padrões estão em uso.</value></data>
+  <data name="SettingsNotSaved" xml:space="preserve"><value>A alteração vale nesta sessão. Não foi possível atualizar o arquivo de preferências.</value></data>
+  <data name="StartupFailure" xml:space="preserve"><value>Não foi possível abrir o CIM.</value></data>
+  <data name="ErrorValidation" xml:space="preserve"><value>Verifique as informações e tente novamente.</value></data>
+  <data name="ErrorMissing" xml:space="preserve"><value>Não foi possível encontrar o arquivo ou registro.</value></data>
+  <data name="ErrorDestinationExists" xml:space="preserve"><value>O destino escolhido já existe.</value></data>
+  <data name="ErrorAccessDenied" xml:space="preserve"><value>O aplicativo não tem permissão para realizar esta operação.</value></data>
+  <data name="ErrorBusy" xml:space="preserve"><value>O arquivo ou a carteira está em uso. Tente novamente em instantes.</value></data>
+  <data name="ErrorInvalidData" xml:space="preserve"><value>Não foi possível ler os dados salvos.</value></data>
+  <data name="ErrorStorage" xml:space="preserve"><value>Não foi possível concluir a operação no armazenamento local.</value></data>
+  <data name="ErrorCancelled" xml:space="preserve"><value>A operação foi cancelada.</value></data>
+  <data name="ErrorStaleSnapshot" xml:space="preserve"><value>A carteira mudou. Recarregue antes de continuar.</value></data>
+  <data name="ErrorUnexpected" xml:space="preserve"><value>Ocorreu um erro inesperado.</value></data>
+  <data name="ChartValidationTitle" xml:space="preserve"><value>Validação de gráficos</value></data>
+  <data name="ChartValidationDescription" xml:space="preserve"><value>Dados sintéticos para verificação visual.</value></data>
+  <data name="ChartDonutTitle" xml:space="preserve"><value>Amostra de distribuição</value></data>
+  <data name="ChartLineTitle" xml:space="preserve"><value>Amostra de evolução</value></data>
+  <data name="ChartSeriesA" xml:space="preserve"><value>Série A</value></data>
+  <data name="ChartSeriesB" xml:space="preserve"><value>Série B</value></data>
+  <data name="ChartSeriesC" xml:space="preserve"><value>Série C</value></data>
+  <data name="ChartTrend" xml:space="preserve"><value>Série de teste</value></data>
+  <data name="ChartWeek1" xml:space="preserve"><value>Semana 1</value></data>
+  <data name="ChartWeek2" xml:space="preserve"><value>Semana 2</value></data>
+  <data name="ChartWeek3" xml:space="preserve"><value>Semana 3</value></data>
+  <data name="ChartWeek4" xml:space="preserve"><value>Semana 4</value></data>
+</root>

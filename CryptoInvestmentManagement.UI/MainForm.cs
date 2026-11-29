@@ -346,20 +346,19 @@ public partial class MainForm : Form
         Controls.Add(strip);
         strip.BringToFront();
 
-        _autoMenu.DropDownItems.Add("Off", null, (_, _) => ChangeAutoRefresh(_settings with { AutoRefreshEnabled = false }));
+        _autoMenu.DropDownItems.Add("Off", null, (_, _) => ChangeAutoRefresh(settings => settings with { AutoRefreshEnabled = false }));
         foreach (var minutes in LocalSettings.RefreshIntervals)
             _autoMenu.DropDownItems.Add($"{minutes} min", null, (_, _) =>
-                ChangeAutoRefresh(_settings with { AutoRefreshEnabled = true, AutoRefreshMinutes = minutes }));
+                ChangeAutoRefresh(settings => settings with { AutoRefreshEnabled = true, AutoRefreshMinutes = minutes }));
         _autoMenu.Text = _settings.AutoRefreshEnabled ? $"Auto {_settings.AutoRefreshMinutes} min" : "Auto off";
     }
 
-    private void ChangeAutoRefresh(LocalSettings settings)
+    private void ChangeAutoRefresh(Func<LocalSettings, LocalSettings> update)
     {
-        _settings = settings;
-        ApplyAutoRefresh();
+        _settings = update(_settings);
         try
         {
-            _settingsStore.Save(settings);
+            _settings = _settingsStore.Update(update);
             _settingsNotice = null;
         }
         catch (Exception error)
@@ -367,6 +366,7 @@ public partial class MainForm : Form
             _settingsNotice = "Settings not saved";
             _diagnostics.TryWrite(DiagnosticEvent.SettingsWrite, error, reason: (int)OperationFailure.FromException(error).Kind);
         }
+        ApplyAutoRefresh();
         ShowMarketStatus();
     }
 
