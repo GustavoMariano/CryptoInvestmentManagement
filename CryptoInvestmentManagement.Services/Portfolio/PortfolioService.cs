@@ -1,5 +1,6 @@
 using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Portfolio;
+using CryptoInvestmentManagement.Domain.Simulations;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.Services.MarketData;
 
@@ -27,6 +28,15 @@ public sealed class PortfolioSnapshot
     public MarketSnapshot Market { get; }
     public bool HasStalePrices => Summary.Positions.Any(position =>
         Market.ForSymbol(position.Symbol).Availability == QuoteAvailability.Stale);
+
+    public IReadOnlyList<PortfolioSimulationPosition> GetSimulationPositions() =>
+        Array.AsReadOnly(Summary.Positions.Select(position =>
+        {
+            var quote = Market.ForSymbol(position.Symbol);
+            var resolvedAsset = quote.Error != MarketError.Ambiguous ? quote.Price?.Pair : null;
+            return new PortfolioSimulationPosition(position.Id, position.Symbol,
+                new PositionAmounts(position.Quantity, position.AmountInvested), position.UnitPriceUsd, resolvedAsset);
+        }).ToArray());
 }
 
 public sealed class PortfolioService(CoinAppService coins, MarketQuoteService market)
