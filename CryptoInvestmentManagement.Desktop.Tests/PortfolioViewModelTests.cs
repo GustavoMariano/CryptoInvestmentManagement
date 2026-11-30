@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Channels;
+using CryptoInvestmentManagement.Desktop.Converters;
 using CryptoInvestmentManagement.Desktop.Localization;
 using CryptoInvestmentManagement.Desktop.Services;
 using CryptoInvestmentManagement.Desktop.ViewModels;
@@ -311,6 +312,28 @@ public sealed class PortfolioViewModelTests
         Assert.True(viewModel.RefreshCommand.CanExecute(null));
         await viewModel.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(5, Volatile.Read(ref tickerRequests));
+    }
+
+    [Fact]
+    public async Task AllocationUsesDifferentColorsForAssetsThatPreviouslySharedAColor()
+    {
+        using var root = new TemporaryFolder();
+        using var services = new DesktopServices(root.Path, new OfflineTransport());
+        services.Wallet.InitializeNew();
+        string[] symbols = ["PENDLE", "LINK", "DOGE", "BTC", "SYNTHETICPORTFOLIOTOKEN"];
+        var now = DateTimeOffset.UtcNow;
+        services.Cache.Save(symbols.Select(symbol => new MarketPrice(symbol, symbol + "USD", 1m, now, now)).ToArray());
+        foreach (var symbol in symbols)
+            services.Coins.InsertCoin(Position(symbol, 1m, 1m));
+        services.Coins.InsertCoin(Position("BTC", 90m, 80m));
+        using var viewModel = new PortfolioViewModel(services, new LocalizationSource(), new Dialogs());
+
+        await viewModel.InitializeAsync(new LocalSettings(AutoRefreshEnabled: false));
+
+        Assert.Equal(symbols.Length, viewModel.Distribution.Count);
+        Assert.Equal(symbols.Length, viewModel.Distribution.Select(slice => AllocationColorConverter.GetColor(slice.ColorIndex)).Distinct().Count());
+        Assert.Equal("BTC", viewModel.Distribution[0].Name);
+        Assert.Equal(91m, viewModel.Distribution[0].Value);
     }
 
     private static Coin Position(string symbol, decimal quantity, decimal invested, decimal target = 0m) =>

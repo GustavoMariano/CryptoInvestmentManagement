@@ -295,9 +295,14 @@
                                     <ListBox.Style>
                                         <Style TargetType="ListBox">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ActualWidth, ElementName=PortfolioLayout, Converter={StaticResource IsNarrow}, ConverterParameter=900}" Value="False">
+                                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource IsNarrow}, ConverterParameter=560}" Value="False">
                                                     <Setter Property="ItemsPanel">
-                                                        <Setter.Value><ItemsPanelTemplate><WrapPanel ItemWidth="187" /></ItemsPanelTemplate></Setter.Value>
+                                                        <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource IsNarrow}, ConverterParameter=920}" Value="False">
+                                                    <Setter Property="ItemsPanel">
+                                                        <Setter.Value><ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate></Setter.Value>
                                                     </Setter>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -306,32 +311,15 @@
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                            <Setter Property="Padding" Value="3,0"/>
+                                            <Setter Property="Padding" Value="5,0,9,0"/>
                                             <Setter Property="Margin" Value="0"/>
                                         </Style>
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid MinHeight="21">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="60" />
-                                                </Grid.ColumnDefinitions>
-                                                <DockPanel VerticalAlignment="Center">
-                                                    <Ellipse DockPanel.Dock="Left" Height="8" Width="8" VerticalAlignment="Center" Margin="0,0,7,0"
-                                                             Fill="{Binding ColorIndex, Converter={StaticResource AllocationColor}}"/>
-                                                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                </DockPanel>
-                                                <TextBlock Grid.Column="1" Margin="10,0,0,0" TextAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis">
-                                                    <TextBlock.Text>
-                                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
-                                                            <Binding Path="Value" />
-                                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
-                                                        </MultiBinding>
-                                                    </TextBlock.Text>
-                                                </TextBlock>
-                                                <TextBlock Grid.Column="2" Margin="8,0,2,0" TextAlignment="Right" FontWeight="SemiBold">
+                                            <DockPanel MinHeight="24" ToolTip="{Binding Text, ElementName=AllocationValueText}" Background="Transparent">
+                                                <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                           TextAlignment="Right" FontWeight="SemiBold" AutomationProperties.AutomationId="AllocationPercentage">
                                                     <TextBlock.Text>
                                                         <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Percent}">
                                                             <Binding Path="Percent" />
@@ -339,7 +327,32 @@
                                                         </MultiBinding>
                                                     </TextBlock.Text>
                                                 </TextBlock>
-                                            </Grid>
+                                                <DockPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                                                    <Ellipse DockPanel.Dock="Left" Height="10" Width="10" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                             Fill="{Binding ColorIndex, Converter={StaticResource AllocationColor}}"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                               AutomationProperties.AutomationId="AllocationSymbol"/>
+                                                </DockPanel>
+                                                <TextBlock x:Name="AllocationValueText" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           AutomationProperties.AutomationId="AllocationValue">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource IsNarrow}, ConverterParameter=54}" Value="True">
+                                                                    <Setter Property="Opacity" Value="0" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                    <TextBlock.Text>
+                                                        <MultiBinding Converter="{StaticResource PortfolioNumbers}" ConverterParameter="{x:Static converters:PortfolioNumberKind.Usd}">
+                                                            <Binding Path="Value" />
+                                                            <Binding Path="Culture" Source="{x:Static loc:LocalizationSource.Shared}" />
+                                                        </MultiBinding>
+                                                    </TextBlock.Text>
+                                                </TextBlock>
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>

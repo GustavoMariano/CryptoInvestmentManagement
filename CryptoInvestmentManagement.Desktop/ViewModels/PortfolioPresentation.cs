@@ -66,19 +66,7 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
 
 public sealed record PortfolioSlice(string Name, decimal Value, decimal? Percent, int ColorIndex)
 {
-    internal const int PaletteSize = 12;
     internal string Identity { get; init; } = Name;
-
-    // The ordinal hash is stable across process starts and independent of display or sort order.
-    internal static int ColorFor(string identity)
-    {
-        const uint basis = 2166136261;
-        const uint prime = 16777619;
-        var hash = basis;
-        foreach (var character in identity)
-            hash = unchecked((hash ^ character) * prime);
-        return (int)(hash % PaletteSize);
-    }
 
     internal static string PositionIdentity(int id) => "position:" + id.ToString(CultureInfo.InvariantCulture);
 }

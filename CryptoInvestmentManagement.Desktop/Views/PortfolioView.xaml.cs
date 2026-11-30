@@ -132,7 +132,7 @@ public partial class PortfolioView : UserControl
                     item = new AllocationItem(slice.Name, slice.ColorIndex);
                     _series.Add(slice.Identity, item);
                 }
-                item.Update(slice.Name, slice.Value, slice.Percent);
+                item.Update(slice.Name, slice.Value, slice.Percent, slice.ColorIndex);
                 ordered.Add(item.Series);
             }
         }
@@ -187,15 +187,17 @@ public partial class PortfolioView : UserControl
         private readonly ObservableValue _weight = new(0);
         private decimal _value;
         private decimal? _percent;
+        private int _colorIndex;
 
         public AllocationItem(string name, int colorIndex)
         {
+            _colorIndex = colorIndex;
             Series = new PieSeries<ObservableValue>
             {
                 Name = name,
                 Values = [_weight],
                 InnerRadius = 47,
-                Fill = new SolidColorPaint(ToSkiaColor(AllocationColorConverter.GetColor(colorIndex))),
+                Fill = CreateFill(colorIndex),
                 Stroke = null,
                 Pushout = 0,
                 HoverPushout = 2,
@@ -205,16 +207,24 @@ public partial class PortfolioView : UserControl
 
         public PieSeries<ObservableValue> Series { get; }
 
-        public void Update(string name, decimal value, decimal? percent)
+        public void Update(string name, decimal value, decimal? percent, int colorIndex)
         {
             if (Series.Name != name)
                 Series.Name = name;
+            if (_colorIndex != colorIndex)
+            {
+                _colorIndex = colorIndex;
+                Series.Fill = CreateFill(colorIndex);
+            }
             if (_value == value && _percent == percent)
                 return;
             _value = value;
             _percent = percent;
             _weight.Value = (double)value;
         }
+
+        private static SolidColorPaint CreateFill(int colorIndex) =>
+            new(ToSkiaColor(AllocationColorConverter.GetColor(colorIndex)));
 
         private string FormatTooltip()
         {

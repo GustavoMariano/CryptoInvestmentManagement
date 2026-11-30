@@ -226,11 +226,12 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         });
 
         return PortfolioAllocation.Divide(positions, valuedTotal)
-            .OrderByDescending(slice => slice.Value).ThenBy(slice => slice.Identity, StringComparer.Ordinal)
-            .Select(slice => new PortfolioSlice(slice.Symbol, slice.Value, slice.Percentage, PortfolioSlice.ColorFor(slice.Identity))
+            .OrderBy(slice => slice.Identity, StringComparer.Ordinal)
+            .Select((slice, colorIndex) => new PortfolioSlice(slice.Symbol, slice.Value, slice.Percentage, colorIndex)
             {
                 Identity = slice.Identity
             })
+            .OrderByDescending(slice => slice.Value)
             .ToArray();
     }
 

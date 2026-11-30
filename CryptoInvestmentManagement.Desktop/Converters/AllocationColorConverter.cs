@@ -9,8 +9,8 @@ public sealed class AllocationColorConverter : IValueConverter
     // Category colors are independent from the gain/loss palette and stay stable across themes.
     private static readonly SolidColorBrush[] Palette = new[]
     {
-        "#5689E4", "#9975DD", "#32A9BD", "#D9A654", "#C580B3", "#737BD9",
-        "#527CB1", "#D18D76", "#65A6D6", "#A891CF", "#7A8DAB", "#B88E64"
+        "#3B82F6", "#E47327", "#219F77", "#CC5894", "#AE8B18", "#8963DA",
+        "#078DA7", "#CF534B", "#788824", "#A47051", "#777D96", "#3E9D44"
     }.Select(CreateBrush).ToArray();
 
     public static Color GetColor(int index) => GetBrush(index).Color;
