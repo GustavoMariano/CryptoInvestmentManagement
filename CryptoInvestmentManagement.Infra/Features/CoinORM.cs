@@ -1,92 +1,105 @@
-﻿using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Infra.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryptoInvestmentManagement.Infra.Features;
 
-public class CoinORM
+public sealed class WalletRevisionMismatchException()
+    : InvalidOperationException("The wallet changed after this portfolio assessment.");
+
+public sealed class CoinORM(WalletDatabase wallet)
 {
-    protected readonly CryptoInvestmentManagementDBContext _db;
-    protected readonly DbSet<Coin> dbSet;
+    public bool Insert(Coin position) => Insert(position, expected: null);
 
-    public CoinORM(CryptoInvestmentManagementDBContext db)
+    public bool Insert(Coin position, WalletRevision? expected)
     {
-        _db = db;
-        dbSet = db.Set<Coin>();
+        Validate(position);
+        if (position.Id != 0)
+            throw new ArgumentException("A new position must not specify its identifier.", nameof(position));
+
+        using var access = wallet.AcquireAccess();
+        RequireRevision(access, expected);
+        using var context = wallet.CreateContext();
+        context.Coins.Add(position);
+        WalletDatabase.AdvanceRevision(access);
+        context.SaveChanges();
+        return true;
     }
 
-    public bool Insert(Coin entity)
+    public List<Coin> GetAllCoins() => ReadPositions().Positions;
+
+    public (List<Coin> Positions, WalletRevision Revision) ReadPositions()
     {
-        try
-        {
-            dbSet.Add(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        return (context.Coins.AsNoTracking().OrderBy(position => position.Id).ToList(), wallet.ReadRevision(access));
     }
 
-    public List<Coin> GetAllCoins()
+    public bool IsCurrent(WalletRevision revision)
     {
-        try
-        {
-            return dbSet.ToList<Coin>();
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        return wallet.Exists && wallet.ReadRevision(access) == revision;
     }
 
-    public bool Update(int id, Coin entity)
+    public bool Update(int id, Coin position) => Update(id, position, expected: null);
+
+    public bool Update(int id, Coin position, WalletRevision? expected)
     {
-        try
-        {
-            var existingEntity = GetById(id);
+        Validate(position);
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        var existing = context.Coins.Find(id);
+        if (existing is null)
+            return false;
+        RequireRevision(access, expected);
 
-            if (existingEntity == null)
-                return false;
-
-            _db.Entry(existingEntity).CurrentValues.SetValues(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        existing.Symbol = position.Symbol;
+        existing.Quantity = position.Quantity;
+        existing.AmountInvested = position.AmountInvested;
+        existing.TargetProfitPrice = position.TargetProfitPrice;
+        if (context.ChangeTracker.HasChanges())
+            WalletDatabase.AdvanceRevision(access);
+        context.SaveChanges();
+        return true;
     }
 
-    public bool Delete(int id)
+    public bool Delete(int id) => Delete(id, expected: null);
+
+    public bool Delete(int id, WalletRevision? expected)
     {
-        try
-        {
-            var entity = GetById(id);
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        var existing = context.Coins.Find(id);
+        if (existing is null)
+            return false;
+        RequireRevision(access, expected);
 
-            if (entity == null)
-                return false;
-
-            dbSet.Remove(entity);
-            _db.SaveChanges();
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        context.Coins.Remove(existing);
+        WalletDatabase.AdvanceRevision(access);
+        context.SaveChanges();
+        return true;
     }
 
-    public Coin GetById(int id)
+    public Coin? GetById(int id)
     {
-        try
-        {
-            return dbSet.FirstOrDefault(x => x.Id == id);
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(ex.Message);
-        }
+        using var access = wallet.AcquireAccess();
+        using var context = wallet.CreateContext();
+        return context.Coins.AsNoTracking().SingleOrDefault(position => position.Id == id);
+    }
+
+    private void RequireRevision(FileStream access, WalletRevision? expected)
+    {
+        if (expected is { } revision && wallet.ReadRevision(access) != revision)
+            throw new WalletRevisionMismatchException();
+    }
+
+    private static void Validate(Coin position)
+    {
+        ArgumentNullException.ThrowIfNull(position);
+        var errors = position.Validate();
+        if (errors.Length > 0)
+            throw new ArgumentException(errors, nameof(position));
+        if (position.Symbol?.Contains('\0') == true)
+            throw new ArgumentException("The symbol must not contain a null character.", nameof(position));
     }
 }

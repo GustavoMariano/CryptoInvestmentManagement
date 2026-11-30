@@ -1,50 +1,51 @@
-﻿using CryptoInvestmentManagement.Domain.Shared;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Shared;
 
 namespace CryptoInvestmentManagement.Domain.Coins;
 
 public class Coin : BaseEntity
 {
-    public string Symbol { get; set; }
+    public string? Symbol { get; set; }
     public decimal Quantity { get; set; }
     public decimal AmountInvested { get; set; }
     public decimal TargetProfitPrice { get; set; }
 
-    public decimal PortfolioPercentage { get; set; }
-    public decimal AveragePurchaseValue { get; set; }
-    public decimal CurrentValueUsd { get; set; }
-    public decimal CurrentAmount { get; set; }
-    public decimal ProfitValue { get; set; }
-    public decimal ProfitPercentage { get; set; }
+    public decimal? AveragePurchaseValue => CalculateAveragePurchaseValue(Quantity, AmountInvested);
 
-    public Coin(int id, string symbol, decimal quantity, decimal amountInvested, decimal targetProfitPrice)
+    public static decimal? CalculateAveragePurchaseValue(decimal quantity, decimal investedAmountUsd) =>
+        FinancialArithmetic.DividePositive(investedAmountUsd, quantity);
+
+    public static decimal? CalculateInvestedAmount(decimal quantity, decimal averagePriceUsd) =>
+        quantity > 0m && averagePriceUsd > 0m ? FinancialArithmetic.MultiplyPositive(quantity, averagePriceUsd) : null;
+
+    public static decimal? CalculateQuantity(decimal investedAmountUsd, decimal averagePriceUsd) =>
+        FinancialArithmetic.DividePositive(investedAmountUsd, averagePriceUsd);
+
+    public Coin(int id, string? symbol, decimal quantity, decimal amountInvested, decimal targetProfitPrice)
     {
         Id = id;
         Symbol = symbol;
         Quantity = quantity;
         AmountInvested = amountInvested;
         TargetProfitPrice = targetProfitPrice;
-
-        if (AmountInvested > 0 && Quantity > 0)
-        {
-            AveragePurchaseValue = AmountInvested / (decimal)Quantity;
-            if (AveragePurchaseValue < 1)
-                AveragePurchaseValue = Math.Round(AveragePurchaseValue, 6, MidpointRounding.AwayFromZero);
-        }
     }
 
     public override string Validate()
     {
-        string validation = "";
+        var errors = new List<string>();
 
-        if (string.IsNullOrEmpty(Symbol))
-            validation += "Enter a valid Symbol.";
+        if (string.IsNullOrWhiteSpace(Symbol))
+            errors.Add("Enter a valid Symbol.");
 
-        if (Quantity <= 0)
-            validation += "The Quantity must be greater than zero.";
+        if (Quantity <= 0m)
+            errors.Add("The Quantity must be greater than zero.");
 
-        if (AmountInvested <= 0)
-            validation += "The Amount Invested must be greater than zero.";
+        if (AmountInvested <= 0m)
+            errors.Add("The Amount Invested must be greater than zero.");
 
-        return validation;
+        if (Quantity > 0m && AmountInvested > 0m && AveragePurchaseValue is null)
+            errors.Add("The Average Purchase Value is outside the supported decimal range.");
+
+        return string.Join(Environment.NewLine, errors);
     }
 }

@@ -1,0 +1,30 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="#0E121B" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#19212E" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="#6595FA" />
+    <SolidColorBrush x:Key="PositiveBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="NegativeBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#293343" />
+    <SolidColorBrush x:Key="NavigationBackgroundBrush" Color="#121925" />
+    <SolidColorBrush x:Key="ChromeBackgroundBrush" Color="#111722" />
+    <SolidColorBrush x:Key="SurfaceInsetBrush" Color="#151C28" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#222D3D" />
+    <SolidColorBrush x:Key="PressedBrush" Color="#29374B" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#223456" />
+    <SolidColorBrush x:Key="SelectionBorderBrush" Color="#344D78" />
+    <SolidColorBrush x:Key="DisabledBrush" Color="#65748B" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#8AACFF" />
+    <SolidColorBrush x:Key="OnPrimaryBrush" Color="#0E121B" />
+    <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#82A9FC" />
+    <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#5386EE" />
+    <SolidColorBrush x:Key="OnDangerBrush" Color="#1B1114" />
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#FB9696" />
+    <SolidColorBrush x:Key="DangerPressedBrush" Color="#EF6666" />
+    <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#B92335" />
+    <SolidColorBrush x:Key="CaptionCloseTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TransparentBrush" Color="Transparent" />
+</ResourceDictionary>
