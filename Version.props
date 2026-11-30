@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <VersionPrefix>2.0.0</VersionPrefix>
+    <VersionSuffix>rc.1</VersionSuffix>
+    <CimReleaseVersion>$(VersionPrefix)-$(VersionSuffix)</CimReleaseVersion>
+    <Version>$(VersionPrefix)</Version>
+    <AssemblyVersion>$(VersionPrefix).0</AssemblyVersion>
+    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <InformationalVersion>$(CimReleaseVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Crypto Investment Management</Product>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
+    <Description>$(Product)</Description>
+    <Authors>Gustavo Mariano</Authors>
+    <Company>$(Authors)</Company>
+    <CimDeveloperUrl>https://www.linkedin.com/in/gustavo-mariano/</CimDeveloperUrl>
+    <CimRuntimeVersion>10.0.15</CimRuntimeVersion>
+  </PropertyGroup>
+</Project>

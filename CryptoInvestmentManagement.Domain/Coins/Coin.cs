@@ -10,10 +10,16 @@ public class Coin : BaseEntity
     public decimal AmountInvested { get; set; }
     public decimal TargetProfitPrice { get; set; }
 
-    public decimal? AveragePurchaseValue =>
-        AmountInvested > 0m && Quantity > 0m
-            ? FinancialArithmetic.DividePositive(AmountInvested, Quantity)
-            : null;
+    public decimal? AveragePurchaseValue => CalculateAveragePurchaseValue(Quantity, AmountInvested);
+
+    public static decimal? CalculateAveragePurchaseValue(decimal quantity, decimal investedAmountUsd) =>
+        FinancialArithmetic.DividePositive(investedAmountUsd, quantity);
+
+    public static decimal? CalculateInvestedAmount(decimal quantity, decimal averagePriceUsd) =>
+        quantity > 0m && averagePriceUsd > 0m ? FinancialArithmetic.MultiplyPositive(quantity, averagePriceUsd) : null;
+
+    public static decimal? CalculateQuantity(decimal investedAmountUsd, decimal averagePriceUsd) =>
+        FinancialArithmetic.DividePositive(investedAmountUsd, averagePriceUsd);
 
     public Coin(int id, string? symbol, decimal quantity, decimal amountInvested, decimal targetProfitPrice)
     {

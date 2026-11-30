@@ -1,0 +1,36 @@
+<Window x:Class="CryptoInvestmentManagement.Desktop.Views.WalletSetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+        Title="{Binding [WalletSetupTitle], Source={x:Static loc:LocalizationSource.Shared}}"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        FontFamily="{StaticResource ApplicationFontFamily}" FontSize="14"
+        Foreground="{DynamicResource PrimaryTextBrush}" Background="{DynamicResource ApplicationBackgroundBrush}"
+        Width="474" SizeToContent="Height" AutomationProperties.AutomationId="WalletSetupDialog">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="Heading" Style="{StaticResource SectionTitle}" AutomationProperties.HeadingLevel="Level1"
+                   TextWrapping="Wrap" />
+        <TextBlock x:Name="Description" Style="{StaticResource SecondaryText}" Margin="0,8,0,16" TextWrapping="Wrap" />
+        <TextBlock x:Name="Failure" Style="{StaticResource BodyText}" Margin="0,0,0,16" TextWrapping="Wrap"
+                   Foreground="{DynamicResource NegativeBrush}" />
+        <StackPanel x:Name="SetupChoices">
+            <Button Style="{StaticResource PrimaryButton}" Click="CreateClick" Margin="0,0,0,8"
+                    AutomationProperties.AutomationId="CreateWallet"
+                    Content="{Binding [WalletCreate], Source={x:Static loc:LocalizationSource.Shared}}" />
+            <Button Style="{StaticResource SecondaryButton}" Click="ImportClick" Margin="0,0,0,8"
+                    AutomationProperties.AutomationId="ImportWallet"
+                    Content="{Binding [WalletImport], Source={x:Static loc:LocalizationSource.Shared}}" />
+            <Button Style="{StaticResource SecondaryButton}" Click="RestoreClick" Margin="0,0,0,8"
+                    AutomationProperties.AutomationId="RestoreWallet"
+                    Content="{Binding [WalletRestore], Source={x:Static loc:LocalizationSource.Shared}}" />
+        </StackPanel>
+        <StackPanel x:Name="RecoveryChoices">
+            <Button Style="{StaticResource SecondaryButton}" Click="RetryClick" Margin="0,0,0,8"
+                    Content="{Binding [WalletTryAgain], Source={x:Static loc:LocalizationSource.Shared}}" />
+            <Button Style="{StaticResource SecondaryButton}" Click="RecoverClick" Margin="0,0,0,8"
+                    Content="{Binding [WalletRecoverCopy], Source={x:Static loc:LocalizationSource.Shared}}" />
+        </StackPanel>
+        <Button Style="{StaticResource SecondaryButton}" IsCancel="True" HorizontalAlignment="Right"
+                Content="{Binding [Close], Source={x:Static loc:LocalizationSource.Shared}}" />
+    </StackPanel>
+</Window>
