@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O WinForms mantém seus fluxos existentes.
+O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O projeto Desktop fica na pasta lógica `1 - UI` da solução e usa o perfil compartilhado `CIM Desktop` no Visual Studio.
 
 ## Responsabilidades e dependências
 
@@ -9,12 +9,11 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Domain | Posições, avaliação em USD, agregações, simuladores, regras de metas e consolidação histórica | Nenhuma |
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
-| UI | Entrada, formatação, temporizadores, diálogos e composição WinForms | Domain, Infra, Services |
 | Desktop | Shell WPF, Carteira, Simuladores, Metas, Histórico, Configurações e composição dos serviços | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
 | Desktop.Tests | Painel, preferências, edição, traduções e atualização de cotações com dados sintéticos | Desktop |
 
-A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços e a persistência independem de WinForms. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
+A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços, a persistência e a migração de carteiras legadas funcionam independentemente da interface. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
 
 ## Avaliação em USD
 
@@ -75,7 +74,7 @@ Os dicionários Fluent nativos são combinados com as paletas semânticas do Des
 
 A arte oficial fica em `CryptoInvestmentManagement.Desktop/Assets/Branding`. O `CIM.ico` é incorporado ao executável por `ApplicationIcon` e define o `Window.Icon` da janela. A barra de título usa `png/CIM-32.png` e a seção Sobre usa `png/CIM-128.png` nos dois temas. Os arquivos de divulgação ficam disponíveis no repositório para documentação e empacotamento.
 
-O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. O WinForms usa a mesma operação ao salvar seu intervalo. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
+O JSON v1 aceita os arquivos anteriores, com **Dark**, **en-US** e menu expandido como valores iniciais. `LocalSettingsStore.Update` aplica alterações parciais sob o bloqueio da gravação atômica. As traduções RESX mudam durante a execução e a formatação usa USD em ambas as culturas.
 
 O Desktop usa CommunityToolkit.Mvvm e LiveCharts2. O identificador de destino é `net10.0-windows10.0.19041.0`, que seleciona a variante moderna das dependências do LiveCharts2. A janela de validação de rosca e linha usa dados sintéticos e está disponível em Debug com armazenamento temporário explícito. [Fluent nativo no WPF](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/styles-and-templates) · [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm/8.4.2) · [LiveCharts2 para WPF](https://www.nuget.org/packages/LiveChartsCore.SkiaSharpView.WPF/2.2.0)
 
@@ -110,15 +109,14 @@ dotnet test CryptoInvestmentManagement.Tests -c Debug --collect "XPlat Code Cove
 dotnet test CryptoInvestmentManagement.Tests -c Release
 dotnet test CryptoInvestmentManagement.Desktop.Tests -c Release
 dotnet package list --project CryptoInvestmentManagement.sln --include-transitive --vulnerable
-dotnet publish CryptoInvestmentManagement.UI -c Release -r win-x64 --self-contained false -o <destino-temporario>
 pwsh -File scripts/Build-Release.ps1 -InnoCompiler ISCC.exe
 ~~~
 
-A suíte usa dados fictícios, pastas temporárias, relógios controlados e respostas HTTP simuladas. Uma verificação real da Binance deve ser separada da suíte. Para medir primeiro carregamento local, suspenda a resposta HTTP ou execute os serviços com transporte sintético. Os tempos do WinForms pertencem a essa interface.
+A suíte usa dados fictícios, pastas temporárias, relógios controlados e respostas HTTP simuladas. Uma verificação real da Binance deve ser separada da suíte. Para medir primeiro carregamento local, suspenda a resposta HTTP ou execute os serviços com transporte sintético.
 
 ## Distribuição e licenciamento
 
-A publicação Windows x64 do WPF inclui o runtime desktop. `Version.props` define a versão do produto e o nível de correção do runtime. O script de empacotamento verifica os dois pacotes de runtime, gera o instalador e o ZIP, e inclui as licenças e avisos aplicáveis. O projeto WinForms é mantido na solução como interface legada. [Empacotamento](PACKAGING.md) · [Avisos de terceiros](../THIRD-PARTY-NOTICES.txt) · [Licenças .NET](https://github.com/dotnet/core/blob/main/license-information.md)
+A publicação Windows x64 do WPF inclui o runtime desktop. `Version.props` define a versão do produto e o nível de correção do runtime. O script de empacotamento verifica os dois pacotes de runtime, gera o instalador e o ZIP, e inclui as licenças e avisos aplicáveis. [Empacotamento](PACKAGING.md) · [Avisos de terceiros](../THIRD-PARTY-NOTICES.txt) · [Licenças .NET](https://github.com/dotnet/core/blob/main/license-information.md)
 
 O instalador registra o produto por usuário e mantém os binários fora de `LocalPaths.Root`. A desinstalação padrão e a silenciosa preservam os dados. A opção interativa completa exige duas decisões explícitas e verifica se o caminho é regular, se o aplicativo está fechado e se o conteúdo pode ser removido. A verificação recusa caminhos redirecionados e arquivos bloqueados. O instalador mantém a carteira sob responsabilidade do aplicativo.
 

@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "CIM Desktop",
+    "Projects": [
+      {
+        "Path": "CryptoInvestmentManagement.Desktop\\CryptoInvestmentManagement.Desktop.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

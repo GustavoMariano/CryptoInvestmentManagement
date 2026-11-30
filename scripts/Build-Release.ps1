@@ -33,7 +33,7 @@ Get-ChildItem -LiteralPath $publish -Filter '*.pdb' -File -Recurse | ForEach-Obj
 }
 $buildProducts = @(Get-ChildItem -LiteralPath $publish -File -Recurse)
 if ($buildProducts | Where-Object {
-    $_.Name -match '^CryptoInvestmentManagement\.UI\.|\.Tests\.|\.(db|db-wal|db-shm|pdb|ico|png|svg)$'
+    $_.Name -match '\.Tests\.|\.(db|db-wal|db-shm|pdb|ico|png|svg)$'
 }) { throw 'Unexpected file in the self-contained application.' }
 
 $assets = Get-ChildItem -LiteralPath (Join-Path $build 'obj/CryptoInvestmentManagement.Desktop') -Filter 'project.assets.json' -File -Recurse |

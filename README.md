@@ -33,7 +33,7 @@ The release script creates an installer, an application ZIP and SHA-256 checksum
 
 ## Architecture and privacy
 
-The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Services hold the calculations and application workflows. Infra manages the versioned SQLite database, quote cache, settings and local logs. WinForms is a legacy project retained in the solution. The package ships the WPF app.
+The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Services hold the calculations and application workflows. Infra manages the versioned SQLite database, quote cache, settings and local logs. In Visual Studio 2022 version 17.11 or later, use the shared **CIM Desktop** launch profile to run the WPF project under `1 - UI`.
 
 Program files use `%LocalAppData%\Programs\CIM` by default. Wallet data uses `%LocalAppData%\CryptoInvestmentManagement`. [Architecture](docs/ARQUITETURA.md) · [Privacy](docs/PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 

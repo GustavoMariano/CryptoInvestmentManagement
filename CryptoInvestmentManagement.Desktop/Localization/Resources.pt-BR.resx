@@ -91,7 +91,7 @@
   <data name="AutoRefreshInterval" xml:space="preserve"><value>Intervalo (minutos)</value></data>
   <data name="QuoteSettings" xml:space="preserve"><value>Cotações de mercado</value></data>
   <data name="WalletSetupTitle" xml:space="preserve"><value>Configurar carteira</value></data>
-  <data name="WalletSetupDescription" xml:space="preserve"><value>Escolha como configurar a carteira local do CIM compartilhada com o Windows Forms.</value></data>
+  <data name="WalletSetupDescription" xml:space="preserve"><value>Escolha como configurar sua carteira local do CIM.</value></data>
   <data name="WalletCreate" xml:space="preserve"><value>Criar carteira vazia</value></data>
   <data name="WalletImport" xml:space="preserve"><value>Importar carteira legada</value></data>
   <data name="WalletRestore" xml:space="preserve"><value>Restaurar de um backup</value></data>

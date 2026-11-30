@@ -2,7 +2,7 @@
 
 ## 2.0.0-rc.1 · Internal candidate
 
-- Modernized the Windows application to .NET 10 and selected WPF as the desktop interface. WinForms remains in the source tree as a legacy client.
+- Modernized the Windows application to .NET 10 and migrated the desktop interface from WinForms to WPF. Removed the legacy WinForms project from the solution and source tree.
 - Added a portfolio dashboard, asset distribution, position forms and decimal-aware calculations and output.
 - Introduced versioned SQLite storage, Binance Spot quote caching, offline operation, backup, restore, and XLSX and CSV export.
 - Added seven simulators, nine goal types, and optional daily portfolio history.
