@@ -1,0 +1,19 @@
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Controls.WorkspacePlaceholder"
+             x:Name="Placeholder"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="Level1"
+                   Text="{Binding Heading, ElementName=Placeholder}" />
+        <Border Style="{StaticResource SurfaceCard}" Margin="0,24,0,0" MinHeight="154">
+            <StackPanel>
+                <Border Style="{StaticResource IconTile}" HorizontalAlignment="Left">
+                    <Path Style="{StaticResource LineIcon}" Stroke="{DynamicResource PrimaryBrush}"
+                          Width="23" Height="23" Data="{Binding Icon, ElementName=Placeholder}" />
+                </Border>
+                <TextBlock Margin="0,16,0,0" Style="{StaticResource SecondaryText}"
+                           Text="{Binding Description, ElementName=Placeholder}" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

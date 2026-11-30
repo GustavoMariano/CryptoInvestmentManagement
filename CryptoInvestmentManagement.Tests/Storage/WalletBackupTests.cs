@@ -9,6 +9,46 @@ namespace CryptoInvestmentManagement.Tests.Storage;
 public sealed class WalletBackupTests
 {
     [Fact]
+    public void ConfirmedBackupOverwritePromotesAValidatedCopyAndRefusesRecoveryFiles()
+    {
+        using var source = new TemporaryWallet();
+        source.Database.InitializeNew();
+        source.Service.InsertCoin(new Coin(0, "SOURCE", 1m, 2m, 0m));
+        var backup = source.PathFor("confirmed.db");
+        File.WriteAllText(backup, "previous archive");
+        Assert.Throws<IOException>(() => source.Database.CreateBackup(backup));
+        Assert.Equal("previous archive", File.ReadAllText(backup));
+
+        source.Database.CreateBackup(backup, overwrite: true);
+        source.Database.ValidateBackup(backup);
+        var fingerprint = TemporaryWallet.Fingerprint(backup);
+        File.WriteAllText(backup + "-wal", "pending recovery");
+        Assert.Throws<IOException>(() => source.Database.CreateBackup(backup, overwrite: true));
+        Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(backup));
+    }
+
+    [Fact]
+    public void StartupRestoreWritesANewWalletAndRefusesToReplaceAnExistingOne()
+    {
+        using var source = new TemporaryWallet();
+        using var destination = new TemporaryWallet();
+        source.Database.InitializeNew();
+        source.Service.InsertCoin(new Coin(0, "BACKUP", 1m, 2m, 0m));
+        var backup = source.PathFor("snapshot.db");
+        source.Database.CreateBackup(backup);
+
+        destination.Database.RestoreBackupToNewWallet(backup);
+        var recovered = Assert.Single(destination.Service.GetAllCoins());
+        Assert.Equal("BACKUP", recovered.Symbol);
+        destination.Service.UpdateCoin(recovered.Id, new Coin(0, "LIVE", 3m, 4m, 0m));
+        var fingerprint = TemporaryWallet.Fingerprint(destination.DatabasePath);
+
+        Assert.ThrowsAny<IOException>(() => destination.Database.RestoreBackupToNewWallet(backup));
+        Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(destination.DatabasePath));
+        Assert.Equal("LIVE", Assert.Single(destination.Service.GetAllCoins()).Symbol);
+    }
+
+    [Fact]
     public void BackupRestoresPositionValuesAndTheSequenceIntoExistingAndNewWallets()
     {
         using var source = new TemporaryWallet();

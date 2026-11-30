@@ -210,6 +210,17 @@ public class PortfolioCalculatorTests
     }
 
     [Fact]
+    public void SignedLegacyTargetsCancelExactlyBeforeTheTotalIsRounded()
+    {
+        var a = new Coin(1, "BTC", 1m, 1m, decimal.MaxValue);
+        var b = new Coin(2, "ETH", 1m, 1m, 1m);
+        var c = new Coin(3, "SOL", 1m, 1m, -decimal.MaxValue);
+
+        Assert.Equal(1m, PortfolioCalculator.Calculate([(a, null), (b, null), (c, null)]).TotalLegacyTarget);
+        Assert.Equal(1m, PortfolioCalculator.Calculate([(a, null), (c, null), (b, null)]).TotalLegacyTarget);
+    }
+
+    [Fact]
     public void Calculate_WithLargestPosition_AvoidsOverflowWhenCalculatingWeights()
     {
         var coin = new Coin(1, "BTC", 1m, decimal.MaxValue, 0m);

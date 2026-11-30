@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Version.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Branding\CIM.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Branding\CIM.ico;Assets\Branding\png\CIM-32.png;Assets\Branding\png\CIM-128.png" />
+    <AssemblyMetadata Include="DeveloperUrl" Value="$(CimDeveloperUrl)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />
+    <ProjectReference Include="..\CryptoInvestmentManagement.Infra\CryptoInvestmentManagement.Infra.csproj" />
+    <ProjectReference Include="..\CryptoInvestmentManagement.Services\CryptoInvestmentManagement.Services.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
+  </ItemGroup>
+</Project>

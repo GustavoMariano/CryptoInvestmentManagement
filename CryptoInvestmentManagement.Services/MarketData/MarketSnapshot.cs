@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Net;
 using CryptoInvestmentManagement.Domain.Finance;
 
@@ -30,6 +31,10 @@ public sealed record QuoteStatus(MarketPrice? Price, QuoteAvailability Availabil
 public sealed record MarketSnapshot(IReadOnlyDictionary<string, QuoteStatus> Quotes, MarketUpdateState UpdateState,
     IReadOnlyList<MarketFailure> Failures)
 {
+    /// <summary>In-memory references from positions previously assessed in this session.</summary>
+    public IReadOnlyDictionary<string, QuoteStatus> EarlierQuotes { get; init; } =
+        ReadOnlyDictionary<string, QuoteStatus>.Empty;
+
     public QuoteStatus ForSymbol(string? symbol) => MarketPrice.NormalizeSymbol(symbol) is { } key &&
         Quotes.TryGetValue(key, out var quote) ? quote : QuoteStatus.Unavailable;
 }

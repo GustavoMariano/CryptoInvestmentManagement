@@ -18,9 +18,13 @@ public sealed class MarketQuoteCache
         _path = Path.GetFullPath(path);
     }
 
-    public IReadOnlyList<MarketPrice> Read(IReadOnlySet<string> symbols)
+    public IReadOnlyList<MarketPrice> Read(IReadOnlySet<string> symbols) => symbols.Count == 0 ? [] : ReadCore(symbols);
+
+    public IReadOnlyList<MarketPrice> ReadAll() => ReadCore(null);
+
+    private IReadOnlyList<MarketPrice> ReadCore(IReadOnlySet<string>? symbols)
     {
-        if (symbols.Count == 0 || !File.Exists(_path))
+        if (!File.Exists(_path))
             return [];
 
         using var connection = Open(SqliteOpenMode.ReadOnly);
@@ -31,7 +35,7 @@ public sealed class MarketQuoteCache
         var quotes = new List<MarketPrice>();
         while (reader.Read())
         {
-            if (symbols.Contains(reader.GetString(0)) && ReadPrice(reader) is { } quote)
+            if ((symbols is null || symbols.Contains(reader.GetString(0))) && ReadPrice(reader) is { } quote)
                 quotes.Add(quote);
         }
         return quotes;

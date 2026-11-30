@@ -1,4 +1,7 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Goals;
+using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Services.Diagnostics;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 using CryptoInvestmentManagement.Tests.MarketData;
@@ -10,6 +13,66 @@ namespace CryptoInvestmentManagement.Tests.Portfolio;
 
 public sealed class PortfolioServiceTests
 {
+    [Fact]
+    public async Task ARefreshFromBeforeARestoreCannotPublishEvenWithIdenticalPositions()
+    {
+        using var files = new TemporaryWallet();
+        using var network = new MarketTestContext();
+        files.Database.InitializeNew();
+        files.Service.InsertCoin(new Coin(0, "BTC", 2m, 5m, 0m));
+        var backup = files.PathFor("before-goal.db");
+        files.Database.CreateBackup(backup);
+        new GoalStore(files.Database).Create(new GoalDraft(GoalType.PortfolioValue, 100m));
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var market = network.Service(async (uri, token) =>
+        {
+            if (uri.AbsolutePath == CatalogPath)
+                return BtcCatalog();
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return Tickers(("BTCUSD", "3"));
+        }, out _);
+        var portfolio = new PortfolioService(files.Service, market);
+        var old = portfolio.Load();
+        var refresh = portfolio.RefreshAsync(old, TestContext.Current.CancellationToken);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+            files.Database.RestoreBackup(backup);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        var conflict = await Assert.ThrowsAsync<PortfolioSnapshotOutdatedException>(() => refresh);
+        Assert.Equal(OperationError.StaleSnapshot, OperationFailure.FromException(conflict).Kind);
+        Assert.False(portfolio.IsCurrent(old));
+        var reloaded = portfolio.Load();
+        Assert.True(portfolio.IsCurrent(reloaded));
+        Assert.Equal(old.Summary.Positions.Select(item => item.Id), reloaded.Summary.Positions.Select(item => item.Id));
+        Assert.Empty(new GoalStore(files.Database).GetAll());
+    }
+
+    [Fact]
+    public async Task RefreshRejectsAPreviousPositionRevisionWithoutRelyingOnThePresenterToCancel()
+    {
+        using var files = new TemporaryWallet();
+        using var network = new MarketTestContext();
+        files.Database.InitializeNew();
+        var coin = new Coin(0, "BTC", 2m, 5m, 0m);
+        files.Service.InsertCoin(coin);
+        var market = network.Service(_ => throw new InvalidOperationException("An obsolete snapshot should be rejected before HTTP."),
+            out var requests);
+        var portfolio = new PortfolioService(files.Service, market);
+        var old = portfolio.Load();
+        coin.AmountInvested = 6m;
+        files.Service.UpdateCoin(coin.Id, coin);
+        await Assert.ThrowsAsync<PortfolioSnapshotOutdatedException>(() => portfolio.RefreshAsync(old, TestContext.Current.CancellationToken));
+        Assert.Empty(requests.Requests);
+    }
+
     [Fact]
     public async Task LoadReturnsLocalDataAndRefreshProducesAnIndependentCalculatedSnapshot()
     {

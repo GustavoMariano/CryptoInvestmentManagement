@@ -6,7 +6,7 @@ internal static class WalletSchema
 {
     internal const string TableName = "TB_CRYPTO_COINS";
     private const int ApplicationId = 0x43494D32;
-    internal const int CurrentVersion = 3;
+    internal const int CurrentVersion = 4;
 
     private static readonly string TableSql = $"""
         CREATE TABLE TB_CRYPTO_COINS (
@@ -29,7 +29,7 @@ internal static class WalletSchema
     private static readonly string AugmentedTableSql =
         TableSql.Insert(TableSql.LastIndexOf(')'), $", {RetiredColumn}");
 
-    private static string DecimalCheck(string column, bool signed = false)
+    internal static string DecimalCheck(string column, bool signed = false)
     {
         var maximumCoefficient = DecimalTextConverter.Format(decimal.MaxValue);
         var coefficient = $"ltrim(replace(ltrim({column}, '-'), '.', ''), '0')";
@@ -51,6 +51,7 @@ internal static class WalletSchema
         using var command = Command(connection, transaction,
             $"{(retainHistoricalColumn ? VersionTwoSql : TableSql)}; PRAGMA application_id = {ApplicationId}; PRAGMA user_version = {CurrentVersion};");
         command.ExecuteNonQuery();
+        WalletFeatureSchema.Create(connection, transaction);
     }
 
     internal static int GetVersion(SqliteConnection connection, SqliteTransaction? transaction)
@@ -61,11 +62,16 @@ internal static class WalletSchema
 
     internal static void Upgrade(SqliteConnection connection, SqliteTransaction transaction)
     {
+        var layout = CheckSchema(connection, transaction, legacy: false, allowPrevious: true);
         Read(connection, transaction, allowPrevious: true);
-        // Both layouts already contain the complete financial schema. No position is rewritten.
+        if (layout.Version == CurrentVersion)
+            return;
+
+        WalletFeatureSchema.Create(connection, transaction);
+        WalletFeatureSchema.SeedLegacyGoals(connection, transaction);
         using var command = Command(connection, transaction, $"PRAGMA user_version = {CurrentVersion}");
         command.ExecuteNonQuery();
-        CheckSchema(connection, transaction, legacy: false);
+        Read(connection, transaction);
     }
 
     internal static WalletSnapshot Read(SqliteConnection connection, SqliteTransaction transaction,
@@ -100,23 +106,26 @@ internal static class WalletSchema
             }
         }
 
-        using var sequence = Command(connection, transaction, "SELECT seq FROM sqlite_sequence WHERE name = 'TB_CRYPTO_COINS'");
-        using var sequences = sequence.ExecuteReader();
         var highWaterMark = positions.Count == 0 ? 0 : positions[^1].Id;
-        if (sequences.Read())
+        using (var sequence = Command(connection, transaction, "SELECT seq FROM sqlite_sequence WHERE name = 'TB_CRYPTO_COINS'"))
+        using (var sequences = sequence.ExecuteReader())
         {
-            if (sequences.GetValue(0) is not long stored || stored is < 0 or > int.MaxValue || sequences.Read())
-                throw new InvalidDataException("The wallet contains an invalid position sequence.");
-
-            highWaterMark = Math.Max(highWaterMark, (int)stored);
+            if (sequences.Read())
+            {
+                if (sequences.GetValue(0) is not long stored || stored is < 0 or > int.MaxValue || sequences.Read())
+                    throw new InvalidDataException("The wallet contains an invalid position sequence.");
+                highWaterMark = Math.Max(highWaterMark, (int)stored);
+            }
         }
 
-        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn);
+        var extras = layout.Version == CurrentVersion ? WalletFeatureSchema.Read(connection, transaction, positions) : null;
+        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn, extras);
     }
 
     internal static void Write(SqliteConnection connection, SqliteTransaction transaction, WalletSnapshot snapshot,
         bool targetHasHistoricalColumn)
     {
+        WalletFeatureSchema.Clear(connection, transaction);
         if (!targetHasHistoricalColumn && snapshot.HasHistoricalColumn)
         {
             using var augment = Command(connection, transaction, $"ALTER TABLE {TableName} ADD COLUMN {RetiredColumn}");
@@ -159,6 +168,8 @@ internal static class WalletSchema
             """);
         sequence.Parameters.AddWithValue("$sequence", snapshot.Sequence);
         sequence.ExecuteNonQuery();
+        if (snapshot.Extras is not null)
+            WalletFeatureSchema.Restore(connection, transaction, snapshot.Extras);
     }
 
     private static decimal ReadDecimal(SqliteDataReader reader, int ordinal, bool legacy) =>
@@ -172,31 +183,41 @@ internal static class WalletSchema
         var actualApp = (long?)appId.ExecuteScalar();
         var actualVersion = GetVersion(connection, transaction);
         var supportedVersion = legacy ? actualVersion == 0
-            : actualVersion == CurrentVersion || (allowPrevious && actualVersion is 1 or 2);
+            : actualVersion == CurrentVersion || (allowPrevious && actualVersion is 1 or 2 or 3);
         if (actualApp != (legacy ? 0 : ApplicationId) || !supportedVersion)
             throw new InvalidDataException(legacy
                 ? "Select an unversioned legacy CIM wallet."
                 : "This wallet version is incompatible. Preserve the file and use a supported wallet or import it as legacy into a new location.");
 
-        string sql;
+        var schemaObjects = new Dictionary<string, (string Type, string Sql)>(StringComparer.Ordinal);
         using (var schema = Command(connection, transaction,
                    "SELECT name, type, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"))
         using (var objects = schema.ExecuteReader())
         {
-            if (!objects.Read() || objects.GetString(0) != TableName || objects.GetString(1) != "table")
-                throw new InvalidDataException("The file does not contain the expected CIM wallet table.");
-            sql = objects.GetString(2);
-            if (objects.Read())
-                throw new InvalidDataException("The wallet contains unexpected schema objects.");
+            while (objects.Read())
+                schemaObjects.Add(objects.GetString(0), (objects.GetString(1), objects.GetString(2)));
         }
+        if (!schemaObjects.Remove(TableName, out var coins) || coins.Type != "table")
+            throw new InvalidDataException("The file does not contain the expected CIM wallet table.");
+        if (actualVersion == CurrentVersion)
+        {
+            foreach (var expected in WalletFeatureSchema.Objects)
+            {
+                if (!schemaObjects.Remove(expected.Name, out var found) || found.Type != expected.Type ||
+                    found.Sql.ReplaceLineEndings("\n") != expected.Sql.ReplaceLineEndings("\n"))
+                    throw new InvalidDataException("The wallet does not contain the expected goals and history schema.");
+            }
+        }
+        if (schemaObjects.Count != 0)
+            throw new InvalidDataException("The wallet contains unexpected schema objects.");
 
         if (legacy)
         {
-            CheckLegacyColumns(connection, transaction, sql);
+            CheckLegacyColumns(connection, transaction, coins.Sql);
             return new WalletLayout(0, false);
         }
 
-        var normalized = sql.ReplaceLineEndings("\n");
+        var normalized = coins.Sql.ReplaceLineEndings("\n");
         var clean = normalized == TableSql.ReplaceLineEndings("\n");
         var versionTwo = normalized == VersionTwoSql.ReplaceLineEndings("\n");
         var augmented = normalized == AugmentedTableSql.ReplaceLineEndings("\n");
@@ -231,18 +252,27 @@ internal static class WalletSchema
             throw new InvalidDataException("The legacy wallet has an incompatible table definition.");
     }
 
-    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql)
+    internal static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql)
     {
         var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = sql;
         return command;
     }
+
+    internal static string? Text(SqliteDataReader reader, int ordinal) =>
+        reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    internal static decimal? Decimal(SqliteDataReader reader, int ordinal) =>
+        reader.IsDBNull(ordinal) ? null : DecimalTextConverter.ReadCanonical(reader.GetString(ordinal));
+
+    internal static void AddDecimal(SqliteCommand command, string name, decimal? value) =>
+        command.Parameters.AddWithValue(name, value is decimal number ? DecimalTextConverter.Format(number) : DBNull.Value);
 }
 
 internal sealed record StoredPosition(int Id, string Symbol, decimal Quantity, decimal AmountInvested,
     decimal TargetProfitPrice, string? HistoricalAssetId);
 
-internal sealed record WalletSnapshot(IReadOnlyList<StoredPosition> Positions, int Sequence, bool HasHistoricalColumn);
+internal sealed record WalletSnapshot(IReadOnlyList<StoredPosition> Positions, int Sequence, bool HasHistoricalColumn, WalletExtras? Extras);
 
 internal readonly record struct WalletLayout(int Version, bool HasHistoricalColumn);
