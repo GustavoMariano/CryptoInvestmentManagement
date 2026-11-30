@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -37,23 +38,34 @@ public sealed class LocalDiagnosticLog
     {
         try
         {
-            var data = JsonSerializer.SerializeToUtf8Bytes(new
+            var data = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(data))
             {
-                atUtc = _clock.GetUtcNow(),
-                operation = operation.ToString(),
-                reason,
-                httpStatus,
-                causes = ReadCauses(error)
-            });
+                writer.WriteStartObject();
+                writer.WriteString("atUtc", _clock.GetUtcNow());
+                writer.WriteString("operation", operation.ToString());
+                WriteOptionalNumber(writer, "reason", reason);
+                WriteOptionalNumber(writer, "httpStatus", httpStatus);
+                writer.WriteStartArray("causes");
+                foreach (var cause in ReadCauses(error))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("Type", cause.Type);
+                    writer.WriteNumber("Code", cause.Code);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
 
-            if (data.Length + 1 > _maximumBytes)
+            if (data.WrittenCount + 1 > _maximumBytes)
                 return false;
 
             Directory.CreateDirectory(_directory);
             using var gate = File.Open(Path.Combine(_directory, "cim.lock"),
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             var active = Path.Combine(_directory, FileName);
-            if (File.Exists(active) && new FileInfo(active).Length + data.Length + 1 > _maximumBytes)
+            if (File.Exists(active) && new FileInfo(active).Length + data.WrittenCount + 1 > _maximumBytes)
             {
                 var previous = Path.Combine(_directory, "cim.1.log");
                 if (File.Exists(previous))
@@ -62,7 +74,7 @@ public sealed class LocalDiagnosticLog
             }
 
             using var file = File.Open(active, FileMode.Append, FileAccess.Write, FileShare.Read);
-            file.Write(data);
+            file.Write(data.WrittenSpan);
             file.WriteByte((byte)'\n');
             return true;
         }
@@ -71,6 +83,14 @@ public sealed class LocalDiagnosticLog
             Trace.TraceWarning("The CIM diagnostic log is unavailable ({0}).", logError.GetType().Name);
             return false;
         }
+    }
+
+    private static void WriteOptionalNumber(Utf8JsonWriter writer, string name, int? value)
+    {
+        if (value is int number)
+            writer.WriteNumber(name, number);
+        else
+            writer.WriteNull(name);
     }
 
     private static IReadOnlyList<ExceptionCode> ReadCauses(Exception? error)

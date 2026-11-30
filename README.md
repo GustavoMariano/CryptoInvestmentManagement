@@ -23,15 +23,17 @@ See the [simulator](docs/screenshots/simulator.png), [goals](docs/screenshots/go
 The Windows x64 package includes .NET Desktop Runtime. Use a supported x64 Windows release at or above build 19041. To build, use the .NET 10 SDK. Packaging also requires PowerShell 7 and Inno Setup 6.7.4.
 
 ```powershell
-dotnet restore CryptoInvestmentManagement.sln -p:NuGetAuditMode=all
-dotnet build CryptoInvestmentManagement.sln -c Release --no-restore
-dotnet test CryptoInvestmentManagement.sln -c Release --no-build
+dotnet restore CryptoInvestmentManagement.Desktop.slnf -p:NuGetAuditMode=all
+dotnet build CryptoInvestmentManagement.Desktop.slnf -c Release --no-restore
+dotnet test CryptoInvestmentManagement.Desktop.slnf -c Release --no-build
 pwsh -File scripts/Build-Release.ps1 -InnoCompiler ISCC.exe
 ```
 
 The release script creates an installer, an application ZIP and SHA-256 checksums under `artifacts/release/`. Supply `-Dotnet` or `-InnoCompiler` with an explicit executable path to use a local toolchain. [Packaging and validation](docs/PACKAGING.md)
 
 ## Architecture and privacy
+
+The mobile diagnostic project has a separate .NET 11 toolchain and uses synthetic data. [Mobile proof of concept](docs/MOBILE-M002.md)
 
 The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Services hold the calculations and application workflows. Infra manages the versioned SQLite database, quote cache, settings and local logs. In Visual Studio 2022 version 17.11 or later, use the shared **CIM Desktop** launch profile to run the WPF project under `1 - UI`.
 

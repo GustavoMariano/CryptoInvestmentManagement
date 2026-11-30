@@ -28,10 +28,6 @@ public sealed class LocalSettingsStore(string path)
 {
     private const int CurrentVersion = 1;
     private const long MaximumBytes = 16 * 1024;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true
-    };
     private readonly string _path = Path.IsPathFullyQualified(path) && Path.GetFileName(path).Length > 0
         ? Path.GetFullPath(path) : throw new ArgumentException("Choose an absolute settings file path.", nameof(path));
 
@@ -102,12 +98,23 @@ public sealed class LocalSettingsStore(string path)
 
             var settings = update(current.Settings);
             Validate(settings);
-            AtomicFile.Write(_path, stream => JsonSerializer.Serialize(stream,
-                new SettingsDocument(CurrentVersion, settings.AutoRefreshEnabled, settings.AutoRefreshMinutes,
-                    settings.PortfolioHistoryEnabled, settings.Theme == DesktopTheme.Dark ? "dark" : "light",
-                    settings.Language, settings.IsSidebarExpanded), JsonOptions), overwrite: true);
+            AtomicFile.Write(_path, stream => WriteSettings(stream, settings), overwrite: true);
             return settings;
         });
+    }
+
+    private static void WriteSettings(Stream stream, LocalSettings settings)
+    {
+        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        writer.WriteStartObject();
+        writer.WriteNumber("version", CurrentVersion);
+        writer.WriteBoolean("autoRefreshEnabled", settings.AutoRefreshEnabled);
+        writer.WriteNumber("autoRefreshMinutes", settings.AutoRefreshMinutes);
+        writer.WriteBoolean("portfolioHistoryEnabled", settings.PortfolioHistoryEnabled);
+        writer.WriteString("theme", settings.Theme == DesktopTheme.Dark ? "dark" : "light");
+        writer.WriteString("language", settings.Language);
+        writer.WriteBoolean("isSidebarExpanded", settings.IsSidebarExpanded);
+        writer.WriteEndObject();
     }
 
     private static SettingsLoadResult ReadDesktopPreferences(JsonElement root, LocalSettings settings)
@@ -185,6 +192,4 @@ public sealed class LocalSettingsStore(string path)
             throw new IOException("Choose a regular settings file.");
     }
 
-    private sealed record SettingsDocument(int Version, bool AutoRefreshEnabled, int AutoRefreshMinutes,
-        bool PortfolioHistoryEnabled, string Theme, string Language, bool IsSidebarExpanded);
 }

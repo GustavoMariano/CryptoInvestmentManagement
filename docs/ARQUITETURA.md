@@ -102,13 +102,13 @@ No primeiro uso do caminho de validação, escolha criar uma carteira vazia para
 No SDK .NET 10 já disponível e em uma pasta temporária para artefatos:
 
 ~~~powershell
-dotnet restore CryptoInvestmentManagement.sln -p:NuGetAuditMode=all
-dotnet build CryptoInvestmentManagement.sln -c Debug
-dotnet build CryptoInvestmentManagement.sln -c Release
+dotnet restore CryptoInvestmentManagement.Desktop.slnf -p:NuGetAuditMode=all
+dotnet build CryptoInvestmentManagement.Desktop.slnf -c Debug
+dotnet build CryptoInvestmentManagement.Desktop.slnf -c Release
 dotnet test CryptoInvestmentManagement.Tests -c Debug --collect "XPlat Code Coverage"
 dotnet test CryptoInvestmentManagement.Tests -c Release
 dotnet test CryptoInvestmentManagement.Desktop.Tests -c Release
-dotnet package list --project CryptoInvestmentManagement.sln --include-transitive --vulnerable
+dotnet package list --project CryptoInvestmentManagement.Desktop.slnf --include-transitive --vulnerable
 pwsh -File scripts/Build-Release.ps1 -InnoCompiler ISCC.exe
 ~~~
 

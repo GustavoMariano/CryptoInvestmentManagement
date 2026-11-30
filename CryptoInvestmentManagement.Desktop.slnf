@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "CryptoInvestmentManagement.sln",
+    "projects": [
+      "CryptoInvestmentManagement.Desktop\\CryptoInvestmentManagement.Desktop.csproj",
+      "CryptoInvestmentManagement.Desktop.Tests\\CryptoInvestmentManagement.Desktop.Tests.csproj",
+      "CryptoInvestmentManagement.Domain\\CryptoInvestmentManagement.Domain.csproj",
+      "CryptoInvestmentManagement.Infra\\CryptoInvestmentManagement.Infra.csproj",
+      "CryptoInvestmentManagement.Services\\CryptoInvestmentManagement.Services.csproj",
+      "CryptoInvestmentManagement.Tests\\CryptoInvestmentManagement.Tests.csproj"
+    ]
+  }
+}
