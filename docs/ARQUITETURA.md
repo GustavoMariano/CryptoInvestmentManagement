@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, SQLite local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O projeto Desktop fica na pasta lógica `1 - UI` da solução e usa o perfil compartilhado `CIM Desktop` no Visual Studio.
+O CIM usa armazenamento local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O Mobile MAUI oferece Carteira e Configurações e mantém páginas preparatórias para Simuladores, Metas e Histórico. O núcleo compartilhado usa .NET 10 e SQLite. O projeto Desktop fica na pasta lógica `1 - UI` da solução e usa o perfil compartilhado `CIM Desktop` no Visual Studio.
 
 ## Responsabilidades e dependências
 
@@ -10,13 +10,15 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
 | Desktop | Shell WPF, Carteira, Simuladores, Metas, Histórico, Configurações e composição dos serviços | Domain, Infra, Services |
-| Mobile | Fundação MAUI, navegação inferior, armazenamento privado, preferências e diagnóstico opt-in | Domain, Infra, Services |
+| Mobile | Interface MAUI, dashboard e CRUD da Carteira, armazenamento privado, preferências e diagnóstico opt-in | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
 | Desktop.Tests | Painel, preferências, edição, traduções e atualização de cotações com dados sintéticos | Desktop |
 
 A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços, a persistência e a migração de carteiras legadas funcionam independentemente da interface. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
 
 O Mobile usa o SDK 11 e mantém a prova M002 em um build com identificador e armazenamento próprios. O filtro `CryptoInvestmentManagement.Desktop.slnf` seleciona a compilação do Desktop no SDK 10. [Fundação Mobile](MOBILE-FOUNDATION.md)
+
+No Mobile, `MobileServices` publica a avaliação local em `PortfolioState` e coordena uma atualização de cotações por vez. As gravações usam a revisão da carteira capturada ao abrir a edição. Após a confirmação da gravação, a atualização de cotações é cancelada e a avaliação local é publicada novamente. O dashboard e os detalhes usam o mesmo `PortfolioSnapshot`. O agrupamento por símbolo é aplicado à distribuição e a lista mantém todos os IDs originais. [Execução no Windows](MOBILE-ANDROID.md)
 
 ## Avaliação em USD
 

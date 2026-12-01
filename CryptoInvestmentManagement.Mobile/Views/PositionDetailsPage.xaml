@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CryptoInvestmentManagement.Mobile.ViewModels"
+             x:Class="CryptoInvestmentManagement.Mobile.Views.PositionDetailsPage"
+             x:DataType="vm:PositionDetailsViewModel" Title="{Binding Title}" SafeAreaEdges="Container"
+             Shell.NavBarIsVisible="True" Shell.TabBarIsVisible="False">
+    <Grid RowDefinitions="*,Auto" MaximumWidthRequest="650">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,14,20,20" Spacing="12">
+                <Label Text="{Binding Symbol}" Style="{StaticResource PageTitle}" AutomationId="PositionDetailsSymbol"
+                       LineBreakMode="CharacterWrap" />
+                <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource ValidationText}" />
+                <Border Style="{StaticResource Card}" IsVisible="{Binding HasPosition}" Padding="14,5">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PositionDetail">
+                                <VerticalStackLayout Padding="0,8" Spacing="4">
+                                    <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Value}" FontAttributes="Bold" LineBreakMode="CharacterWrap">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding IsProfit}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightPositive}, Dark={StaticResource DarkPositive}}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Label" Binding="{Binding IsLoss}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <BoxView HeightRequest="1" Margin="0,4,0,0" Color="{AppThemeBinding Light={StaticResource LightBorder}, Dark={StaticResource DarkBorder}}"
+                                             AutomationProperties.IsInAccessibleTree="False" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8" Padding="20,8,20,12" IsVisible="{Binding HasPosition}">
+            <Button Text="{Binding EditLabel}" Command="{Binding EditCommand}" Style="{StaticResource PrimaryButton}" AutomationId="EditPosition" />
+            <Button Grid.Column="1" Text="{Binding DeleteLabel}" Command="{Binding DeleteCommand}" Style="{StaticResource ChoiceButton}"
+                    TextColor="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" AutomationId="DeletePosition" />
+        </Grid>
+    </Grid>
+</ContentPage>

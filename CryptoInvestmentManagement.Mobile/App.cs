@@ -33,7 +33,15 @@ public sealed class App : Application
                 token.ThrowIfCancellationRequested();
                 PlatformStorage.Prepare(services.Storage);
                 await services.RunForegroundAsync(settings => Publish(() => preferences.Initialize(settings), token),
-                    snapshot => Publish(() => portfolio.Apply(snapshot), token), token).ConfigureAwait(false);
+                    snapshot =>
+                    {
+                        var epoch = services.PublicationEpoch;
+                        Publish(() =>
+                        {
+                            if (epoch == services.PublicationEpoch)
+                                portfolio.Apply(snapshot);
+                        }, token);
+                    }, token).ConfigureAwait(false);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

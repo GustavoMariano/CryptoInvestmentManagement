@@ -51,4 +51,84 @@
   <data name="Licenses" xml:space="preserve"><value>.NET MAUI, CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core e Open XML SDK usam licenças MIT. O SQLite é de domínio público. SQLitePCLRaw usa Apache 2.0.</value></data>
   <data name="SaveError" xml:space="preserve"><value>Não foi possível salvar a preferência. Tente novamente.</value></data>
   <data name="BrowserError" xml:space="preserve"><value>Não foi possível abrir o navegador padrão.</value></data>
+  <data name="PositionAdd" xml:space="preserve"><value>Adicionar posição</value></data>
+  <data name="PositionAddFirst" xml:space="preserve"><value>Adicionar primeira posição</value></data>
+  <data name="PositionEmptyDetail" xml:space="preserve"><value>Adicione uma posição para acompanhar seu custo e valor em USD.</value></data>
+  <data name="PortfolioTotal" xml:space="preserve"><value>Patrimônio total</value></data>
+  <data name="PortfolioAllocation" xml:space="preserve"><value>Distribuição patrimonial</value></data>
+  <data name="PortfolioPositions" xml:space="preserve"><value>Posições</value></data>
+  <data name="PositionsSort" xml:space="preserve"><value>Ordenar posições</value></data>
+  <data name="PositionsDescending" xml:space="preserve"><value>Ordem decrescente</value></data>
+  <data name="PositionsAscending" xml:space="preserve"><value>Ordem crescente</value></data>
+  <data name="AllocationHide" xml:space="preserve"><value>Recolher</value></data>
+  <data name="AllocationShow" xml:space="preserve"><value>Expandir</value></data>
+  <data name="AllocationAll" xml:space="preserve"><value>Ver todos os {0} ativos</value></data>
+  <data name="ValuedSubtotal" xml:space="preserve"><value>Subtotal avaliado {0}</value></data>
+  <data name="QuoteDate" xml:space="preserve"><value>Última cotação {0}</value></data>
+  <data name="QuoteDateMissing" xml:space="preserve"><value>Data da cotação indisponível</value></data>
+  <data name="CoverageEmpty" xml:space="preserve"><value>Sem posições</value></data>
+  <data name="CoverageFull" xml:space="preserve"><value>Avaliação completa</value></data>
+  <data name="CoveragePartial" xml:space="preserve"><value>Avaliação parcial ({0} de {1})</value></data>
+  <data name="CoverageUnavailable" xml:space="preserve"><value>Avaliação indisponível</value></data>
+  <data name="QuotesRefresh" xml:space="preserve"><value>Atualizar cotações</value></data>
+  <data name="QuotesOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="QuotesFailed" xml:space="preserve"><value>Falha ao atualizar cotações</value></data>
+  <data name="QuotesPartial" xml:space="preserve"><value>Cotações atualizadas parcialmente</value></data>
+  <data name="QuotesUpdated" xml:space="preserve"><value>Cotações atualizadas</value></data>
+  <data name="QuoteFresh" xml:space="preserve"><value>Cotação atualizada</value></data>
+  <data name="QuoteCached" xml:space="preserve"><value>Cotações em cache</value></data>
+  <data name="QuoteStale" xml:space="preserve"><value>Cotações desatualizadas</value></data>
+  <data name="QuoteUnavailable" xml:space="preserve"><value>Cotação indisponível</value></data>
+  <data name="QuoteAmbiguous" xml:space="preserve"><value>Par ambíguo na Binance</value></data>
+  <data name="QuoteMissingPair" xml:space="preserve"><value>Sem par na Binance</value></data>
+  <data name="QuoteConversionUnavailable" xml:space="preserve"><value>Conversão para USD indisponível</value></data>
+  <data name="UnknownValue" xml:space="preserve"><value>—</value></data>
+  <data name="PositionRowAnnouncement" xml:space="preserve"><value>{0}, quantidade {1}, patrimônio {2}, rentabilidade {3}, {4}</value></data>
+  <data name="PositionDetails" xml:space="preserve"><value>Detalhes da posição</value></data>
+  <data name="PositionEdit" xml:space="preserve"><value>Editar posição</value></data>
+  <data name="PositionDelete" xml:space="preserve"><value>Excluir posição</value></data>
+  <data name="PositionDeleteTitle" xml:space="preserve"><value>Excluir esta posição?</value></data>
+  <data name="PositionDeletePrompt" xml:space="preserve"><value>A posição de {0} será removida desta carteira.</value></data>
+  <data name="PositionCancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="PositionMissing" xml:space="preserve"><value>A posição não está mais disponível.</value></data>
+  <data name="PositionConflict" xml:space="preserve"><value>A carteira mudou. Reabra a posição para editar os valores atuais.</value></data>
+  <data name="PositionForegroundRequired" xml:space="preserve"><value>Volte ao aplicativo e tente novamente.</value></data>
+  <data name="PositionWriteFailed" xml:space="preserve"><value>Não foi possível gravar a alteração. Tente novamente.</value></data>
+  <data name="PositionSavedReloadFailed" xml:space="preserve"><value>Alteração salva. Reabra o aplicativo para recarregar a carteira.</value></data>
+  <data name="PositionSymbol" xml:space="preserve"><value>Criptomoeda</value></data>
+  <data name="PositionQuantity" xml:space="preserve"><value>Quantidade</value></data>
+  <data name="PositionQuote" xml:space="preserve"><value>Cotação atual</value></data>
+  <data name="PositionAverage" xml:space="preserve"><value>Preço médio</value></data>
+  <data name="PositionInvested" xml:space="preserve"><value>Capital investido</value></data>
+  <data name="PositionValue" xml:space="preserve"><value>Patrimônio atual</value></data>
+  <data name="PositionProfit" xml:space="preserve"><value>Lucro ou prejuízo</value></data>
+  <data name="PositionReturn" xml:space="preserve"><value>Rentabilidade</value></data>
+  <data name="PositionInvestedWeight" xml:space="preserve"><value>Participação no capital investido</value></data>
+  <data name="PositionAssetWeight" xml:space="preserve"><value>Participação patrimonial</value></data>
+  <data name="PositionTarget" xml:space="preserve"><value>Patrimônio-alvo</value></data>
+  <data name="PositionTargetOptional" xml:space="preserve"><value>Patrimônio-alvo (opcional)</value></data>
+  <data name="PositionQuoteState" xml:space="preserve"><value>Estado da cotação</value></data>
+  <data name="PositionInputMode" xml:space="preserve"><value>Modo de entrada</value></data>
+  <data name="PositionModeAverage" xml:space="preserve"><value>Quantidade e capital investido</value></data>
+  <data name="PositionModeInvested" xml:space="preserve"><value>Quantidade e preço médio</value></data>
+  <data name="PositionModeQuantity" xml:space="preserve"><value>Capital investido e preço médio</value></data>
+  <data name="PositionSave" xml:space="preserve"><value>Salvar posição</value></data>
+  <data name="PositionCalculated" xml:space="preserve"><value>Calculado</value></data>
+  <data name="FieldRequired" xml:space="preserve"><value>Preencha este campo.</value></data>
+  <data name="FieldSymbol" xml:space="preserve"><value>Informe um símbolo de até 128 caracteres sem espaços.</value></data>
+  <data name="FieldPositive" xml:space="preserve"><value>Informe um valor maior que zero.</value></data>
+  <data name="FieldNonnegative" xml:space="preserve"><value>Informe zero ou um valor positivo.</value></data>
+  <data name="FieldNumber" xml:space="preserve"><value>Informe um decimal no idioma selecionado, sem separadores de milhares.</value></data>
+  <data name="FieldPrecision" xml:space="preserve"><value>O valor calculado excede a precisão disponível.</value></data>
+  <data name="SortSymbol" xml:space="preserve"><value>Símbolo</value></data>
+  <data name="SortQuantity" xml:space="preserve"><value>Quantidade</value></data>
+  <data name="SortCurrentValue" xml:space="preserve"><value>Patrimônio atual</value></data>
+  <data name="SortReturn" xml:space="preserve"><value>Rentabilidade</value></data>
+  <data name="SortInvested" xml:space="preserve"><value>Capital investido</value></data>
+  <data name="SortAverage" xml:space="preserve"><value>Preço médio</value></data>
+  <data name="SortQuote" xml:space="preserve"><value>Cotação atual</value></data>
+  <data name="SortProfit" xml:space="preserve"><value>Lucro ou prejuízo</value></data>
+  <data name="SortAssetWeight" xml:space="preserve"><value>Participação patrimonial</value></data>
+  <data name="SortInvestedWeight" xml:space="preserve"><value>Participação no capital investido</value></data>
+  <data name="SortTarget" xml:space="preserve"><value>Patrimônio-alvo</value></data>
 </root>

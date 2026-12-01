@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:CryptoInvestmentManagement.Mobile.ViewModels"
+             x:Class="CryptoInvestmentManagement.Mobile.Views.PositionEditorPage"
+             x:DataType="vm:PositionEditorViewModel" Title="{Binding Title}" SafeAreaEdges="All"
+             Shell.NavBarIsVisible="True" Shell.TabBarIsVisible="False">
+    <Grid x:Name="EditorLayout" RowDefinitions="*,Auto" MaximumWidthRequest="650" SafeAreaEdges="All">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,14,20,20" Spacing="14">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="{Binding SymbolLabel}" FontAttributes="Bold" />
+                    <Entry Text="{Binding Symbol}" Style="{StaticResource FinancialInput}"
+                           SemanticProperties.Description="{Binding SymbolLabel}" IsSpellCheckEnabled="False"
+                           IsTextPredictionEnabled="False" AutomationId="PositionSymbolEntry" />
+                    <Label Text="{Binding SymbolError}" IsVisible="{Binding HasSymbolError}" Style="{StaticResource ValidationText}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="{Binding ModeLabel}" FontAttributes="Bold" />
+                    <Picker ItemsSource="{Binding ModeLabels}" SelectedIndex="{Binding ModeIndex, Mode=TwoWay}"
+                            Style="{StaticResource FinancialSelector}" SemanticProperties.Description="{Binding ModeLabel}"
+                            AutomationId="PositionMode" />
+                </VerticalStackLayout>
+                <Border Style="{StaticResource Card}" Padding="12">
+                    <VerticalStackLayout Spacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding QuantityLabel}" FontAttributes="Bold" />
+                                <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesQuantity}" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Entry Text="{Binding Quantity}" IsReadOnly="{Binding CalculatesQuantity}" Keyboard="Numeric"
+                                   Focused="ConfigureNumericInput"
+                                   Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding QuantityLabel}"
+                                   AutomationId="PositionQuantityEntry" />
+                            <Label Text="{Binding QuantityError}" IsVisible="{Binding HasQuantityError}" Style="{StaticResource ValidationText}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding InvestedLabel}" FontAttributes="Bold" />
+                                <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesInvested}" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Entry Text="{Binding Invested}" IsReadOnly="{Binding CalculatesInvested}" Keyboard="Numeric"
+                                   Focused="ConfigureNumericInput"
+                                   Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding InvestedLabel}"
+                                   AutomationId="PositionInvestedEntry" />
+                            <Label Text="{Binding InvestedError}" IsVisible="{Binding HasInvestedError}" Style="{StaticResource ValidationText}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="3">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding AverageLabel}" FontAttributes="Bold" />
+                                <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesAverage}" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Entry Text="{Binding Average}" IsReadOnly="{Binding CalculatesAverage}" Keyboard="Numeric"
+                                   Focused="ConfigureNumericInput"
+                                   Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding AverageLabel}"
+                                   AutomationId="PositionAverageEntry" />
+                            <Label Text="{Binding AverageError}" IsVisible="{Binding HasAverageError}" Style="{StaticResource ValidationText}" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="{Binding TargetLabel}" FontAttributes="Bold" />
+                    <Entry Text="{Binding Target}" Keyboard="Numeric" Style="{StaticResource FinancialInput}"
+                           Focused="ConfigureNumericInput"
+                           SemanticProperties.Description="{Binding TargetLabel}" AutomationId="PositionTargetEntry" />
+                    <Label Text="{Binding TargetError}" IsVisible="{Binding HasTargetError}" Style="{StaticResource ValidationText}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6" Padding="20,8,20,12">
+            <Label Text="{Binding OperationError}" IsVisible="{Binding HasOperationError}" Style="{StaticResource ValidationText}" />
+            <Button Text="{Binding SaveLabel}" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" AutomationId="SavePosition" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

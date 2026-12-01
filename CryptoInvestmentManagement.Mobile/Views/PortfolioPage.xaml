@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:charts="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Mobile.Controls"
+             xmlns:vm="clr-namespace:CryptoInvestmentManagement.Mobile.ViewModels"
+             x:Class="CryptoInvestmentManagement.Mobile.Views.PortfolioPage"
+             x:DataType="vm:PortfolioViewModel" SafeAreaEdges="Container">
+    <Grid>
+        <RefreshView Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}"
+                     RefreshColor="{AppThemeBinding Light={StaticResource LightPrimary}, Dark={StaticResource DarkPrimary}}">
+            <CollectionView ItemsSource="{Binding Rows}" SelectionMode="Single" SelectionChanged="PositionSelected"
+                            ItemsUpdatingScrollMode="KeepScrollOffset" ItemSizingStrategy="MeasureAllItems"
+                            AutomationId="PortfolioList" MaximumWidthRequest="650">
+                <CollectionView.Header>
+                    <VerticalStackLayout Padding="20,16,20,8" Spacing="14">
+                        <controls:BrandHeader />
+                        <Label Text="{Binding Title}" Style="{StaticResource PageTitle}" AutomationId="PortfolioTitle" />
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding IsLoading}">
+                            <HorizontalStackLayout Spacing="10">
+                                <ActivityIndicator IsRunning="{Binding IsLoading}" />
+                                <Label Text="{Binding LoadingLabel}" Style="{StaticResource MutedText}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </Border>
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding HasError}">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding ErrorLabel}" Style="{StaticResource SectionTitle}" />
+                                <Label Text="{Binding ErrorDetail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding IsEmpty}">
+                            <VerticalStackLayout Spacing="12">
+                                <Border Style="{StaticResource IconPlate}" HorizontalOptions="Start">
+                                    <Image Source="tab_portfolio.png" WidthRequest="24" HeightRequest="24"
+                                           HorizontalOptions="Center" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                </Border>
+                                <Label Text="{Binding EmptyTitle}" Style="{StaticResource SectionTitle}" AutomationId="PortfolioEmpty" />
+                                <Label Text="{Binding EmptyDetail}" Style="{StaticResource MutedText}" />
+                                <Button Text="{Binding FirstPositionLabel}" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}"
+                                        AutomationId="AddFirstPosition" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <VerticalStackLayout Spacing="14" IsVisible="{Binding HasPositions}">
+                            <Border Style="{StaticResource Card}" Padding="16">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="{Binding TotalLabel}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding ValuedTotal}" FontSize="30" FontAttributes="Bold"
+                                           LineBreakMode="CharacterWrap" AutomationId="PortfolioTotal" />
+                                    <Label Text="{Binding Subtotal}" IsVisible="{Binding IsPartial}" Style="{StaticResource Caption}" />
+                                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label Text="{Binding CapitalLabel}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Invested}" FontAttributes="Bold" LineBreakMode="CharacterWrap" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                            <Label Text="{Binding ProfitLabel}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Profit}" FontAttributes="Bold" LineBreakMode="CharacterWrap">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsProfit}" Value="True">
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightPositive}, Dark={StaticResource DarkPositive}}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsLoss}" Value="True">
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="4">
+                                            <Label Text="{Binding ReturnLabel}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Return}" FontAttributes="Bold" LineBreakMode="CharacterWrap">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsProfit}" Value="True">
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightPositive}, Dark={StaticResource DarkPositive}}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding IsLoss}" Value="True">
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                    <BoxView HeightRequest="1" Color="{AppThemeBinding Light={StaticResource LightBorder}, Dark={StaticResource DarkBorder}}" />
+                                    <Label Text="{Binding QuoteSummary}" FontAttributes="Bold" FontSize="13" AutomationId="PortfolioQuoteStatus" />
+                                    <Label Text="{Binding QuoteDate}" Style="{StaticResource Caption}" AutomationId="PortfolioQuoteDate" />
+                                    <Label Text="{Binding RefreshError}" IsVisible="{Binding ShowsRefreshError}" Style="{StaticResource ValidationText}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="{Binding AddLabel}" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}"
+                                        AutomationId="AddPosition" />
+                                <Button Grid.Column="1" Text="{Binding RefreshLabel}" Command="{Binding RefreshCommand}"
+                                        Style="{StaticResource ChoiceButton}" AutomationId="RefreshQuotes" />
+                            </Grid>
+                            <Border Style="{StaticResource Card}" IsVisible="{Binding HasAllocation}" Padding="14">
+                                <VerticalStackLayout Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <Label Text="{Binding DistributionLabel}" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                                        <Button Grid.Column="1" Text="{Binding AllocationToggle}" Command="{Binding ToggleAllocation}"
+                                                Style="{StaticResource ChoiceButton}" AutomationId="ToggleAllocation" />
+                                    </Grid>
+                                    <VerticalStackLayout IsVisible="{Binding Expanded}" Spacing="4">
+                                        <charts:PieChart x:Name="AllocationChart" HeightRequest="150" WidthRequest="205"
+                                                         HorizontalOptions="Center" LegendPosition="Hidden" TooltipPosition="Hidden"
+                                                         BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}"
+                                                         AutomationProperties.IsInAccessibleTree="False" />
+                                        <VerticalStackLayout Spacing="1" BindableLayout.ItemsSource="{Binding VisibleAllocation}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AllocationItem">
+                                                    <Grid ColumnDefinitions="18,*" ColumnSpacing="6">
+                                                        <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" Color="{Binding Marker}"
+                                                                 VerticalOptions="Center" HorizontalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                        <Button Grid.Column="1" Text="{Binding Symbol}" MinimumHeightRequest="44" MinimumWidthRequest="48"
+                                                                Padding="4,5" HorizontalOptions="Start" LineBreakMode="CharacterWrap"
+                                                                BackgroundColor="Transparent" TextColor="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}"
+                                                                SemanticProperties.Description="{Binding AccessibilityLabel}" Clicked="AllocationSelected" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                        <Border IsVisible="{Binding ShowsAllocationSelection}" Padding="10,7" StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 9" BackgroundColor="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}">
+                                            <VerticalStackLayout x:DataType="vm:AllocationItem" BindingContext="{Binding SelectedAllocation, x:DataType=vm:PortfolioViewModel}" Spacing="4">
+                                                <Label Text="{Binding Symbol}" FontAttributes="Bold" LineBreakMode="CharacterWrap" />
+                                                <Label Text="{Binding Value}" AutomationId="AllocationSelectedValue" />
+                                                <Label Text="{Binding Percentage}" AutomationId="AllocationSelectedPercent" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                        <Button Text="{Binding AllAssetsLabel}" Command="{Binding ShowAllocationCommand}" IsVisible="{Binding HasMoreAssets}"
+                                                Style="{StaticResource ChoiceButton}" AutomationId="AllAllocation" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                            <Label Text="{Binding PositionsLabel}" Style="{StaticResource SectionTitle}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Picker ItemsSource="{Binding SortLabels}" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                                        Title="{Binding SortLabel}" SemanticProperties.Description="{Binding SortLabel}"
+                                        Style="{StaticResource FinancialSelector}" AutomationId="PositionSort" />
+                                <Button Grid.Column="1" Text="{Binding SortDirection}" SemanticProperties.Description="{Binding SortDirectionLabel}"
+                                        FontSize="20" WidthRequest="48" Command="{Binding ToggleSort}" Style="{StaticResource ChoiceButton}"
+                                        AutomationId="PositionSortDirection" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PositionRow">
+                        <Border Style="{StaticResource Card}" Padding="13,10" Margin="20,0,20,8" MinimumHeightRequest="64"
+                                SemanticProperties.Description="{Binding AccessibilityLabel}">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                                    <Label Text="{Binding Symbol}" FontAttributes="Bold" LineBreakMode="CharacterWrap" />
+                                    <Label Text="{Binding Amount}" Style="{StaticResource Caption}" LineBreakMode="CharacterWrap" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                    <Label Text="{Binding MarketValue}" FontAttributes="Bold" HorizontalTextAlignment="End" LineBreakMode="CharacterWrap" />
+                                    <Label Text="{Binding Return}" HorizontalTextAlignment="End" LineBreakMode="CharacterWrap" IsVisible="{Binding HasValue}">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding IsProfit}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightPositive}, Dark={StaticResource DarkPositive}}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Label" Binding="{Binding IsLoss}" Value="True">
+                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label Text="{Binding QuoteLabel}" IsVisible="{Binding HasMissingValue}" Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

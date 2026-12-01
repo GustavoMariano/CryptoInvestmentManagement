@@ -4,6 +4,8 @@
        x:Class="CryptoInvestmentManagement.Mobile.AppShell"
        FlyoutBehavior="Disabled" Shell.NavBarIsVisible="False"
        BackgroundColor="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}"
+       ForegroundColor="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}"
+       TitleColor="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}"
        TabBarBackgroundColor="{AppThemeBinding Light={StaticResource LightNavigation}, Dark={StaticResource DarkNavigation}}"
        TabBarForegroundColor="{AppThemeBinding Light={StaticResource LightPrimary}, Dark={StaticResource DarkPrimary}}"
        TabBarTitleColor="{AppThemeBinding Light={StaticResource LightPrimary}, Dark={StaticResource DarkPrimary}}"

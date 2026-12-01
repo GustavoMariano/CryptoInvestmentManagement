@@ -20,6 +20,8 @@ Pop-Location
 
 O script usa a pasta do Mobile para selecionar o SDK e gera saídas separadas em `artifacts/mobile/app` e `artifacts/mobile/diagnostics`. O build Release conserva CoreCLR, trimming parcial, NativeAOT desligado e a reflexão JSON padrão desligada. A distribuição de teste é APK para ARM64 e x64. O build `-Diagnostics` equivale a `-p:CimMobileDiagnostics=true` e mantém o protocolo M002. Para instalar localmente, use `adb -s <serial> install -r <apk>` em um dispositivo de teste.
 
+O guia de execução cobre a descoberta da instalação isolada, o emulador de 4 KB e o Visual Studio. [Executar o CIM Mobile no Windows](MOBILE-ANDROID.md)
+
 Para iOS, use Mac com Xcode compatível, instale o workload `maui-ios` com o SDK 11 selecionado dentro de `CryptoInvestmentManagement.Mobile` e adote `-p:CimMobileTarget=ios`. O mesmo parâmetro `CimMobileDiagnostics` seleciona a prova. A validação Release em iPhone ARM64 exige assinatura e provisionamento. [Pack iOS 27.2.11039](https://github.com/dotnet/macios/releases/tag/dotnet-11.0.1xx-xcode27.2.11039)
 
 ## Aplicativo e armazenamento
@@ -28,6 +30,6 @@ O APK normal usa `com.gustavomariano.cim` e a raiz privada `CIM`. A prova usa `c
 
 MAUI Shell usa uma barra inferior com cinco rotas fixas. As páginas são criadas sob demanda dentro de um escopo por janela. Os nomes visíveis acompanham o idioma e as rotas permanecem estáveis. O estado inicial é Carteira, escuro e en-US. As preferências refinam somente `theme` e `language` do JSON v1 existente. Os recursos de tradução usam en-US e pt-BR e a apresentação monetária usa USD e o formatador decimal do núcleo. Em Configurações, o navegador padrão é acionado pelo botão explícito do LinkedIn.
 
-A inicialização abre ou cria a carteira SQLite v4 e publica a avaliação local antes da tentativa de rede. O ciclo de atividade cancela o trabalho ao suspender, espera a execução anterior sair antes de retomar e reavalia a idade do cache. Carteira vazia não dispara consulta. As quatro áreas financeiras têm cabeçalhos e estados preparatórios, sem dados de demonstração na navegação normal.
+A inicialização abre ou cria a carteira SQLite v4 e publica a avaliação local antes da tentativa de rede. O ciclo de atividade cancela o trabalho ao suspender, espera a execução anterior sair antes de retomar e reavalia a idade do cache. Carteira vazia não dispara consulta. A Carteira apresenta a avaliação, a distribuição e as posições individuais e permite adicionar, editar ou excluir registros. Simuladores, Metas e Histórico mantêm suas páginas preparatórias.
 
 A compilação copia as matrizes oficiais para a pasta intermediária e gera os recursos nativos de ícone e splash. Os cinco ícones de navegação usam as geometrias correspondentes do WPF. [Marca oficial](../CryptoInvestmentManagement.Desktop/Assets/Branding/README.txt) · [Navegação MAUI Shell](https://learn.microsoft.com/en-us/dotnet/maui/fundamentals/shell/tabs?view=net-maui-11.0)

@@ -1,15 +1,24 @@
+using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Mobile.Services;
 using CryptoInvestmentManagement.Mobile.ViewModels;
 using CryptoInvestmentManagement.Mobile.Views;
+using CryptoInvestmentManagement.Services.Portfolio;
 
 namespace CryptoInvestmentManagement.Mobile;
 
 public partial class AppShell : Shell
 {
     private readonly TabBar _tabs = new();
+    private readonly MobilePreferences _preferences;
+    private readonly MobileServices _services;
+    private readonly PortfolioState _portfolio;
 
     internal AppShell(MobilePreferences preferences, MobileServices services, PortfolioState portfolio)
     {
+        _preferences = preferences;
+        _services = services;
+        _portfolio = portfolio;
         InitializeComponent();
         foreach (var destination in Destinations.All)
         {
@@ -17,9 +26,13 @@ public partial class AppShell : Shell
             tab.Items.Add(new ShellContent
             {
                 Route = destination.Route + "-home",
-                ContentTemplate = new DataTemplate(() => destination.Key == "Settings"
-                    ? new SettingsPage(new SettingsViewModel(preferences, services))
-                    : new WorkspacePage(new WorkspaceViewModel(preferences, destination, portfolio)))
+                ContentTemplate = new DataTemplate(() => destination.Key switch
+                {
+                    "Portfolio" => new PortfolioPage(new PortfolioViewModel(preferences, portfolio, services,
+                        AddPositionAsync, ShowPositionAsync, ShowAllocationAsync)),
+                    "Settings" => new SettingsPage(new SettingsViewModel(preferences, services)),
+                    _ => new WorkspacePage(new WorkspaceViewModel(preferences, destination))
+                })
             });
             _tabs.Items.Add(tab);
         }
@@ -30,6 +43,41 @@ public partial class AppShell : Shell
             for (int index = 0; index < Destinations.All.Count; index++)
                 _tabs.Items[index].Title = preferences.Text(Destinations.All[index].Key);
         };
+    }
+
+    private Task AddPositionAsync() => _portfolio.Snapshot is { } snapshot
+        ? ShowEditorAsync(null, snapshot) : Task.CompletedTask;
+
+    private async Task ShowPositionAsync(int id)
+    {
+        if (PortfolioPresentation.Find(_portfolio.Snapshot, id) is null)
+            return;
+
+        var page = new PositionDetailsPage(_portfolio);
+        var model = new PositionDetailsViewModel(id, _preferences, _portfolio, _services, ShowEditorAsync,
+            symbol => page.DisplayAlertAsync(_preferences.Text("PositionDeleteTitle"),
+                string.Format(_preferences.Culture, _preferences.Text("PositionDeletePrompt"), symbol),
+                _preferences.Text("PositionDelete"), _preferences.Text("PositionCancel")),
+            () => CloseAsync(page));
+        page.BindingContext = model;
+        await Navigation.PushAsync(page);
+    }
+
+    private async Task ShowEditorAsync(PositionValuation? row, PortfolioSnapshot snapshot)
+    {
+        var page = new PositionEditorPage();
+        var original = row is null ? null : new Coin(row.Id, row.Symbol, row.Quantity, row.AmountInvested, row.TargetProfitPrice);
+        page.BindingContext = new PositionEditorViewModel(_preferences, _services, snapshot, original, () => CloseAsync(page));
+        await Navigation.PushAsync(page);
+    }
+
+    private Task ShowAllocationAsync(IReadOnlyList<AllocationItem> items) =>
+        Navigation.PushAsync(new AllocationPage(_preferences.Text("PortfolioAllocation"), items));
+
+    private async Task CloseAsync(Page page)
+    {
+        if (ReferenceEquals(CurrentPage, page))
+            await Navigation.PopAsync();
     }
 
     protected override bool OnBackButtonPressed()

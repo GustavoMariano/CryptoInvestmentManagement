@@ -44,7 +44,12 @@ public sealed class MobileFoundationTests
         var snapshots = new List<PortfolioSnapshot?>();
         LocalSettings? settings = null;
 
-        await services.RunForegroundAsync(value => settings = value, snapshots.Add, TestContext.Current.CancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await services.RunForegroundAsync(value => settings = value, snapshot =>
+        {
+            snapshots.Add(snapshot);
+            cancellation.Cancel();
+        }, cancellation.Token);
 
         Assert.Equal(new LocalSettings(), settings);
         Assert.Empty(Assert.IsType<PortfolioSnapshot>(Assert.Single(snapshots)).Summary.Positions);

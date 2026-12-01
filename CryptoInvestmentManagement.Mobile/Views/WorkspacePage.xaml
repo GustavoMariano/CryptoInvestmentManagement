@@ -14,19 +14,12 @@
             </VerticalStackLayout>
             <Border Style="{StaticResource Card}" Padding="20,27">
                 <VerticalStackLayout Spacing="13">
-                    <Border Style="{StaticResource IconPlate}" HorizontalOptions="Start" IsVisible="{Binding ShowsStateIcon}">
+                    <Border Style="{StaticResource IconPlate}" HorizontalOptions="Start">
                         <Image Source="{Binding Icon}" WidthRequest="25" HeightRequest="25"
                                HorizontalOptions="Center" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
                     </Border>
-                    <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Start" />
                     <VerticalStackLayout Spacing="5">
-                        <Label Text="{Binding StateTitle}" Style="{StaticResource SectionTitle}" AutomationId="WorkspaceState">
-                            <Label.Triggers>
-                                <DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True">
-                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
-                                </DataTrigger>
-                            </Label.Triggers>
-                        </Label>
+                        <Label Text="{Binding StateTitle}" Style="{StaticResource SectionTitle}" AutomationId="WorkspaceState" />
                         <Label Text="{Binding StateDetail}" Style="{StaticResource MutedText}" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
