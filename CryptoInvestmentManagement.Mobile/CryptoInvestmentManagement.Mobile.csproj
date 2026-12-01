@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Version.props" />
   <PropertyGroup>
     <TargetFrameworks>net11.0-android;net11.0-ios</TargetFrameworks>
     <TargetFrameworks Condition="'$(CimMobileTarget)' == 'android'">net11.0-android</TargetFrameworks>
@@ -8,15 +9,22 @@
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>CIM Mobile POC</ApplicationTitle>
-    <ApplicationId>com.gustavomariano.cim.poc</ApplicationId>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationTitle>CIM</ApplicationTitle>
+    <ApplicationId>com.gustavomariano.cim</ApplicationId>
+    <ApplicationDisplayVersion>$(VersionPrefix)</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
     <MauiVersion>11.0.10</MauiVersion>
     <UseMonoRuntime>false</UseMonoRuntime>
     <PublishAot>false</PublishAot>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">16.4</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(CimMobileDiagnostics)' == 'true'">
+    <ApplicationTitle>CIM Mobile POC</ApplicationTitle>
+    <ApplicationId>com.gustavomariano.cim.poc</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <DefineConstants>$(DefineConstants);CIM_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -33,10 +41,35 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.Maui" Version="2.2.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Infra\CryptoInvestmentManagement.Infra.csproj" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Services\CryptoInvestmentManagement.Services.csproj" />
   </ItemGroup>
+
+  <ItemGroup Condition="'$(CimMobileDiagnostics)' != 'true'">
+    <Compile Remove="Diagnostics\**\*.cs;DiagnosticPage.cs;DiagnosticApp.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <MauiImage Include="Resources\Images\tab_*.svg" BaseSize="24,24" />
+  </ItemGroup>
+
+  <Target Name="PrepareCimBranding" BeforeTargets="ResizetizeCollectItems">
+    <PropertyGroup>
+      <_OfficialBrand>$(MSBuildProjectDirectory)\..\CryptoInvestmentManagement.Desktop\Assets\Branding</_OfficialBrand>
+      <_GeneratedBrand>$(IntermediateOutputPath)cim-brand</_GeneratedBrand>
+    </PropertyGroup>
+    <Copy SourceFiles="$(_OfficialBrand)\CIM.svg;$(_OfficialBrand)\CIM.svg;$(_OfficialBrand)\png\CIM-256.png"
+          DestinationFiles="$(_GeneratedBrand)\cim_foreground.svg;$(_GeneratedBrand)\cim_splash.svg;$(_GeneratedBrand)\cim_brand.png"
+          SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <MauiIcon Include="Resources\AppIcon\cim_app_icon.svg" ForegroundFile="$(_GeneratedBrand)\cim_foreground.svg"
+                Color="#10243A" ForegroundScale="0.64" BaseSize="256,256" />
+      <MauiSplashScreen Include="$(_GeneratedBrand)\cim_splash.svg" Color="#0E121B" BaseSize="112,112" />
+      <MauiImage Include="$(_GeneratedBrand)\cim_brand.png" Resize="false" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
     <BundleResource Include="Platforms/iOS/PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />

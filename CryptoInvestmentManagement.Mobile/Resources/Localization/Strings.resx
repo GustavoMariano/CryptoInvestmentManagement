@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Portfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="Simulators" xml:space="preserve"><value>Simulators</value></data>
+  <data name="Goals" xml:space="preserve"><value>Goals</value></data>
+  <data name="History" xml:space="preserve"><value>History</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="PortfolioIntro" xml:space="preserve"><value>Track the positions stored on this device.</value></data>
+  <data name="SimulatorsIntro" xml:space="preserve"><value>Plan changes to your positions in USD.</value></data>
+  <data name="GoalsIntro" xml:space="preserve"><value>Keep your investment targets in view.</value></data>
+  <data name="HistoryIntro" xml:space="preserve"><value>Review how your portfolio changes over time.</value></data>
+  <data name="PortfolioEmpty" xml:space="preserve"><value>No positions yet</value></data>
+  <data name="PortfolioDetail" xml:space="preserve"><value>Your positions and their USD values will appear here.</value></data>
+  <data name="PortfolioLoaded" xml:space="preserve"><value>Local portfolio ready</value></data>
+  <data name="PortfolioLoadedDetail" xml:space="preserve"><value>Your positions are available on this device.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Opening your local portfolio…</value></data>
+  <data name="StorageError" xml:space="preserve"><value>Could not open your portfolio</value></data>
+  <data name="StorageErrorDetail" xml:space="preserve"><value>Reopen the app to try again.</value></data>
+  <data name="SimulatorsEmpty" xml:space="preserve"><value>No simulation open</value></data>
+  <data name="SimulatorsDetail" xml:space="preserve"><value>Simulation inputs and results will appear here.</value></data>
+  <data name="GoalsEmpty" xml:space="preserve"><value>No goals yet</value></data>
+  <data name="GoalsDetail" xml:space="preserve"><value>Portfolio, asset and position goals will appear here.</value></data>
+  <data name="HistoryEmpty" xml:space="preserve"><value>No records to show</value></data>
+  <data name="HistoryDetail" xml:space="preserve"><value>The portfolio timeline will appear here.</value></data>
+  <data name="PortfolioSection" xml:space="preserve"><value>Overview and positions</value></data>
+  <data name="PortfolioSectionDetail" xml:space="preserve"><value>Summary, asset distribution and position details.</value></data>
+  <data name="SimulatorsSection" xml:space="preserve"><value>Simulation tools</value></data>
+  <data name="SimulatorsSectionDetail" xml:space="preserve"><value>Contributions, target prices and portfolio projections.</value></data>
+  <data name="GoalsSection" xml:space="preserve"><value>Progress</value></data>
+  <data name="GoalsSectionDetail" xml:space="preserve"><value>Targets and their progress within the portfolio.</value></data>
+  <data name="HistorySection" xml:space="preserve"><value>Portfolio timeline</value></data>
+  <data name="HistorySectionDetail" xml:space="preserve"><value>Historical valuations and position details.</value></data>
+  <data name="SettingsIntro" xml:space="preserve"><value>Appearance, language and app information.</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="LanguagePortuguese" xml:space="preserve"><value>Português (Brasil)</value></data>
+  <data name="About" xml:space="preserve"><value>About CIM</value></data>
+  <data name="Product" xml:space="preserve"><value>Crypto Investment Management</value></data>
+  <data name="Version" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Manage and track a cryptocurrency portfolio with USD valuations and local storage.</value></data>
+  <data name="Credits" xml:space="preserve"><value>Conceived and developed by Gustavo Mariano with AI assistance from OpenAI Codex.</value></data>
+  <data name="LinkedIn" xml:space="preserve"><value>Open LinkedIn profile</value></data>
+  <data name="QuoteSource" xml:space="preserve"><value>Quote source · Binance Spot</value></data>
+  <data name="LicensesHeading" xml:space="preserve"><value>Dependencies and licenses</value></data>
+  <data name="Licenses" xml:space="preserve"><value>.NET MAUI, CommunityToolkit.Mvvm, LiveCharts2, SkiaSharp, EF Core and Open XML SDK use MIT licenses. SQLite is in the public domain. SQLitePCLRaw uses Apache 2.0.</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Could not save your preference. Try again.</value></data>
+  <data name="BrowserError" xml:space="preserve"><value>Could not open the default browser.</value></data>
+</root>

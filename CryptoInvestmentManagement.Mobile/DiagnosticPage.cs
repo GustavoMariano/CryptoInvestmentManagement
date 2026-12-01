@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CryptoInvestmentManagement.Mobile.Diagnostics;
+using CryptoInvestmentManagement.Mobile.Services;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
@@ -14,6 +15,7 @@ public sealed class DiagnosticPage : ContentPage
 {
     private static readonly SKColor[] SeriesColors = [new(17, 118, 112), new(73, 94, 178)];
     private readonly PocRunner _runner;
+    private readonly MobileStorage _storage;
     private readonly Dictionary<string, Label> _results = new(StringComparer.Ordinal);
     private readonly Label _summary = new() { Text = "NOT RUN · Automated checks", FontAttributes = FontAttributes.Bold };
     private readonly Label _lifecycle = new() { Text = "NOT RUN · Reopening previous run" };
@@ -27,9 +29,10 @@ public sealed class DiagnosticPage : ContentPage
     private bool _foreground = true;
     private bool _busy;
 
-    internal DiagnosticPage(PocRunner runner)
+    internal DiagnosticPage(MobileStorage storage)
     {
-        _runner = runner;
+        _storage = storage;
+        _runner = new PocRunner(storage.Root);
         var content = new VerticalStackLayout { Padding = new Thickness(20, 36, 20, 28), Spacing = 13 };
         content.Children.Add(new Label { Text = "CIM Mobile POC", FontSize = 28, FontAttributes = FontAttributes.Bold });
         content.Children.Add(new Label
@@ -72,7 +75,11 @@ public sealed class DiagnosticPage : ContentPage
     {
         try
         {
-            var result = await Task.Run(_runner.CheckPreviousWallet);
+            var result = await Task.Run(() =>
+            {
+                PlatformStorage.Prepare(_storage);
+                return _runner.CheckPreviousWallet();
+            });
             _lifecycle.Text = result.StartsWith("Previous", StringComparison.Ordinal)
                 ? $"PASS · {result}" : $"NOT RUN · {result}";
         }
@@ -97,8 +104,11 @@ public sealed class DiagnosticPage : ContentPage
         var clock = Stopwatch.StartNew();
         try
         {
-            var run = await Task.Run(() => _runner.ExecuteAsync(
-                check => Dispatcher.Dispatch(() => Present(check)), cancellation.Token));
+            var run = await Task.Run(() =>
+            {
+                PlatformStorage.Prepare(_storage);
+                return _runner.ExecuteAsync(check => Dispatcher.Dispatch(() => Present(check)), cancellation.Token);
+            });
             _lastRun = run;
             foreach (var check in run.Checks)
                 Present(check);

@@ -33,7 +33,7 @@ The release script creates an installer, an application ZIP and SHA-256 checksum
 
 ## Architecture and privacy
 
-The mobile diagnostic project has a separate .NET 11 toolchain and uses synthetic data. [Mobile proof of concept](docs/MOBILE-M002.md)
+The MAUI mobile foundation uses a separate .NET 11 toolchain. The diagnostic build uses its own application ID and synthetic data. [Mobile build and architecture](docs/MOBILE-FOUNDATION.md)
 
 The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Services hold the calculations and application workflows. Infra manages the versioned SQLite database, quote cache, settings and local logs. In Visual Studio 2022 version 17.11 or later, use the shared **CIM Desktop** launch profile to run the WPF project under `1 - UI`.
 

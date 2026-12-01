@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    x:Class="CryptoInvestmentManagement.Mobile.Resources.Styles.MobileStyles">
+    <Color x:Key="DarkBackground">#0E121B</Color>
+    <Color x:Key="LightBackground">#F1F5F9</Color>
+    <Color x:Key="DarkSurface">#19212E</Color>
+    <Color x:Key="LightSurface">#FFFFFF</Color>
+    <Color x:Key="DarkInset">#151C28</Color>
+    <Color x:Key="LightInset">#F5F8FC</Color>
+    <Color x:Key="DarkText">#F1F5F9</Color>
+    <Color x:Key="LightText">#0F172A</Color>
+    <Color x:Key="DarkMuted">#94A3B8</Color>
+    <Color x:Key="LightMuted">#475569</Color>
+    <Color x:Key="DarkPrimary">#6595FA</Color>
+    <Color x:Key="LightPrimary">#2563EB</Color>
+    <Color x:Key="DarkPositive">#34D399</Color>
+    <Color x:Key="LightPositive">#047857</Color>
+    <Color x:Key="DarkNegative">#F87171</Color>
+    <Color x:Key="LightNegative">#DC2626</Color>
+    <Color x:Key="DarkBorder">#293343</Color>
+    <Color x:Key="LightBorder">#DCE3EB</Color>
+    <Color x:Key="DarkNavigation">#121925</Color>
+    <Color x:Key="LightNavigation">#F9FBFE</Color>
+    <Color x:Key="DarkSelection">#223456</Color>
+    <Color x:Key="LightSelection">#E6EEFF</Color>
+    <Color x:Key="DarkSelectionBorder">#6595FA</Color>
+    <Color x:Key="LightSelectionBorder">#2563EB</Color>
+
+    <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightBackground}, Dark={StaticResource DarkBackground}}" />
+    </Style>
+    <Style TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+        <Setter Property="LineBreakMode" Value="WordWrap" />
+    </Style>
+    <Style x:Key="PageTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="32" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+        <Setter Property="SemanticProperties.HeadingLevel" Value="Level1" />
+    </Style>
+    <Style x:Key="SectionTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+        <Setter Property="SemanticProperties.HeadingLevel" Value="Level2" />
+    </Style>
+    <Style x:Key="MutedText" TargetType="Label">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+    </Style>
+    <Style x:Key="Caption" TargetType="Label" BasedOn="{StaticResource MutedText}">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style x:Key="ValidationText" TargetType="Label">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" />
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource LightBorder}, Dark={StaticResource DarkBorder}}" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 19" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+    <Style x:Key="IconPlate" TargetType="Border">
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 13" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}" />
+        <Setter Property="WidthRequest" Value="51" />
+        <Setter Property="HeightRequest" Value="51" />
+    </Style>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource DarkBackground}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightPrimary}, Dark={StaticResource DarkPrimary}}" />
+    </Style>
+    <Style x:Key="ChoiceButton" TargetType="Button">
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="BorderWidth" Value="1" />
+        <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightBorder}, Dark={StaticResource DarkBorder}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightInset}, Dark={StaticResource DarkInset}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+    </Style>
+    <Style x:Key="FinancialInput" TargetType="Entry">
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+        <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightInset}, Dark={StaticResource DarkInset}}" />
+    </Style>
+    <Style x:Key="FinancialSelector" TargetType="Picker">
+        <Setter Property="MinimumHeightRequest" Value="48" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}" />
+        <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource LightMuted}, Dark={StaticResource DarkMuted}}" />
+    </Style>
+    <Style x:Key="FinancialList" TargetType="CollectionView">
+        <Setter Property="ItemsUpdatingScrollMode" Value="KeepScrollOffset" />
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}" />
+    </Style>
+    <Style TargetType="ActivityIndicator">
+        <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource LightPrimary}, Dark={StaticResource DarkPrimary}}" />
+    </Style>
+</ResourceDictionary>

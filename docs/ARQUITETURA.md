@@ -10,10 +10,13 @@ O CIM é uma aplicação Windows sem cadastro de contas. O núcleo usa .NET 10, 
 | Infra | SQLite, migração, resguardo e restauração da carteira, cache, configurações, logs e gravação atômica | Domain |
 | Services | Avaliação e revisão da carteira, cotações, CRUD de posições e metas, histórico e exportação | Domain, Infra |
 | Desktop | Shell WPF, Carteira, Simuladores, Metas, Histórico, Configurações e composição dos serviços | Domain, Infra, Services |
+| Mobile | Fundação MAUI, navegação inferior, armazenamento privado, preferências e diagnóstico opt-in | Domain, Infra, Services |
 | Tests | Regras financeiras, SQLite temporário, concorrência, transporte sintético e artefatos de exportação | Domain, Infra, Services |
 | Desktop.Tests | Painel, preferências, edição, traduções e atualização de cotações com dados sintéticos | Desktop |
 
 A interface recebe uma avaliação com `PortfolioSummary`, `PositionValuation` e `MarketSnapshot`. Os cálculos, os serviços, a persistência e a migração de carteiras legadas funcionam independentemente da interface. Cada operação de persistência abre e descarta sua própria conexão ou contexto.
+
+O Mobile usa o SDK 11 e mantém a prova M002 em um build com identificador e armazenamento próprios. O filtro `CryptoInvestmentManagement.Desktop.slnf` seleciona a compilação do Desktop no SDK 10. [Fundação Mobile](MOBILE-FOUNDATION.md)
 
 ## Avaliação em USD
 

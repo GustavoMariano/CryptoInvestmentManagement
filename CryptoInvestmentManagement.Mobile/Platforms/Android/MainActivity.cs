@@ -3,7 +3,7 @@ using Android.Content.PM;
 
 namespace CryptoInvestmentManagement.Mobile;
 
-[Activity(Theme = "@style/Maui.MainTheme", MainLauncher = true,
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
         ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public sealed class MainActivity : MauiAppCompatActivity;

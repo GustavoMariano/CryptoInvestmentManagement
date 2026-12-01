@@ -1,0 +1,99 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Infra.Settings;
+using CryptoInvestmentManagement.Mobile.Services;
+
+namespace CryptoInvestmentManagement.Mobile.ViewModels;
+
+internal sealed class SettingsViewModel : ObservableObject
+{
+    private static readonly Uri DeveloperProfile = new("https://www.linkedin.com/in/gustavo-mariano/");
+    private readonly MobilePreferences _preferences;
+    private readonly MobileServices _services;
+    private string? _errorKey;
+
+    public SettingsViewModel(MobilePreferences preferences, MobileServices services)
+    {
+        _preferences = preferences;
+        _services = services;
+        ChangeCommand = new AsyncRelayCommand<string>(ChangeAsync, _ => _preferences.IsReady);
+        OpenProfileCommand = new AsyncRelayCommand(OpenProfileAsync);
+        preferences.PropertyChanged += (_, _) =>
+        {
+            ChangeCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(string.Empty);
+        };
+    }
+
+    public IAsyncRelayCommand<string> ChangeCommand { get; }
+    public IAsyncRelayCommand OpenProfileCommand { get; }
+    public string Title => Text("Settings");
+    public string Intro => Text("SettingsIntro");
+    public string Appearance => Text("Appearance");
+    public string Theme => Text("Theme");
+    public string ThemeDark => Text("ThemeDark");
+    public string ThemeLight => Text("ThemeLight");
+    public string Language => Text("Language");
+    public string LanguageEnglish => Text("LanguageEnglish");
+    public string LanguagePortuguese => Text("LanguagePortuguese");
+    public string About => Text("About");
+    public string Product => Text("Product");
+    public string Version => string.Format(_preferences.Culture, Text("Version"), AppInfo.Current.VersionString);
+    public string Description => Text("AboutDescription");
+    public string Credits => Text("Credits");
+    public string LinkedIn => Text("LinkedIn");
+    public string QuoteSource => Text("QuoteSource");
+    public string LicensesHeading => Text("LicensesHeading");
+    public string Licenses => Text("Licenses");
+    public bool IsDark => _preferences.Settings.Theme == DesktopTheme.Dark;
+    public bool IsLight => !IsDark;
+    public bool IsPortuguese => _preferences.Settings.Language == LocalSettings.BrazilianPortugueseLanguage;
+    public bool IsEnglish => !IsPortuguese;
+    public bool HasError => _errorKey is not null;
+    public string Error => _errorKey is { } key ? Text(key) : "";
+
+    private string Text(string key) => _preferences.Text(key);
+
+    private async Task ChangeAsync(string? value)
+    {
+        SetError(null);
+        try
+        {
+            var changed = await Task.Run(() => _services.Settings.Update(current => value switch
+            {
+                "dark" => current with { Theme = DesktopTheme.Dark },
+                "light" => current with { Theme = DesktopTheme.Light },
+                LocalSettings.EnglishLanguage or LocalSettings.BrazilianPortugueseLanguage => current with { Language = value },
+                _ => throw new ArgumentOutOfRangeException(nameof(value))
+            }));
+            _preferences.Apply(changed);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            await Task.Run(() => _services.Diagnostics.TryWrite(DiagnosticEvent.SettingsWrite, error));
+            SetError("SaveError");
+        }
+    }
+
+    private async Task OpenProfileAsync()
+    {
+        SetError(null);
+        try
+        {
+            if (!await Browser.Default.OpenAsync(DeveloperProfile, BrowserLaunchMode.External))
+                SetError("BrowserError");
+        }
+        catch (Exception)
+        {
+            SetError("BrowserError");
+        }
+    }
+
+    private void SetError(string? key)
+    {
+        _errorKey = key;
+        OnPropertyChanged(nameof(Error));
+        OnPropertyChanged(nameof(HasError));
+    }
+}

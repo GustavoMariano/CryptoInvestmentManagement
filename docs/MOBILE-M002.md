@@ -9,23 +9,18 @@ Na raiz do repositório, use um executável do SDK .NET 10 com `CryptoInvestment
 No diretório `CryptoInvestmentManagement.Mobile`, use o SDK .NET 11.0.100. `CimMobileTarget` limita o restore à plataforma em validação. O projeto declara `net11.0-android` e `net11.0-ios`. O perfil Release usa CoreCLR, trimming parcial e reflexão JSON padrão desligada. NativeAOT está desabilitado. O ReadyToRun no Android segue o SDK.
 
 ~~~powershell
-# From CryptoInvestmentManagement.Mobile
-$dotnet11 = "C:/path/to/dotnet11/dotnet.exe"
-$androidSdk = "C:/path/to/android-sdk"
-$jdk21 = "C:/Program Files/Android/openjdk/jdk-21.0.8"
-& $dotnet11 restore -p:CimMobileTarget=android -p:NuGetAuditMode=all
-& $dotnet11 publish -f net11.0-android -c Release -p:CimMobileTarget=android `
-    "-p:AndroidSdkDirectory=$androidSdk" "-p:JavaSdkDirectory=$jdk21"
+# From the repository root, with the tool paths set as described in MOBILE-FOUNDATION.md.
+& ./scripts/Build-MobileAndroid.ps1 -Dotnet $sdk11 -AndroidSdk $androidSdk -JavaSdk $jdk21 -Diagnostics
 ~~~
 
-O APK de prova inclui ARM64 e x64. Use a plataforma Android 37.0, build-tools 37.0.0, JDK 21 e o workload `maui-android`. Confira o alinhamento do APK com `zipalign -c -P 16 -v 4` e os segmentos ELF das bibliotecas nativas. `adb shell getconf PAGE_SIZE` confirma o tamanho de página no emulador ou dispositivo.
+O script define `CimMobileDiagnostics=true` e gera o APK de prova ARM64 e x64 em `artifacts/mobile/diagnostics`. Use a plataforma Android 37.0, build-tools 37.0.0, JDK 21 e o workload `maui-android`. Confira o alinhamento do APK com `zipalign -c -P 16 -v 4` e os segmentos ELF das bibliotecas nativas. `adb shell getconf PAGESIZE` confirma o tamanho de página no emulador ou dispositivo. [Preparação das ferramentas](MOBILE-FOUNDATION.md)
 
 Em Mac com Xcode 27.2 para o workload iOS `27.2.11039`, execute no diretório Mobile. [Toolchain iOS](https://github.com/dotnet/macios/releases/tag/dotnet-11.0.1xx-xcode27.2.11039)
 
 ~~~sh
-dotnet restore -p:CimMobileTarget=ios
-dotnet build -f net11.0-ios -c Release -p:CimMobileTarget=ios -r iossimulator-arm64
-dotnet publish -f net11.0-ios -c Release -p:CimMobileTarget=ios -r ios-arm64
+dotnet restore -p:CimMobileTarget=ios -p:CimMobileDiagnostics=true
+dotnet build -f net11.0-ios -c Release -p:CimMobileTarget=ios -p:CimMobileDiagnostics=true -r iossimulator-arm64
+dotnet publish -f net11.0-ios -c Release -p:CimMobileTarget=ios -p:CimMobileDiagnostics=true -r ios-arm64
 ~~~
 
 Configure assinatura e provisionamento para instalar no iPhone. Registre simulador e dispositivo separadamente. No iPhone, confira as linhas **SQLite native and wallet v4** e **EF Core CRUD and exact decimals** em Release antes de executar o restante do roteiro.

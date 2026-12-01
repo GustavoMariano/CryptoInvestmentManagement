@@ -1,4 +1,5 @@
-using CryptoInvestmentManagement.Mobile.Diagnostics;
+using CryptoInvestmentManagement.Mobile.Services;
+using CryptoInvestmentManagement.Mobile.ViewModels;
 using LiveChartsCore.SkiaSharpView.Maui;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp.Views.Maui.Controls.Hosting;
@@ -10,29 +11,23 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>().UseSkiaSharp().UseLiveCharts();
-        builder.Services.AddSingleton(_ => new PocRunner(CreatePrivateRoot()));
-        builder.Services.AddSingleton(services => new DiagnosticPage(services.GetRequiredService<PocRunner>()));
-        return builder.Build();
-    }
-
-    private static string CreatePrivateRoot()
-    {
+        builder.UseSkiaSharp().UseLiveCharts();
+#if CIM_DIAGNOSTICS
+        builder.UseMauiApp<DiagnosticApp>();
+        builder.Services.AddSingleton(_ => PlatformStorage.Locate(diagnostics: true));
+        builder.Services.AddSingleton(services => new DiagnosticPage(services.GetRequiredService<MobileStorage>()));
+#else
+        builder.UseMauiApp<App>();
 #if ANDROID
-        var directory = Android.App.Application.Context.NoBackupFilesDir?.AbsolutePath
-            ?? throw new IOException("The Android no-backup directory is unavailable.");
-#elif IOS
-        var directory = Foundation.NSSearchPath.GetDirectories(
-            Foundation.NSSearchPathDirectory.ApplicationSupportDirectory, Foundation.NSSearchPathDomain.User, true).First();
+        builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<AppShell, MobileShellRenderer>());
 #endif
-        var root = Path.Combine(directory, "CIM-M002");
-        Directory.CreateDirectory(root);
-#if IOS
-        using var url = Foundation.NSUrl.FromFilename(root);
-        using var excluded = Foundation.NSNumber.FromBoolean(true);
-        if (!url.SetResource(Foundation.NSUrl.IsExcludedFromBackupKey, excluded, out var error))
-            throw new IOException($"The iOS wallet directory could not be excluded from backup ({error?.Code}).");
+        builder.Services.AddScoped(_ => PlatformStorage.Locate());
+        builder.Services.AddScoped(services => new MobileServices(services.GetRequiredService<MobileStorage>()));
+        builder.Services.AddScoped(_ => new MobilePreferences());
+        builder.Services.AddScoped(_ => new PortfolioState());
+        builder.Services.AddScoped(services => new AppShell(services.GetRequiredService<MobilePreferences>(),
+            services.GetRequiredService<MobileServices>(), services.GetRequiredService<PortfolioState>()));
 #endif
-        return root;
+        return builder.Build();
     }
 }

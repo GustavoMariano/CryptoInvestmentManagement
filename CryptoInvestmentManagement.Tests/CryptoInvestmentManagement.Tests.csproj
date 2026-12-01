@@ -21,6 +21,11 @@
     <ProjectReference Include="..\CryptoInvestmentManagement.Infra\CryptoInvestmentManagement.Infra.csproj" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Services\CryptoInvestmentManagement.Services.csproj" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\Diagnostics\*.cs" Link="MobilePoc\%(Filename)%(Extension)" />
+    <Compile Include="..\CryptoInvestmentManagement.Mobile\Services\ForegroundCycle.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileStorage.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileServices.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\Destinations.cs;..\CryptoInvestmentManagement.Mobile\Resources\Localization\MobileText.cs"
+             Link="MobileFoundation\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\CryptoInvestmentManagement.Mobile\Resources\Localization\Strings*.resx"
+                      Link="MobileFoundation\%(Filename)%(Extension)"
+                      ManifestResourceName="CryptoInvestmentManagement.Mobile.Resources.Localization.%(Filename)" />
   </ItemGroup>
 
 </Project>

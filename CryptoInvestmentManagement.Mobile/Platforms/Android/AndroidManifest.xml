@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
-  <application android:allowBackup="false" android:fullBackupContent="@xml/poc_backup_rules"
+  <application android:icon="@mipmap/cim_app_icon" android:roundIcon="@mipmap/cim_app_icon_round"
+               android:allowBackup="false" android:fullBackupContent="@xml/poc_backup_rules"
                android:dataExtractionRules="@xml/poc_data_extraction_rules" />
 </manifest>
