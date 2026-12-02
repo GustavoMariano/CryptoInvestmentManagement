@@ -22,6 +22,69 @@ namespace CryptoInvestmentManagement.Tests.MobilePortfolio;
 
 public sealed class MobilePortfolioTests
 {
+    [Fact]
+    public void ApplyingAReferenceQuoteInvalidatesPreviouslyCalculatedResults()
+    {
+        var culture = MobileText.Culture("en-US");
+        var form = new SimulatorForm(SimulatorTool.BreakEven, culture, key => key, () => null);
+        form.RefreshFields(culture, SimulationAlternative.Usd);
+        form.Fields.Single(field => field.Key == "SimQuantity").Input = "2";
+        form.Fields.Single(field => field.Key == "SimInvested").Input = "10";
+        form.UseQuote(4m);
+        form.Calculate();
+        Assert.Equal(4m, Assert.IsType<BreakEvenOutcome>(form.Outcome).ReferencePriceUsd);
+        form.UseQuote(8m);
+        Assert.Null(form.Outcome);
+        Assert.Empty(form.ResultValues());
+        form.Calculate();
+        Assert.Equal(8m, Assert.IsType<BreakEvenOutcome>(form.Outcome).ReferencePriceUsd);
+    }
+
+    [Fact]
+    public async Task UnexpectedDocumentIsRejectedWithoutReadingItsPayload()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 1m, 10m);
+        var badDocument = new NonWalletStream();
+        await Assert.ThrowsAsync<InvalidDataException>(() => fixture.Services.StageRestoreAsync("document.db",
+            () => Task.FromResult<Stream>(badDocument), legacy: false, TestToken));
+        Assert.Equal(16, badDocument.ReadBytes);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(fixture.Services.Storage.Transfers));
+        Assert.Single(fixture.Services.Coins.GetAllCoins());
+    }
+
+    private sealed class NonWalletStream : MemoryStream
+    {
+        public int ReadBytes { get; private set; }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Assert.InRange(ReadBytes + buffer.Length, 1, 16);
+            buffer.Span.Clear();
+            ReadBytes += buffer.Length;
+            return ValueTask.FromResult(buffer.Length);
+        }
+    }
+
+    [Fact]
+    public async Task ManualRefreshJoinsTheSingleAutomaticRefreshDuringWalletChanges()
+    {
+        var transport = new BlockingTransport();
+        await using var fixture = new WalletFixture(transport);
+        fixture.Insert("BTC", 1m, 10m);
+        fixture.Start();
+        var initial = await fixture.ReadAsync();
+        await fixture.Services.UpdatePreferencesAsync(settings => settings with { AutoRefreshEnabled = true });
+        await transport.Entered.Task.WaitAsync(TimeSpan.FromSeconds(8), TestToken);
+
+        Assert.True(await fixture.Services.RefreshAsync());
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.SavePositionAsync(new Coin(0, "ETH", 2m, 20m, 0m), initial));
+        var latest = await fixture.ReadAsync();
+        Assert.Equal(2, latest.Summary.Positions.Count);
+        Assert.True(fixture.Services.Portfolio.IsCurrent(latest));
+    }
+
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -522,7 +585,12 @@ public sealed class MobilePortfolioTests
         Assert.All(restored.Summary.Positions, position => Assert.Equal("BTC", position.Symbol));
         Assert.Equal(0.1234567890123456789012345678m, restored.Summary.Positions[0].Quantity);
         Assert.Equal(settings, service.Settings.Load().Settings);
-        Assert.Equal(3, service.Wallet.InspectBackup(Assert.Single(Directory.GetFiles(service.Storage.RecoveryBackups))).PositionCount);
+        var recoveryPath = Assert.Single(Directory.GetFiles(service.Storage.RecoveryBackups));
+        Assert.Equal(3, service.Wallet.InspectBackup(recoveryPath).PositionCount);
+        using var recovery = await service.StageRestoreAsync(Path.GetFileName(recoveryPath),
+            () => Task.FromResult<Stream>(File.OpenRead(recoveryPath)), legacy: false, TestToken);
+        Assert.True(await service.RestoreAsync(recovery, authorized: true));
+        Assert.Equal(previous.Summary.Positions, (await fixture.ReadAsync()).Summary.Positions);
     }
 
     [Fact]

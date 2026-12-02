@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Infra.Diagnostics;
 using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Mobile.Services;
+using CryptoInvestmentManagement.Mobile.Views;
 using CryptoInvestmentManagement.Services.Diagnostics;
 
 namespace CryptoInvestmentManagement.Mobile.ViewModels;
@@ -150,15 +151,13 @@ internal sealed class DataManagementViewModel : ObservableObject
 
     private async Task ResetAsync()
     {
-        var backup = T("DataBackupFirst");
-        var next = T("DataContinueErase");
-        var chosen = await _page().DisplayActionSheetAsync(T("DataEraseWarning"), T("PositionCancel"), null, backup, next);
-        if (chosen == backup)
+        var chosen = await PrivateDataWarningPage.ShowAsync(_page(), _preferences, _state.Snapshot is not null);
+        if (chosen == ErasureChoice.Backup)
         {
             await BackupAsync();
             return;
         }
-        if (chosen != next || !await _page().DisplayAlertAsync(T("DataReset"), T("DataEraseConfirm"),
+        if (chosen != ErasureChoice.Continue || !await _page().DisplayAlertAsync(T("DataReset"), T("DataEraseConfirm"),
             T("DataErase"), T("PositionCancel")))
         {
             SetMessage("DataCanceled");

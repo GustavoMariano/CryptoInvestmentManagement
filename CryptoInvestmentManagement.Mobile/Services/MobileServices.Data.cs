@@ -75,9 +75,15 @@ internal sealed partial class MobileServices
         try
         {
             await using (var input = await open().ConfigureAwait(false))
-            await using (var output = new FileStream(incoming.Path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                bufferSize: 81920, useAsync: true))
             {
+                var header = new byte[16];
+                if (await input.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, cancellation).ConfigureAwait(false) != header.Length ||
+                    !header.AsSpan().SequenceEqual("SQLite format 3\0"u8))
+                    throw new InvalidDataException("The selected document is not a SQLite wallet.");
+
+                await using var output = new FileStream(incoming.Path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    bufferSize: 81920, useAsync: true);
+                await output.WriteAsync(header, cancellation).ConfigureAwait(false);
                 await input.CopyToAsync(output, cancellation).ConfigureAwait(false);
                 await output.FlushAsync(cancellation).ConfigureAwait(false);
             }

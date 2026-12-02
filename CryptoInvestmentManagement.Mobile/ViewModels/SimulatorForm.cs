@@ -77,12 +77,16 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
         Set("SimInvested", row.Amounts.InvestedUsd);
     }
 
-    public void UseQuote(decimal quote) => Set(Tool switch
+    public void UseQuote(decimal quote)
     {
-        SimulatorTool.FutureValue or SimulatorTool.BreakEven => "SimReference",
-        SimulatorTool.PartialSale => "SimSalePrice",
-        _ => "SimPurchasePrice"
-    }, quote);
+        Set(Tool switch
+        {
+            SimulatorTool.FutureValue or SimulatorTool.BreakEven => "SimReference",
+            SimulatorTool.PartialSale => "SimSalePrice",
+            _ => "SimPurchasePrice"
+        }, quote);
+        ClearResult();
+    }
 
     private void Set(string key, decimal value)
     {

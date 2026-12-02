@@ -12,6 +12,30 @@ namespace CryptoInvestmentManagement.Tests.MobileFoundation;
 public sealed class MobileFoundationTests
 {
     [Fact]
+    public async Task FailedForegroundRunDoesNotPoisonSubsequentActivation()
+    {
+        var seen = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new InvalidOperationException("Synthetic platform failure");
+        var runs = 0;
+        await using var cycle = new ForegroundCycle(_ =>
+        {
+            if (Interlocked.Increment(ref runs) == 1)
+                throw failure;
+            resumed.TrySetResult();
+            return Task.CompletedTask;
+        }, error => seen.TrySetResult(error));
+
+        var timeout = TimeSpan.FromSeconds(5);
+        var token = TestContext.Current.CancellationToken;
+        cycle.Start();
+        Assert.Same(failure, await seen.Task.WaitAsync(timeout, token));
+        cycle.Stop();
+        cycle.Start();
+        await resumed.Task.WaitAsync(timeout, token);
+        Assert.Equal(2, runs);
+    }
+    [Fact]
     public void ProductionAndDiagnosticsHaveIndependentWalletsAndSettings()
     {
         using var scratch = new Scratch();

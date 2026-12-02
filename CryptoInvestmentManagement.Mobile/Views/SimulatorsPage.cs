@@ -100,19 +100,21 @@ internal sealed class SimulatorPage : FinancialPage
                 RenderFields();
                 ClearResult();
             };
-            _selectors.Add(Field(T("FinanceMode"), mode));
+            _selectors.Add(FormField(T("FinanceMode"), mode));
         }
         if (_form.Tool == SimulatorTool.Projection)
             return;
 
         var rows = _form.Positions.ToArray();
         var positions = Choice(T("FinanceSource"), "SimulatorPosition");
-        positions.ItemsSource = new[] { T("FinanceManual") }.Concat(rows.Select(row => $"{row.Symbol} · #{row.Id}")).ToArray();
         var index = Array.FindIndex(rows, row => row.Id == _selected);
-        positions.SelectedIndex = index + 1;
-        _selectors.Add(Field(T("FinanceSource"), positions));
+        var missing = _selected.HasValue && index < 0;
+        var options = new[] { T("FinanceManual") }.Concat(rows.Select(row => $"{row.Symbol} · #{row.Id}"));
+        positions.ItemsSource = (missing ? options.Append(T("PositionMissing")) : options).ToArray();
+        positions.SelectedIndex = missing ? rows.Length + 1 : index + 1;
+        _selectors.Add(FormField(T("FinanceSource"), positions));
 
-        if (_selected.HasValue && index < 0)
+        if (missing)
             _selectors.Add(LabelFor(T("PositionMissing"), "ValidationText"));
         if (index >= 0 && _form.Tool != SimulatorTool.ProfitTarget && rows[index].ReferencePriceUsd is decimal quote)
             _selectors.Add(Action($"{T("SimUseQuote")} · {Number(quote, FinancialNumberKind.UnitUsd)}", "SimUseQuote",
@@ -120,6 +122,8 @@ internal sealed class SimulatorPage : FinancialPage
 
         positions.SelectedIndexChanged += (_, _) =>
         {
+            if (positions.SelectedIndex < 0 || positions.SelectedIndex > rows.Length)
+                return;
             var selected = positions.SelectedIndex - 1;
             _selected = selected >= 0 ? rows[selected].Id : null;
             _lastLinked = selected >= 0 ? rows[selected] : null;
@@ -145,9 +149,12 @@ internal sealed class SimulatorPage : FinancialPage
                 field.RequiresCorrection = false;
                 ClearResult();
             };
-            _fields.Add(Field(field.Label, input));
+            _fields.Add(FormField(field.Label, input));
         }
     }
+
+    private static View FormField(string label, View input) =>
+        new VerticalStackLayout { Spacing = 2, Children = { LabelFor(label, "Caption"), input } };
 
     private void Reset()
     {

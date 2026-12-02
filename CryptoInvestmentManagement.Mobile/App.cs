@@ -60,7 +60,7 @@ public sealed class App : Application
                 services.Diagnostics.TryWrite(DiagnosticEvent.WalletStartup, error);
                 Publish(() => portfolio.Apply(null), token);
             }
-        });
+        }, error => services.Diagnostics.TryWrite(DiagnosticEvent.WalletStartup, error));
 
         preferences.PropertyChanged += UpdateTheme;
         window.Activated += (_, _) => cycle.Start();

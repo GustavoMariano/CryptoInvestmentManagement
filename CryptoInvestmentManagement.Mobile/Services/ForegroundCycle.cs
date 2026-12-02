@@ -1,6 +1,6 @@
 namespace CryptoInvestmentManagement.Mobile.Services;
 
-internal sealed class ForegroundCycle(Func<CancellationToken, Task> run) : IAsyncDisposable
+internal sealed class ForegroundCycle(Func<CancellationToken, Task> run, Action<Exception>? reportFailure = null) : IAsyncDisposable
 {
     private readonly object _gate = new();
     private CancellationTokenSource? _active;
@@ -27,6 +27,10 @@ internal sealed class ForegroundCycle(Func<CancellationToken, Task> run) : IAsyn
                 }
                 catch (OperationCanceledException) when (next.IsCancellationRequested)
                 {
+                }
+                catch (Exception error)
+                {
+                    reportFailure?.Invoke(error);
                 }
                 finally
                 {
