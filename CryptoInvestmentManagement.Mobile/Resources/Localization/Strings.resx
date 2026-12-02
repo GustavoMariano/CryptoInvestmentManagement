@@ -131,4 +131,181 @@
   <data name="SortAssetWeight" xml:space="preserve"><value>Share of portfolio value</value></data>
   <data name="SortInvestedWeight" xml:space="preserve"><value>Share of invested capital</value></data>
   <data name="SortTarget" xml:space="preserve"><value>Target value</value></data>
+  <data name="ToolContribution" xml:space="preserve"><value>Average cost after a purchase</value></data>
+  <data name="ToolTargetAverage" xml:space="preserve"><value>Contribution for a target average</value></data>
+  <data name="ToolFutureValue" xml:space="preserve"><value>Future position value</value></data>
+  <data name="ToolProfitTarget" xml:space="preserve"><value>Quote for a target profit</value></data>
+  <data name="ToolPartialSale" xml:space="preserve"><value>Partial sale</value></data>
+  <data name="ToolProjection" xml:space="preserve"><value>Portfolio projection</value></data>
+  <data name="ToolBreakEven" xml:space="preserve"><value>Break-even point</value></data>
+  <data name="SimModeUsd" xml:space="preserve"><value>Profit in USD</value></data>
+  <data name="SimModePercent" xml:space="preserve"><value>Percentage</value></data>
+  <data name="SimModeQuantity" xml:space="preserve"><value>Quantity</value></data>
+  <data name="SimModeGeneral" xml:space="preserve"><value>General percentage change</value></data>
+  <data name="SimModePerAsset" xml:space="preserve"><value>Custom prices by asset</value></data>
+  <data name="SimUseQuote" xml:space="preserve"><value>Use available quote</value></data>
+  <data name="SimQuantity" xml:space="preserve"><value>Current quantity</value></data>
+  <data name="SimInvested" xml:space="preserve"><value>Invested capital (USD)</value></data>
+  <data name="SimPurchasePrice" xml:space="preserve"><value>Purchase quote (USD)</value></data>
+  <data name="SimContribution" xml:space="preserve"><value>Contribution (USD)</value></data>
+  <data name="SimDesiredAverage" xml:space="preserve"><value>Desired average (USD)</value></data>
+  <data name="SimFuturePrice" xml:space="preserve"><value>Future quote (USD)</value></data>
+  <data name="SimReference" xml:space="preserve"><value>Reference quote (USD, optional)</value></data>
+  <data name="SimDesiredReturn" xml:space="preserve"><value>Desired return (%)</value></data>
+  <data name="SimDesiredProfit" xml:space="preserve"><value>Desired profit (USD)</value></data>
+  <data name="SimSalePrice" xml:space="preserve"><value>Sale quote (USD)</value></data>
+  <data name="SimSoldPercent" xml:space="preserve"><value>Sold percentage (%)</value></data>
+  <data name="SimSoldQuantity" xml:space="preserve"><value>Sold quantity</value></data>
+  <data name="SimChange" xml:space="preserve"><value>Price change (%)</value></data>
+  <data name="SimCalculate" xml:space="preserve"><value>Calculate</value></data>
+  <data name="SimReset" xml:space="preserve"><value>Reset</value></data>
+  <data name="SimInvalidField" xml:space="preserve"><value>Check the value for {0}.</value></data>
+  <data name="SimInputs" xml:space="preserve"><value>the selected inputs</value></data>
+  <data name="SimImpossible" xml:space="preserve"><value>The target is mathematically unattainable with these inputs.</value></data>
+  <data name="SimPrecision" xml:space="preserve"><value>The result exceeds the supported decimal precision or range.</value></data>
+  <data name="SimPreviousAverage" xml:space="preserve"><value>Previous average cost</value></data>
+  <data name="SimNewAverage" xml:space="preserve"><value>New average cost</value></data>
+  <data name="SimAverageChange" xml:space="preserve"><value>Average cost change</value></data>
+  <data name="SimAverageChangePct" xml:space="preserve"><value>Average cost change (%)</value></data>
+  <data name="SimAcquired" xml:space="preserve"><value>Acquired quantity</value></data>
+  <data name="SimFinalQuantity" xml:space="preserve"><value>Final quantity</value></data>
+  <data name="SimFinalCapital" xml:space="preserve"><value>Final capital</value></data>
+  <data name="SimContributionRequired" xml:space="preserve"><value>Required contribution</value></data>
+  <data name="SimProjectedValue" xml:space="preserve"><value>Projected value</value></data>
+  <data name="SimProfit" xml:space="preserve"><value>Profit / Loss</value></data>
+  <data name="SimReturn" xml:space="preserve"><value>Return (%)</value></data>
+  <data name="SimAverage" xml:space="preserve"><value>Average cost</value></data>
+  <data name="SimBreakEvenPrice" xml:space="preserve"><value>Break-even quote</value></data>
+  <data name="SimReferenceValue" xml:space="preserve"><value>Reference value</value></data>
+  <data name="SimValueChange" xml:space="preserve"><value>Value change</value></data>
+  <data name="SimValueChangePct" xml:space="preserve"><value>Value change (%)</value></data>
+  <data name="SimRequiredQuote" xml:space="preserve"><value>Required quote</value></data>
+  <data name="SimDesiredValue" xml:space="preserve"><value>Desired value</value></data>
+  <data name="SimProceeds" xml:space="preserve"><value>Simulated proceeds</value></data>
+  <data name="SimSoldCost" xml:space="preserve"><value>Proportional cost</value></data>
+  <data name="SimRealizedProfit" xml:space="preserve"><value>Realized profit / loss</value></data>
+  <data name="SimRealizedReturn" xml:space="preserve"><value>Realized return (%)</value></data>
+  <data name="SimRemainingQuantity" xml:space="preserve"><value>Remaining quantity</value></data>
+  <data name="SimRemainingCost" xml:space="preserve"><value>Remaining capital</value></data>
+  <data name="SimRemainingValue" xml:space="preserve"><value>Remaining value</value></data>
+  <data name="SimRemainingProfit" xml:space="preserve"><value>Unrealized profit / loss</value></data>
+  <data name="SimRemainingReturn" xml:space="preserve"><value>Remaining return (%)</value></data>
+  <data name="SimRemainingAverage" xml:space="preserve"><value>Remaining average cost</value></data>
+  <data name="SimRequiredChange" xml:space="preserve"><value>Required price change</value></data>
+  <data name="SimRequiredChangePct" xml:space="preserve"><value>Required price change (%)</value></data>
+  <data name="SimReferenceSubtotal" xml:space="preserve"><value>Valued reference subtotal</value></data>
+  <data name="SimReferenceProfit" xml:space="preserve"><value>Reference profit / loss</value></data>
+  <data name="SimReferenceReturn" xml:space="preserve"><value>Reference return (%)</value></data>
+  <data name="SimProjectedSubtotal" xml:space="preserve"><value>Valued projected subtotal</value></data>
+  <data name="SimRelationBelow" xml:space="preserve"><value>The reference quote is below break-even.</value></data>
+  <data name="SimRelationAt" xml:space="preserve"><value>The reference quote is at break-even.</value></data>
+  <data name="SimRelationAbove" xml:space="preserve"><value>The reference quote is above break-even.</value></data>
+  <data name="SimCoverage" xml:space="preserve"><value>Reference: {0} · Projection: {1}</value></data>
+  <data name="GoalScopePortfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="GoalScopePosition" xml:space="preserve"><value>Position</value></data>
+  <data name="GoalTypeLabel" xml:space="preserve"><value>Goal type</value></data>
+  <data name="GoalTypePortfolioValue" xml:space="preserve"><value>Total portfolio value</value></data>
+  <data name="GoalTypePortfolioProfit" xml:space="preserve"><value>Total portfolio profit</value></data>
+  <data name="GoalTypePortfolioReturn" xml:space="preserve"><value>Total portfolio return</value></data>
+  <data name="GoalTypeAssetQuantity" xml:space="preserve"><value>Asset quantity</value></data>
+  <data name="GoalTypeAssetAveragePrice" xml:space="preserve"><value>Asset average cost</value></data>
+  <data name="GoalTypeAssetQuote" xml:space="preserve"><value>Asset quote</value></data>
+  <data name="GoalTypePositionValue" xml:space="preserve"><value>Position value</value></data>
+  <data name="GoalTypePositionProfit" xml:space="preserve"><value>Position profit</value></data>
+  <data name="GoalTypePositionReturn" xml:space="preserve"><value>Position return</value></data>
+  <data name="GoalName" xml:space="preserve"><value>Name (optional)</value></data>
+  <data name="GoalDesiredUsd" xml:space="preserve"><value>Desired value (USD)</value></data>
+  <data name="GoalDesiredPercent" xml:space="preserve"><value>Desired return (%)</value></data>
+  <data name="GoalDesiredQuantity" xml:space="preserve"><value>Desired quantity</value></data>
+  <data name="GoalInvalidAmount" xml:space="preserve"><value>Enter a valid target for this goal type.</value></data>
+  <data name="GoalInvalidAsset" xml:space="preserve"><value>Enter a valid asset symbol.</value></data>
+  <data name="GoalInvalidPosition" xml:space="preserve"><value>Select the position associated with the goal.</value></data>
+  <data name="GoalPositionMissing" xml:space="preserve"><value>Missing position #{0}</value></data>
+  <data name="GoalCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="GoalDesired" xml:space="preserve"><value>Target</value></data>
+  <data name="GoalDistance" xml:space="preserve"><value>Distance</value></data>
+  <data name="GoalProgress" xml:space="preserve"><value>Progress {0}</value></data>
+  <data name="GoalStateInProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="GoalStateAchieved" xml:space="preserve"><value>Achieved</value></data>
+  <data name="GoalStateInsufficientData" xml:space="preserve"><value>Data unavailable</value></data>
+  <data name="GoalStateMissingPosition" xml:space="preserve"><value>Position no longer exists</value></data>
+  <data name="GoalQualityUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="GoalQualityHoldings" xml:space="preserve"><value>Local holdings</value></data>
+  <data name="GoalQualityFresh" xml:space="preserve"><value>Updated quote</value></data>
+  <data name="GoalQualityCached" xml:space="preserve"><value>Cached quote</value></data>
+  <data name="GoalQualityStale" xml:space="preserve"><value>Stale quote</value></data>
+  <data name="GoalDecrease" xml:space="preserve"><value>Reduction target</value></data>
+  <data name="GoalLegacy" xml:space="preserve"><value>Linked position target</value></data>
+  <data name="HistoryDeletedPosition" xml:space="preserve"><value>Deleted position</value></data>
+  <data name="HistoryDisabledMessage" xml:space="preserve"><value>History recording is off. Saved records remain available.</value></data>
+  <data name="HistoryPeriod" xml:space="preserve"><value>Period</value></data>
+  <data name="HistoryPeriodDays7" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="HistoryPeriodDays30" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="HistoryPeriodDays90" xml:space="preserve"><value>Last 90 days</value></data>
+  <data name="HistoryPeriodYear" xml:space="preserve"><value>Last year</value></data>
+  <data name="HistoryPeriodAll" xml:space="preserve"><value>All available</value></data>
+  <data name="HistoryPeriodCustom" xml:space="preserve"><value>Custom dates</value></data>
+  <data name="HistoryScope" xml:space="preserve"><value>Series scope</value></data>
+  <data name="HistoryScopePortfolio" xml:space="preserve"><value>Portfolio</value></data>
+  <data name="HistoryScopeAsset" xml:space="preserve"><value>Asset</value></data>
+  <data name="HistoryScopePosition" xml:space="preserve"><value>Position</value></data>
+  <data name="HistoryMetric" xml:space="preserve"><value>Series</value></data>
+  <data name="HistoryMetricInvested" xml:space="preserve"><value>Invested capital (USD)</value></data>
+  <data name="HistoryMetricValue" xml:space="preserve"><value>Portfolio value (USD)</value></data>
+  <data name="HistoryMetricProfit" xml:space="preserve"><value>Profit / loss (USD)</value></data>
+  <data name="HistoryMetricReturn" xml:space="preserve"><value>Return (%)</value></data>
+  <data name="HistoryAssetSymbol" xml:space="preserve"><value>Asset symbol</value></data>
+  <data name="HistoryPositionId" xml:space="preserve"><value>Position number</value></data>
+  <data name="HistoryBadPosition" xml:space="preserve"><value>Enter a valid position number or select a position in snapshot details.</value></data>
+  <data name="HistoryBadRange" xml:space="preserve"><value>Fill in both dates and make sure the start date comes first.</value></data>
+  <data name="HistoryFrom" xml:space="preserve"><value>From</value></data>
+  <data name="HistoryThrough" xml:space="preserve"><value>Through</value></data>
+  <data name="HistoryApply" xml:space="preserve"><value>Apply filters</value></data>
+  <data name="HistoryChartGaps" xml:space="preserve"><value>Gaps represent missing records or unavailable values.</value></data>
+  <data name="HistoryDetails" xml:space="preserve"><value>Show snapshot details</value></data>
+  <data name="HistoryUseAsset" xml:space="preserve"><value>View this asset history</value></data>
+  <data name="HistoryUsePosition" xml:space="preserve"><value>View this position history</value></data>
+  <data name="HistoryMarketPair" xml:space="preserve"><value>Market pair</value></data>
+  <data name="HistoryQuoteTime" xml:space="preserve"><value>Quote time</value></data>
+  <data name="HistoryQuoteUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="HistoryQuoteFresh" xml:space="preserve"><value>Updated</value></data>
+  <data name="HistoryQuoteCached" xml:space="preserve"><value>Cached</value></data>
+  <data name="HistoryQuoteStale" xml:space="preserve"><value>Stale</value></data>
+  <data name="HistoryQuoteAmbiguous" xml:space="preserve"><value>Ambiguous</value></data>
+  <data name="HistoryRecord" xml:space="preserve"><value>Record daily portfolio history</value></data>
+  <data name="HistoryRecordExplanation" xml:space="preserve"><value>The CIM records valuations while it is open. Disabling recording keeps earlier records.</value></data>
+  <data name="GoalSurplus" xml:space="preserve"><value>Margin beyond target</value></data>
+  <data name="ExactValues" xml:space="preserve"><value>Show exact values</value></data>
+  <data name="CompactValues" xml:space="preserve"><value>Show rounded values</value></data>
+  <data name="FinanceMode" xml:space="preserve"><value>Calculation mode</value></data>
+  <data name="FinanceSource" xml:space="preserve"><value>Position data</value></data>
+  <data name="FinanceManual" xml:space="preserve"><value>Manual entry</value></data>
+  <data name="FinanceNoPositions" xml:space="preserve"><value>Add a position to project your portfolio.</value></data>
+  <data name="FinanceCoverageEmpty" xml:space="preserve"><value>No positions</value></data>
+  <data name="FinanceCoverageUnavailable" xml:space="preserve"><value>Valuation unavailable</value></data>
+  <data name="FinanceCoveragePartial" xml:space="preserve"><value>Partial valuation</value></data>
+  <data name="FinanceCoverageComplete" xml:space="preserve"><value>Complete valuation</value></data>
+  <data name="FinanceCoverageTotalUnavailable" xml:space="preserve"><value>Total unavailable</value></data>
+  <data name="FinanceLoading" xml:space="preserve"><value>Loading local data…</value></data>
+  <data name="FinanceReadError" xml:space="preserve"><value>Could not read local data.</value></data>
+  <data name="FinanceOk" xml:space="preserve"><value>OK</value></data>
+  <data name="SimResult" xml:space="preserve"><value>Result</value></data>
+  <data name="GoalAdd" xml:space="preserve"><value>New goal</value></data>
+  <data name="GoalEdit" xml:space="preserve"><value>Edit goal</value></data>
+  <data name="GoalSave" xml:space="preserve"><value>Save goal</value></data>
+  <data name="GoalDelete" xml:space="preserve"><value>Delete goal</value></data>
+  <data name="GoalChooseAsset" xml:space="preserve"><value>Choose a held asset</value></data>
+  <data name="GoalConfirmDelete" xml:space="preserve"><value>Delete this goal?</value></data>
+  <data name="GoalEmpty" xml:space="preserve"><value>No financial goals yet.</value></data>
+  <data name="GoalMissing" xml:space="preserve"><value>This goal no longer exists.</value></data>
+  <data name="GoalWriteError" xml:space="preserve"><value>Could not save the goal change. Try again with the app in the foreground.</value></data>
+  <data name="GoalReloadError" xml:space="preserve"><value>The goal change was saved. Reopen the app to reload the portfolio.</value></data>
+  <data name="HistorySnapshotDetails" xml:space="preserve"><value>Valuation details</value></data>
+  <data name="HistoryMore" xml:space="preserve"><value>Show more records</value></data>
+  <data name="HistoryValuedCount" xml:space="preserve"><value>{0} of {1} positions valued</value></data>
+  <data name="HistoryValuedSubtotal" xml:space="preserve"><value>Valued subtotal</value></data>
+  <data name="GoalScopeAll" xml:space="preserve"><value>All goals</value></data>
+  <data name="GoalScopeAsset" xml:space="preserve"><value>Asset</value></data>
+  <data name="GoalScopeFilter" xml:space="preserve"><value>Filter goals by scope</value></data>
+  <data name="GoalFilterEmpty" xml:space="preserve"><value>No goals for this scope.</value></data>
 </root>

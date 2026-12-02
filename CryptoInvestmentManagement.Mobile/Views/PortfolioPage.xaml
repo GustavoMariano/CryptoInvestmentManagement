@@ -99,24 +99,26 @@
                                                 Style="{StaticResource ChoiceButton}" AutomationId="ToggleAllocation" />
                                     </Grid>
                                     <VerticalStackLayout IsVisible="{Binding Expanded}" Spacing="4">
-                                        <charts:PieChart x:Name="AllocationChart" HeightRequest="150" WidthRequest="205"
-                                                         HorizontalOptions="Center" LegendPosition="Hidden" TooltipPosition="Hidden"
-                                                         BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}"
-                                                         AutomationProperties.IsInAccessibleTree="False" />
-                                        <VerticalStackLayout Spacing="1" BindableLayout.ItemsSource="{Binding VisibleAllocation}">
-                                            <BindableLayout.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:AllocationItem">
-                                                    <Grid ColumnDefinitions="18,*" ColumnSpacing="6">
-                                                        <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" Color="{Binding Marker}"
-                                                                 VerticalOptions="Center" HorizontalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
-                                                        <Button Grid.Column="1" Text="{Binding Symbol}" MinimumHeightRequest="44" MinimumWidthRequest="48"
-                                                                Padding="4,5" HorizontalOptions="Start" LineBreakMode="CharacterWrap"
-                                                                BackgroundColor="Transparent" TextColor="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}"
-                                                                SemanticProperties.Description="{Binding AccessibilityLabel}" Clicked="AllocationSelected" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </BindableLayout.ItemTemplate>
-                                        </VerticalStackLayout>
+                                        <Grid x:Name="AllocationLayout" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4" SizeChanged="AllocationSizeChanged">
+                                            <charts:PieChart x:Name="AllocationChart" HeightRequest="150" WidthRequest="160"
+                                                             HorizontalOptions="Center" LegendPosition="Hidden" TooltipPosition="Hidden"
+                                                             BackgroundColor="{AppThemeBinding Light={StaticResource LightSurface}, Dark={StaticResource DarkSurface}}"
+                                                             AutomationProperties.IsInAccessibleTree="False" />
+                                            <VerticalStackLayout x:Name="AllocationLegend" Grid.Row="1" Spacing="1" BindableLayout.ItemsSource="{Binding VisibleAllocation}">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:AllocationItem">
+                                                        <Grid ColumnDefinitions="18,*" ColumnSpacing="6">
+                                                            <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="5" Color="{Binding Marker}"
+                                                                     VerticalOptions="Center" HorizontalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                            <Button Grid.Column="1" Text="{Binding LegendLabel}" MinimumHeightRequest="44" MinimumWidthRequest="48"
+                                                                    Padding="4,5" HorizontalOptions="Start" LineBreakMode="CharacterWrap"
+                                                                    BackgroundColor="Transparent" TextColor="{AppThemeBinding Light={StaticResource LightText}, Dark={StaticResource DarkText}}"
+                                                                    SemanticProperties.Description="{Binding AccessibilityLabel}" Clicked="AllocationSelected" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </Grid>
                                         <Border IsVisible="{Binding ShowsAllocationSelection}" Padding="10,7" StrokeThickness="0"
                                                 StrokeShape="RoundRectangle 9" BackgroundColor="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}">
                                             <VerticalStackLayout x:DataType="vm:AllocationItem" BindingContext="{Binding SelectedAllocation, x:DataType=vm:PortfolioViewModel}" Spacing="4">

@@ -11,6 +11,7 @@ public partial class PortfolioPage : ContentPage
 {
     private readonly PortfolioViewModel _model;
     private IReadOnlyList<AllocationItem>? _allocation;
+    private bool? _wideAllocation;
 
     internal PortfolioPage(PortfolioViewModel model)
     {
@@ -63,6 +64,25 @@ public partial class PortfolioPage : ContentPage
     {
         if (sender is Button { BindingContext: AllocationItem item })
             ShowAllocation(item);
+    }
+
+    private void AllocationSizeChanged(object? sender, EventArgs args)
+    {
+        if (AllocationLayout.Width <= 0)
+            return;
+        var wide = AllocationLayout.Width >= 315;
+        if (_wideAllocation == wide)
+            return;
+
+        _wideAllocation = wide;
+        AllocationLayout.ColumnDefinitions = wide
+            ? [new ColumnDefinition(160), new ColumnDefinition(GridLength.Star)]
+            : [new ColumnDefinition(GridLength.Star)];
+        AllocationLayout.RowDefinitions = wide
+            ? [new RowDefinition(GridLength.Auto)]
+            : [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+        Grid.SetRow(AllocationLegend, wide ? 0 : 1);
+        Grid.SetColumn(AllocationLegend, wide ? 1 : 0);
     }
 
     private void ShowAllocation(AllocationItem item)

@@ -15,6 +15,7 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     private readonly PortfolioState _state;
     private readonly MobileServices _services;
     private string? _error;
+    private bool _exact;
 
     public PositionDetailsViewModel(int id, MobilePreferences preferences, PortfolioState state, MobileServices services,
         Func<PositionValuation, PortfolioSnapshot, Task> edit, Func<string, Task<bool>> confirm, Func<Task> close)
@@ -39,10 +40,17 @@ internal sealed class PositionDetailsViewModel : ObservableObject
                 Update();
             }
         }, () => Row is not null);
+        TogglePrecisionCommand = new RelayCommand(() =>
+        {
+            _exact = !_exact;
+            Update();
+        });
     }
 
     public IAsyncRelayCommand EditCommand { get; }
     public IAsyncRelayCommand DeleteCommand { get; }
+    public IRelayCommand TogglePrecisionCommand { get; }
+    public string PrecisionLabel => _preferences.Text(_exact ? "CompactValues" : "ExactValues");
     public string Title => _preferences.Text("PositionDetails");
     public string Symbol => Row is { } row ? PortfolioPresentation.Symbol(row, _preferences.Culture) : _preferences.Text("PositionMissing");
     public string EditLabel => _preferences.Text("PositionEdit");
@@ -50,7 +58,7 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     public string? Error => _error is { } key ? _preferences.Text(key) : null;
     public bool HasError => _error is not null;
     public bool HasPosition => Row is not null;
-    public IReadOnlyList<PositionDetail> Fields => Row is { } row ? FieldsFor(row, _state.Snapshot!, _preferences.Culture) : [];
+    public IReadOnlyList<PositionDetail> Fields => Row is { } row ? FieldsFor(row, _state.Snapshot!, _preferences.Culture, _exact) : [];
 
     private PositionValuation? Row => PortfolioPresentation.Find(_state.Snapshot, _id);
 
@@ -61,7 +69,7 @@ internal sealed class PositionDetailsViewModel : ObservableObject
         OnPropertyChanged(string.Empty);
     }
 
-    public static IReadOnlyList<PositionDetail> FieldsFor(PositionValuation row, PortfolioSnapshot snapshot, CultureInfo culture)
+    public static IReadOnlyList<PositionDetail> FieldsFor(PositionValuation row, PortfolioSnapshot snapshot, CultureInfo culture, bool exact = false)
     {
         var quote = snapshot.Market.ForSymbol(row.Symbol);
         var description = PortfolioPresentation.Quote(quote, culture);
@@ -71,9 +79,9 @@ internal sealed class PositionDetailsViewModel : ObservableObject
         return
         [
             Field("PositionSymbol", PortfolioPresentation.Symbol(row, culture)),
-            Field("PositionQuantity", DecimalInput.Format(row.Quantity, culture)),
-            Field("PositionQuote", Money(row.UnitPriceUsd)),
-            Field("PositionAverage", Money(row.AveragePurchaseValue)),
+            Field("PositionQuantity", PortfolioPresentation.Quantity(row.Quantity, culture, exact)),
+            Field("PositionQuote", PortfolioPresentation.Unit(row.UnitPriceUsd, culture, exact)),
+            Field("PositionAverage", PortfolioPresentation.Unit(row.AveragePurchaseValue, culture, exact)),
             Field("PositionInvested", Money(row.AmountInvested)),
             Field("PositionValue", Money(row.CurrentValue)),
             Field("PositionProfit", Money(row.UnrealizedProfit), row.UnrealizedProfit),
@@ -84,8 +92,8 @@ internal sealed class PositionDetailsViewModel : ObservableObject
             Field("PositionQuoteState", description)
         ];
 
-        string Money(decimal? value) => PortfolioPresentation.Money(value, culture);
-        string Percent(decimal? value) => PortfolioPresentation.Percent(value, culture, compact: false);
+        string Money(decimal? value) => PortfolioPresentation.Money(value, culture, exact);
+        string Percent(decimal? value) => PortfolioPresentation.Percent(value, culture, compact: !exact);
         PositionDetail Field(string key, string value, decimal? direction = null) =>
             new(Resources.Localization.MobileText.Get(key, culture), value, direction is > 0m, direction is < 0m);
     }

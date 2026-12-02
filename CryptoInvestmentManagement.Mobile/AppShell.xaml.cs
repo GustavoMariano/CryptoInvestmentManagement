@@ -31,7 +31,10 @@ public partial class AppShell : Shell
                     "Portfolio" => new PortfolioPage(new PortfolioViewModel(preferences, portfolio, services,
                         AddPositionAsync, ShowPositionAsync, ShowAllocationAsync)),
                     "Settings" => new SettingsPage(new SettingsViewModel(preferences, services)),
-                    _ => new WorkspacePage(new WorkspaceViewModel(preferences, destination))
+                    "Simulators" => new SimulatorsPage(preferences, portfolio),
+                    "Goals" => new GoalsPage(preferences, services, portfolio),
+                    "History" => new HistoryPage(preferences, services, portfolio, () => GoToAsync("//settings/settings-home")),
+                    _ => throw new ArgumentOutOfRangeException(nameof(destination))
                 })
             });
             _tabs.Items.Add(tab);

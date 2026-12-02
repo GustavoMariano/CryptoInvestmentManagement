@@ -19,6 +19,7 @@ internal sealed class SettingsViewModel : ObservableObject
         _services = services;
         ChangeCommand = new AsyncRelayCommand<string>(ChangeAsync, _ => _preferences.IsReady);
         OpenProfileCommand = new AsyncRelayCommand(OpenProfileAsync);
+        ChangeCommand.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CanChangeHistory));
         preferences.PropertyChanged += (_, _) =>
         {
             ChangeCommand.NotifyCanExecuteChanged();
@@ -46,6 +47,11 @@ internal sealed class SettingsViewModel : ObservableObject
     public string QuoteSource => Text("QuoteSource");
     public string LicensesHeading => Text("LicensesHeading");
     public string Licenses => Text("Licenses");
+    public string HistoryHeading => Text("History");
+    public string HistoryRecord => Text("HistoryRecord");
+    public string HistoryExplanation => Text("HistoryRecordExplanation");
+    public bool RecordsHistory => _preferences.Settings.PortfolioHistoryEnabled;
+    public bool CanChangeHistory => _preferences.IsReady && !ChangeCommand.IsRunning;
     public bool IsDark => _preferences.Settings.Theme == DesktopTheme.Dark;
     public bool IsLight => !IsDark;
     public bool IsPortuguese => _preferences.Settings.Language == LocalSettings.BrazilianPortugueseLanguage;
@@ -64,15 +70,20 @@ internal sealed class SettingsViewModel : ObservableObject
             {
                 "dark" => current with { Theme = DesktopTheme.Dark },
                 "light" => current with { Theme = DesktopTheme.Light },
+                "history-on" => current with { PortfolioHistoryEnabled = true },
+                "history-off" => current with { PortfolioHistoryEnabled = false },
                 LocalSettings.EnglishLanguage or LocalSettings.BrazilianPortugueseLanguage => current with { Language = value },
                 _ => throw new ArgumentOutOfRangeException(nameof(value))
             }));
             _preferences.Apply(changed);
+            if (value == "history-on")
+                await Task.Run(_services.ReloadLocalAsync);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
             await Task.Run(() => _services.Diagnostics.TryWrite(DiagnosticEvent.SettingsWrite, error));
             SetError("SaveError");
+            OnPropertyChanged(nameof(RecordsHistory));
         }
     }
 

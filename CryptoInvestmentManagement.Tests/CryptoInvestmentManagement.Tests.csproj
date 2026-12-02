@@ -25,6 +25,8 @@
              Link="MobileFoundation\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\ViewModels\PortfolioPresentation.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\PositionDraft.cs"
              Link="MobilePortfolio\%(Filename)%(Extension)" />
+    <Compile Include="..\CryptoInvestmentManagement.Mobile\ViewModels\SimulatorForm.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\GoalPresentation.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\HistoryPresentation.cs"
+             Link="MobilePortfolio\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\CryptoInvestmentManagement.Mobile\Resources\Localization\Strings*.resx"
                       Link="MobileFoundation\%(Filename)%(Extension)"
                       ManifestResourceName="CryptoInvestmentManagement.Mobile.Resources.Localization.%(Filename)" />

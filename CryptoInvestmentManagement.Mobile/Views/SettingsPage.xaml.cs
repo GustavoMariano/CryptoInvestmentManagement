@@ -9,4 +9,14 @@ public partial class SettingsPage : ContentPage
         InitializeComponent();
         BindingContext = viewModel;
     }
+
+    private void HistoryToggled(object? sender, ToggledEventArgs args)
+    {
+        if (BindingContext is SettingsViewModel model && model.RecordsHistory != args.Value)
+        {
+            var value = args.Value ? "history-on" : "history-off";
+            if (model.ChangeCommand.CanExecute(value))
+                model.ChangeCommand.Execute(value);
+        }
+    }
 }

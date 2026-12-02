@@ -206,7 +206,7 @@ internal sealed class PortfolioViewModel : ObservableObject
 internal sealed record PositionRow(PositionValuation Value, QuoteStatus Quote, CultureInfo Culture)
 {
     public string Symbol => PortfolioPresentation.Symbol(Value, Culture);
-    public string Amount => DecimalInput.Format(Value.Quantity, Culture);
+    public string Amount => PortfolioPresentation.Quantity(Value.Quantity, Culture);
     public string MarketValue => PortfolioPresentation.Money(Value.CurrentValue, Culture);
     public string Return => PortfolioPresentation.Percent(Value.ReturnPercentage, Culture);
     public bool IsProfit => Value.ReturnPercentage is > 0m;
@@ -220,6 +220,7 @@ internal sealed record PositionRow(PositionValuation Value, QuoteStatus Quote, C
 
 internal sealed record AllocationItem(AllocationRow Row, CultureInfo Culture)
 {
+    public string LegendLabel => $"{Symbol}\n{Percentage} · {Value}";
     public string Symbol => Row.Slice.Symbol;
     public string Value => PortfolioPresentation.Money(Row.Slice.Value, Culture);
     public string Percentage => PortfolioPresentation.Percent(Row.Slice.Percentage, Culture);

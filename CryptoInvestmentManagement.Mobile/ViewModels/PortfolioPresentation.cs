@@ -4,6 +4,7 @@ using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Mobile.Resources.Localization;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
+using CryptoInvestmentManagement.Services.Presentation;
 
 namespace CryptoInvestmentManagement.Mobile.ViewModels;
 
@@ -83,8 +84,18 @@ internal static class PortfolioPresentation
         return detail is null ? availability : $"{availability} · {MobileText.Get(detail, culture)}";
     }
 
-    public static string Money(decimal? amount, CultureInfo culture) =>
-        amount is decimal value ? MobileText.FormatUsd(value, culture) : MobileText.Get("UnknownValue", culture);
+    public static string Money(decimal? amount, CultureInfo culture, bool exact = false) =>
+        Format(amount, FinancialNumberKind.Usd, culture, exact);
+
+    public static string Unit(decimal? amount, CultureInfo culture, bool exact = false) =>
+        Format(amount, FinancialNumberKind.UnitUsd, culture, exact);
+
+    public static string Quantity(decimal? amount, CultureInfo culture, bool exact = false) =>
+        Format(amount, FinancialNumberKind.Quantity, culture, exact);
+
+    private static string Format(decimal? amount, FinancialNumberKind kind, CultureInfo culture, bool exact) =>
+        FinancialNumber.Format(amount, kind, culture, exact, fixedConsolidated: true,
+            unavailable: MobileText.Get("UnknownValue", culture));
 
     public static string Percent(decimal? percent, CultureInfo culture, bool compact = true)
     {
@@ -94,7 +105,7 @@ internal static class PortfolioPresentation
         if (compact && value is not 0m && value > -0.01m && value < 0.01m)
             return (value < 0m ? ">" : "<") + DecimalInput.Format(value < 0m ? -0.01m : 0.01m, culture) + "%";
 
-        return DecimalInput.Format(compact ? decimal.Round(value, 2) : value, culture) + "%";
+        return Format(compact ? decimal.Round(value, 2) : value, FinancialNumberKind.Percent, culture, !compact);
     }
 
     public static string Symbol(PositionValuation row, CultureInfo culture) =>

@@ -1,5 +1,6 @@
 using System.Net;
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Goals;
 using CryptoInvestmentManagement.Infra.Cache;
 using CryptoInvestmentManagement.Infra.Diagnostics;
 using CryptoInvestmentManagement.Infra.Features;
@@ -183,13 +184,23 @@ internal sealed class MobileServices : IDisposable
     }
 
     public Task<PositionWriteResult> SavePositionAsync(Coin position, PortfolioSnapshot expected) =>
-        WritePositionAsync(() => position.Id == 0 ? Coins.InsertCoin(position, expected)
-            : Coins.UpdateCoin(position.Id, position, expected));
+        WriteWalletAsync(() => position.Id == 0 ? Coins.InsertCoin(position, expected)
+            : Coins.UpdateCoin(position.Id, position, expected), DiagnosticEvent.PositionWrite);
 
     public Task<PositionWriteResult> DeletePositionAsync(int id, PortfolioSnapshot expected) =>
-        WritePositionAsync(() => Coins.DeleteCoin(id, expected));
+        WriteWalletAsync(() => Coins.DeleteCoin(id, expected), DiagnosticEvent.PositionWrite);
 
-    private async Task<PositionWriteResult> WritePositionAsync(Func<bool> write)
+    public Task<PositionWriteResult> SaveGoalAsync(Guid? id, GoalDraft draft) =>
+        WriteWalletAsync(() => id is Guid goalId ? Goals.Update(goalId, draft) is not null
+            : Goals.Create(draft) is not null, DiagnosticEvent.GoalWrite);
+
+    public Task<PositionWriteResult> DeleteGoalAsync(Guid id) =>
+        WriteWalletAsync(() => Goals.Delete(id), DiagnosticEvent.GoalWrite);
+
+    public Task<PositionWriteResult> ReloadLocalAsync() =>
+        WriteWalletAsync(static () => true, DiagnosticEvent.WalletRead);
+
+    private async Task<PositionWriteResult> WriteWalletAsync(Func<bool> write, DiagnosticEvent operation)
     {
         var session = _session;
         if (session is null || session.Token.IsCancellationRequested)
@@ -210,7 +221,7 @@ internal sealed class MobileServices : IDisposable
             catch (Exception error)
             {
                 var failure = OperationFailure.FromException(error);
-                Diagnostics.TryWrite(DiagnosticEvent.PositionWrite, error, (int)failure.Kind);
+                Diagnostics.TryWrite(operation, error, (int)failure.Kind);
                 if (failure.Kind != OperationError.StaleSnapshot)
                     return PositionWriteResult.Failed;
 

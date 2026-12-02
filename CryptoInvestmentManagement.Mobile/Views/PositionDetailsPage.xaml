@@ -11,6 +11,8 @@
                 <Label Text="{Binding Symbol}" Style="{StaticResource PageTitle}" AutomationId="PositionDetailsSymbol"
                        LineBreakMode="CharacterWrap" />
                 <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource ValidationText}" />
+                <Button Text="{Binding PrecisionLabel}" Command="{Binding TogglePrecisionCommand}" IsVisible="{Binding HasPosition}"
+                        Style="{StaticResource ChoiceButton}" AutomationId="PositionPrecision" />
                 <Border Style="{StaticResource Card}" IsVisible="{Binding HasPosition}" Padding="14,5">
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}">
                         <BindableLayout.ItemTemplate>

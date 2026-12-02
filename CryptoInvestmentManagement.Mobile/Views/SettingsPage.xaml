@@ -65,6 +65,18 @@
             </Border>
             <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource ValidationText}" />
             <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding HistoryRecord}" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding RecordsHistory, Mode=OneWay}" Toggled="HistoryToggled"
+                                IsEnabled="{Binding CanChangeHistory}" MinimumHeightRequest="48" AutomationId="HistoryToggle"
+                                SemanticProperties.Description="{Binding HistoryRecord}" />
+                    </Grid>
+                    <Label Text="{Binding HistoryExplanation}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="12">
                     <Label Text="{Binding About}" Style="{StaticResource SectionTitle}" AutomationId="AboutTitle" />
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">

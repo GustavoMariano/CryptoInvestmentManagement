@@ -3,19 +3,202 @@ using System.Threading.Channels;
 using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Goals;
+using CryptoInvestmentManagement.Domain.History;
+using CryptoInvestmentManagement.Domain.Simulations;
+using CryptoInvestmentManagement.Infra.Features;
 using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Mobile.Resources.Localization;
 using CryptoInvestmentManagement.Mobile.Services;
 using CryptoInvestmentManagement.Mobile.ViewModels;
+using CryptoInvestmentManagement.Services.Goals;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 using Xunit;
+using SimulationAmounts = CryptoInvestmentManagement.Domain.Simulations.PositionAmounts;
 
 namespace CryptoInvestmentManagement.Tests.MobilePortfolio;
 
 public sealed class MobilePortfolioTests
 {
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("en-US", "$12,879.40", "83.33%", "$0.000000000125", "0.3333333333333333333333333333")]
+    [InlineData("pt-BR", "US$ 12.879,40", "83,33%", "US$ 0,000000000125", "0,3333333333333333333333333333")]
+    public void MobileNumbersUseDesktopGroupingAndPreserveExactValues(string language, string total, string percent,
+        string smallQuote, string exactQuantity)
+    {
+        var culture = MobileText.Culture(language);
+        Assert.Equal(total, PortfolioPresentation.Money(12879.404m, culture));
+        Assert.Equal(percent, PortfolioPresentation.Percent(83.33333333333333333333333333m, culture));
+        Assert.Equal(smallQuote, PortfolioPresentation.Unit(0.000000000125m, culture));
+        Assert.Equal(exactQuantity, PortfolioPresentation.Quantity(1m / 3m, culture, exact: true));
+        Assert.Equal("—", PortfolioPresentation.Unit(null, culture));
+    }
+
+    [Theory]
+    [InlineData(nameof(SimulatorTool.Contribution), nameof(SimulationAlternative.Usd))]
+    [InlineData(nameof(SimulatorTool.TargetAverage), nameof(SimulationAlternative.Usd))]
+    [InlineData(nameof(SimulatorTool.FutureValue), nameof(SimulationAlternative.Usd))]
+    [InlineData(nameof(SimulatorTool.ProfitTarget), nameof(SimulationAlternative.Usd))]
+    [InlineData(nameof(SimulatorTool.ProfitTarget), nameof(SimulationAlternative.Percent))]
+    [InlineData(nameof(SimulatorTool.PartialSale), nameof(SimulationAlternative.Quantity))]
+    [InlineData(nameof(SimulatorTool.PartialSale), nameof(SimulationAlternative.Percent))]
+    [InlineData(nameof(SimulatorTool.BreakEven), nameof(SimulationAlternative.Usd))]
+    public void MobileSimulatorFormsReturnDomainResultsOffline(string toolName, string alternativeName)
+    {
+        var tool = Enum.Parse<SimulatorTool>(toolName);
+        var alternative = Enum.Parse<SimulationAlternative>(alternativeName);
+        var culture = MobileText.Culture("pt-BR");
+        var form = new SimulatorForm(tool, culture, key => MobileText.Get(key, culture), () => null);
+        form.RefreshFields(culture, alternative);
+        var amounts = new SimulationAmounts(3m, 10m);
+        foreach (var field in form.Fields)
+            field.Input = field.Key switch
+            {
+                "SimQuantity" => "3", "SimInvested" => "10", "SimPurchasePrice" => "2", "SimDesiredAverage" => "2,5",
+                "SimContribution" or "SimDesiredReturn" => "10", "SimDesiredProfit" => "5", "SimSoldQuantity" => "1",
+                "SimSoldPercent" => "25", _ => "4"
+            };
+
+        form.Calculate();
+        object? expected = (tool, alternative) switch
+        {
+            (SimulatorTool.Contribution, _) => ContributionSimulator.AfterPurchase(amounts, 2m, 10m).Value,
+            (SimulatorTool.TargetAverage, _) => ContributionSimulator.ForTargetAverage(amounts, 2m, 2.5m).Value,
+            (SimulatorTool.FutureValue, _) => PositionSimulator.FutureValue(amounts, 4m, 4m).Value,
+            (SimulatorTool.ProfitTarget, SimulationAlternative.Percent) => PositionSimulator.QuoteForReturn(amounts, 10m).Value,
+            (SimulatorTool.ProfitTarget, _) => PositionSimulator.QuoteForProfit(amounts, 5m).Value,
+            (SimulatorTool.PartialSale, SimulationAlternative.Percent) => SaleSimulator.ByPercentage(amounts, 4m, 25m).Value,
+            (SimulatorTool.PartialSale, _) => SaleSimulator.ByQuantity(amounts, 4m, 1m).Value,
+            _ => PositionSimulator.BreakEven(amounts, 4m).Value
+        };
+        Assert.Equal(SimulationStatus.Valid, form.Status);
+        Assert.Equal(expected, form.Outcome);
+        Assert.NotEmpty(form.ResultValues());
+    }
+
+    [Fact]
+    public async Task ProjectionHandlesResolvedAssetsAndMissingQuotesWithoutChangingWallet()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 3m, 10m);
+        fixture.Insert("BTC", 1m, 2m);
+        fixture.Insert("UNQUOTED", 1m, 1m);
+        fixture.Quote("BTC", 4m);
+        var snapshot = fixture.Services.Portfolio.Load();
+        var culture = MobileText.Culture("en-US");
+        var form = new SimulatorForm(SimulatorTool.Projection, culture, key => MobileText.Get(key, culture), () => snapshot);
+        form.RefreshFields(culture, SimulationAlternative.General);
+        Assert.Single(form.Fields).Input = "50";
+        form.Calculate();
+        var general = Assert.IsType<PortfolioProjectionOutcome>(form.Outcome);
+        var baseline = PortfolioSimulator.WithGeneralChange(snapshot.GetSimulationPositions(), 50m).Value!;
+        Assert.Equal(baseline.Projected, general.Projected);
+        Assert.Equal(baseline.Positions, general.Positions);
+        Assert.Equal(ScenarioCoverage.Partial, general.Projected.Coverage);
+
+        form.RefreshFields(culture, SimulationAlternative.PerAsset);
+        Assert.Single(form.Fields, field => field.Asset is not null).Input = "6";
+        Assert.Single(form.Fields, field => field.PositionId.HasValue).Input = "3";
+        form.Calculate();
+        var individual = Assert.IsType<PortfolioProjectionOutcome>(form.Outcome);
+        Assert.Equal(ScenarioCoverage.Complete, individual.Projected.Coverage);
+        Assert.Equal(27m, individual.Projected.ValueUsd);
+        Assert.Equal(3, fixture.Services.Portfolio.Load().Summary.Positions.Count);
+    }
+
+    [Fact]
+    public void SimulatorRelocalizationRetainsFullPrecisionAndDoesNotReinterpretInvalidText()
+    {
+        var english = MobileText.Culture("en-US");
+        var portuguese = MobileText.Culture("pt-BR");
+        var form = new SimulatorForm(SimulatorTool.BreakEven, english, key => key, () => null);
+        form.RefreshFields(english, SimulationAlternative.Usd);
+        form.Fields[0].Input = "0.1234567890123456789012345678";
+        form.Fields[1].Input = "1,5";
+        form.RefreshFields(portuguese, SimulationAlternative.Usd);
+        Assert.Equal("0,1234567890123456789012345678", form.Fields[0].Input);
+        Assert.True(form.Fields[1].RequiresCorrection);
+        form.Calculate();
+        Assert.Equal(SimulationStatus.InvalidInput, form.Status);
+        form.Fields[1].Input = "3";
+        form.Fields[1].RequiresCorrection = false;
+        form.Calculate();
+        Assert.Equal(SimulationStatus.Valid, form.Status);
+    }
+
+    [Fact]
+    public async Task GoalEditsUseAllTypesAndPreserveAbsentPositionAndPartialStates()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 2m, 10m);
+        fixture.Insert("UNQUOTED", 1m, 2m);
+        fixture.Quote("BTC", 10m, seconds: -6000);
+        fixture.Start();
+        var snapshot = await fixture.ReadAsync();
+        var id = snapshot.Summary.Positions.Single(row => row.Symbol == "BTC").Id;
+        var culture = MobileText.Culture("pt-BR");
+        foreach (var type in Enum.GetValues<GoalType>())
+        {
+            var scope = new GoalDraft(type, 1m).Scope;
+            var (draft, error) = GoalPresentation.ReadDraft(type, "1,1234567890123456789012345678",
+                scope == GoalScope.Asset ? " btc " : null, scope == GoalScope.Position ? id : null, null, culture);
+            Assert.Null(error);
+            Assert.Equal(1.1234567890123456789012345678m, draft!.Desired);
+            Assert.Equal(PositionWriteResult.Saved, await fixture.Services.SaveGoalAsync(null, draft));
+            snapshot = await fixture.ReadAsync();
+        }
+        var evaluations = FinancialGoalService.Evaluate(fixture.Services.Goals.GetAll(), snapshot);
+        Assert.Equal(9, evaluations.Count);
+        Assert.All(evaluations.Where(row => row.Goal.Definition.Scope == GoalScope.Portfolio), row =>
+        {
+            Assert.Equal(GoalState.InsufficientData, row.State);
+            Assert.Equal("FinanceCoveragePartial", GoalPresentation.Quality(row, snapshot.Summary));
+        });
+        Assert.Contains(evaluations, row => row.Goal.Definition.Type == GoalType.AssetQuote && row.UsesStaleQuote);
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.DeletePositionAsync(id, snapshot));
+        var removed = await fixture.ReadAsync();
+        var positionGoal = fixture.Services.Goals.GetAll().First(goal => goal.Definition.Scope == GoalScope.Position);
+        var absent = Assert.Single(FinancialGoalService.Evaluate([positionGoal], removed));
+        Assert.Equal(GoalState.MissingPosition, absent.State);
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.SaveGoalAsync(positionGoal.Id, positionGoal.Definition with { Desired = 2m }));
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.DeleteGoalAsync(positionGoal.Id));
+        Assert.Null(fixture.Services.Goals.Get(positionGoal.Id));
+    }
+
+    [Fact]
+    public async Task HistoryOptInRecordsCurrentWalletAndQueriesPreserveGapsAndRemovedPositions()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 2m, 10m);
+        fixture.Quote("BTC", 10m);
+        fixture.Start();
+        var initial = await fixture.ReadAsync();
+        Assert.Empty(fixture.Services.History.GetSeries());
+        fixture.Services.Settings.Update(settings => settings with { PortfolioHistoryEnabled = true });
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.ReloadLocalAsync());
+        var confirmed = await fixture.ReadAsync();
+        var today = Assert.Single(fixture.Services.History.GetSeries());
+        var details = fixture.Services.History.GetDetails(today.ReferenceDate)!;
+        var past = today.ReferenceDate.AddDays(-2);
+        var capture = details with { Summary = today with { ReferenceDate = past, EvaluatedAtUtc = today.EvaluatedAtUtc.AddDays(-2) } };
+        Assert.Equal(HistoryWriteState.Recorded, new HistoryStore(fixture.Services.Wallet).Record(capture, 1, TestToken));
+        fixture.Services.Settings.Update(settings => settings with { PortfolioHistoryEnabled = false });
+        var id = Assert.Single(initial.Summary.Positions).Id;
+        Assert.Equal(PositionWriteResult.Saved, await fixture.Services.DeletePositionAsync(id, confirmed));
+        var deleted = await fixture.ReadAsync();
+        Assert.Empty(deleted.Summary.Positions);
+        var query = new HistoryQuery(HistoryScope.Position, id.ToString(), past, today.ReferenceDate);
+        Assert.Null(query.Error);
+        var points = query.Read(fixture.Services.History);
+        Assert.Equal(2, points.Count);
+        Assert.All(HistoryQuery.Runs(points, HistoryMetric.Value), run => Assert.Single(run));
+        Assert.Equal(2, new HistoryQuery(HistoryScope.Asset, "BTC", null, null).Read(fixture.Services.History).Count);
+        Assert.Equal(2, fixture.Services.History.GetSeries().Count);
+        Assert.Equal(points[1], Assert.Single(Assert.Single(
+            HistoryQuery.Runs([points[0] with { Value = null }, points[1]], HistoryMetric.Value))));
+    }
 
     [Theory]
     [InlineData(0, "2.5", "25", "", "10")]
