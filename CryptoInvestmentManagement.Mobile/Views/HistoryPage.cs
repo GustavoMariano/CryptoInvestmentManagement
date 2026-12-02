@@ -174,7 +174,7 @@ internal sealed class HistoryPage : FinancialPage
         try
         {
             _error.Text = null;
-            var entries = await Task.Run(() => query.Read(_services.History));
+            var entries = await Task.Run(() => _services.ReadLocalAsync(() => query.Read(_services.History)));
             if (version != _version || !IsActive)
                 return;
 
@@ -270,7 +270,7 @@ internal sealed class HistoryPage : FinancialPage
         var scope = _applied?.Scope ?? HistoryScope.Portfolio;
         var reference = _applied?.Reference;
         HistorySnapshot? snapshot;
-        try { snapshot = await Task.Run(() => _services.History.GetDetails(date)); }
+        try { snapshot = await Task.Run(() => _services.ReadLocalAsync(() => _services.History.GetDetails(date))); }
         catch (Exception error)
         {
             _services.Diagnostics.TryWrite(DiagnosticEvent.HistoryRead, error);

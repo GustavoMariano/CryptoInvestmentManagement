@@ -91,6 +91,13 @@
                                 <Button Grid.Column="1" Text="{Binding RefreshLabel}" Command="{Binding RefreshCommand}"
                                         Style="{StaticResource ChoiceButton}" AutomationId="RefreshQuotes" />
                             </Grid>
+                            <VerticalStackLayout Spacing="5" x:DataType="vm:DataManagementViewModel"
+                                                 BindingContext="{Binding Data, x:DataType=vm:PortfolioViewModel}">
+                                <Button Text="{Binding ExportLabel}" Command="{Binding ExportCommand}"
+                                        Style="{StaticResource ChoiceButton}" HorizontalOptions="End" AutomationId="PortfolioExport" />
+                                <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource Caption}"
+                                       AutomationId="PortfolioDataStatus" />
+                            </VerticalStackLayout>
                             <Border Style="{StaticResource Card}" IsVisible="{Binding HasAllocation}" Padding="14">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

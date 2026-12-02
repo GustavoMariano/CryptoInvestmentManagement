@@ -22,7 +22,8 @@ public static class MauiProgram
         builder.ConfigureMauiHandlers(handlers => handlers.AddHandler<AppShell, MobileShellRenderer>());
 #endif
         builder.Services.AddScoped(_ => PlatformStorage.Locate());
-        builder.Services.AddScoped(services => new MobileServices(services.GetRequiredService<MobileStorage>()));
+        builder.Services.AddScoped(services => new MobileServices(services.GetRequiredService<MobileStorage>(),
+            prepareStorage: PlatformStorage.Prepare));
         builder.Services.AddScoped(_ => new MobilePreferences());
         builder.Services.AddScoped(_ => new PortfolioState());
         builder.Services.AddScoped(services => new AppShell(services.GetRequiredService<MobilePreferences>(),

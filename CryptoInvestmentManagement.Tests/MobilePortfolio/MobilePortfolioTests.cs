@@ -13,6 +13,8 @@ using CryptoInvestmentManagement.Mobile.ViewModels;
 using CryptoInvestmentManagement.Services.Goals;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
+using CryptoInvestmentManagement.Infra.Storage;
+using Microsoft.Data.Sqlite;
 using Xunit;
 using SimulationAmounts = CryptoInvestmentManagement.Domain.Simulations.PositionAmounts;
 
@@ -387,6 +389,255 @@ public sealed class MobilePortfolioTests
         Assert.Equal(2, changed.Summary.Positions.Count);
         Assert.False(fixture.HasQueuedSnapshot);
         Assert.True(fixture.Services.Portfolio.IsCurrent(changed));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(15)]
+    [InlineData(30)]
+    public async Task MobileRefreshPreferencesTakeEffectWithTheExistingForegroundSession(int minutes)
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 1m, 10m);
+        fixture.Start();
+        var snapshot = await fixture.ReadAsync();
+        var service = fixture.Services;
+        var initial = service.Settings.Load().Settings;
+        var next = await service.UpdatePreferencesAsync(settings => settings with { AutoRefreshEnabled = true, AutoRefreshMinutes = minutes });
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(minutes, service.Settings.Load().Settings.AutoRefreshMinutes);
+        Assert.False(MobileServices.AutomaticRefreshDue(next, snapshot, now.AddMinutes(-minutes).AddSeconds(1), now));
+        Assert.True(MobileServices.AutomaticRefreshDue(next, snapshot, now.AddMinutes(-minutes), now));
+        Assert.False(MobileServices.AutomaticRefreshDue(initial, snapshot, null, now));
+        var disabled = await service.UpdatePreferencesAsync(settings => settings with { AutoRefreshEnabled = false });
+        Assert.False(MobileServices.AutomaticRefreshDue(disabled, snapshot, null, now));
+        Assert.True(await service.RefreshAsync());
+    }
+
+    [Theory]
+    [InlineData("Csv")]
+    [InlineData("Xlsx")]
+    public async Task ExportUsesTheConfirmedSnapshotAndRemovesCanceledStaging(string kind)
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        fixture.Insert("BTC", 0.1234567890123456789012345678m, 2000.123456789012345678901234m);
+        var service = fixture.Services;
+        var snapshot = service.Portfolio.Load();
+        fixture.Insert("ETH", 2m, 10m);
+        var format = Enum.Parse<ExportFormat>(kind);
+        var artifact = await service.ExportAsync(snapshot, format);
+        var reference = Path.Combine(Path.GetDirectoryName(service.Storage.Root)!, "reference." + kind.ToLowerInvariant());
+        service.Exporter.Export(reference, snapshot);
+        var contents = await File.ReadAllBytesAsync(artifact.Path, TestToken);
+        if (format == ExportFormat.Csv)
+        {
+            Assert.Equal(new byte[] { 0xef, 0xbb, 0xbf }, contents[..3]);
+            Assert.Equal(await File.ReadAllBytesAsync(reference, TestToken), contents);
+        }
+        else
+        {
+            using var expected = System.IO.Compression.ZipFile.OpenRead(reference);
+            using var actual = System.IO.Compression.ZipFile.OpenRead(artifact.Path);
+            Assert.Equal(expected.Entries.Select(entry => entry.FullName), actual.Entries.Select(entry => entry.FullName));
+            foreach (var entry in actual.Entries.Where(entry => entry.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal)))
+            {
+                using var left = new StreamReader(expected.GetEntry(entry.FullName)!.Open());
+                using var right = new StreamReader(entry.Open());
+                Assert.Equal(await left.ReadToEndAsync(TestToken), await right.ReadToEndAsync(TestToken));
+            }
+        }
+
+        Assert.Equal(DocumentDelivery.Canceled, await service.DataFiles.SendAsync(artifact,
+            (_, _) => Task.FromResult(DocumentDelivery.Canceled), TestToken));
+        artifact.Dispose();
+        Assert.False(Directory.Exists(artifact.Directory));
+    }
+
+    [Fact]
+    public async Task SharedArtifactSurvivesDeliveryUntilItsRetentionPeriodExpires()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        var service = fixture.Services;
+        using var artifact = await service.CreateBackupAsync();
+        var clock = DateTimeOffset.UtcNow;
+        var result = await service.DataFiles.SendAsync(artifact, (path, _) =>
+        {
+            service.DataFiles.Prune(clock.AddDays(2));
+            Assert.True(File.Exists(path));
+            return Task.FromResult(DocumentDelivery.Shared);
+        }, TestToken);
+        Assert.Equal(DocumentDelivery.Shared, result);
+        artifact.Dispose();
+        service.DataFiles.Prune(clock);
+        Assert.True(File.Exists(artifact.Path));
+        service.DataFiles.Prune(clock.AddDays(2));
+        Assert.False(Directory.Exists(artifact.Directory));
+    }
+
+    [Fact]
+    public async Task BackupAndRestoreKeepUncheckpointedRowsAndDevicePreferences()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        var service = fixture.Services;
+        var before = Path.Combine(Path.GetDirectoryName(service.Storage.Root)!, "desktop.db");
+        await using var keepWal = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = service.Storage.Wallet,
+            Pooling = false
+        }.ConnectionString);
+        await keepWal.OpenAsync(TestToken);
+        await using (var command = keepWal.CreateCommand())
+        {
+            command.CommandText = "PRAGMA journal_mode=WAL;";
+            Assert.Equal("wal", await command.ExecuteScalarAsync(TestToken));
+            command.CommandText = """
+                PRAGMA wal_autocheckpoint=0;
+                INSERT INTO TB_CRYPTO_COINS (Symbol, Quantity, AmountInvested, TargetProfitPrice)
+                VALUES ('BTC', '0.1234567890123456789012345678', '10', '0'), ('BTC', '1', '5', '0');
+                """;
+            await command.ExecuteNonQueryAsync(TestToken);
+        }
+        service.Goals.Create(new GoalDraft(GoalType.AssetQuantity, 3m, "BTC"));
+        Assert.True(new FileInfo(service.Storage.Wallet + "-wal").Length > 32);
+        using (var outgoing = await service.CreateBackupAsync())
+        {
+            File.Copy(outgoing.Path, before);
+            Assert.Equal(new WalletBackupInfo(4, 2, 1, 0), service.Wallet.InspectBackup(before));
+        }
+        await keepWal.CloseAsync();
+        fixture.Insert("ETH", 1m, 60m);
+        fixture.Start();
+        var previous = await fixture.ReadAsync();
+        Assert.Equal(3, previous.Summary.Positions.Count);
+        var settings = await service.UpdatePreferencesAsync(current => current with { Language = "pt-BR", AutoRefreshMinutes = 15 });
+
+        using var approved = await service.StageRestoreAsync("../desktop.db", () => Task.FromResult<Stream>(File.OpenRead(before)),
+            legacy: false, TestToken);
+        Assert.Equal("desktop.db", approved.Name);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RestoreAsync(approved, authorized: false));
+        Assert.Equal(3, service.Coins.GetAllCoins().Count);
+        Assert.True(await service.RestoreAsync(approved, authorized: true));
+        var restored = await fixture.ReadAsync();
+        Assert.Equal(2, restored.Summary.Positions.Count);
+        Assert.All(restored.Summary.Positions, position => Assert.Equal("BTC", position.Symbol));
+        Assert.Equal(0.1234567890123456789012345678m, restored.Summary.Positions[0].Quantity);
+        Assert.Equal(settings, service.Settings.Load().Settings);
+        Assert.Equal(3, service.Wallet.InspectBackup(Assert.Single(Directory.GetFiles(service.Storage.RecoveryBackups))).PositionCount);
+    }
+
+    [Fact]
+    public async Task InvalidInputAndFailedSafetyBackupLeaveTheWalletIntact()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        var service = fixture.Services;
+        fixture.Insert("BTC", 2m, 5m);
+        using var backup = await service.CreateBackupAsync();
+        fixture.Insert("ETH", 1m, 1m);
+        var valid = await service.StageRestoreAsync("wallet.db", () => Task.FromResult<Stream>(File.OpenRead(backup.Path)),
+            legacy: false, TestToken);
+        using (valid)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => service.StageRestoreAsync("invalid.db",
+                () => Task.FromResult<Stream>(new MemoryStream([1, 2, 3, 4])), legacy: false, TestToken));
+            Assert.Equal(2, Directory.GetDirectories(service.Storage.Transfers).Length);
+            await File.WriteAllTextAsync(service.Storage.RecoveryBackups, "simulated blocked recovery location", TestToken);
+            await Assert.ThrowsAnyAsync<IOException>(() => service.RestoreAsync(valid, authorized: true));
+            Assert.Equal(2, service.Coins.GetAllCoins().Count);
+        }
+    }
+
+    [Fact]
+    public async Task ClearHistoryDrainsRefreshAndPreservesPortfolioGoalsAndSettings()
+    {
+        var transport = new BlockingTransport();
+        await using var fixture = new WalletFixture(transport, history: true);
+        var service = fixture.Services;
+        fixture.Insert("BTC", 2m, 10m);
+        fixture.Quote("BTC", 20m);
+        var goal = service.Goals.Create(new GoalDraft(GoalType.PortfolioProfit, 15m));
+        fixture.Start();
+        var start = await fixture.ReadAsync();
+        Assert.Single(service.History.GetSeries());
+        var refresh = service.RefreshAsync();
+        await transport.Entered.Task.WaitAsync(TimeSpan.FromSeconds(8), TestToken);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ClearHistoryAsync(authorized: false));
+        Assert.Equal(1, await service.ClearHistoryAsync(authorized: true));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(8), TestToken);
+        Assert.True(transport.Cancelled);
+        Assert.Same(start, await fixture.ReadAsync());
+        Assert.Empty(service.History.GetSeries());
+        Assert.Equal(goal, Assert.Single(service.Goals.GetAll()));
+        Assert.True(service.Settings.Load().Settings.PortfolioHistoryEnabled);
+    }
+
+    [Fact]
+    public async Task ResetRemovesOnlyPrivateDataAndPublishesEmptyDefaults()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport(), history: true);
+        var service = fixture.Services;
+        fixture.Insert("BTC", 1m, 50m);
+        fixture.Quote("BTC", 55m);
+        service.Goals.Create(new GoalDraft(GoalType.PortfolioProfit, 15m));
+        fixture.Start();
+        await fixture.ReadAsync();
+        var external = Path.Combine(Path.GetDirectoryName(service.Storage.Root)!, "external.db");
+        using (var artifact = await service.CreateBackupAsync())
+        {
+            File.Copy(artifact.Path, external);
+        }
+        await File.WriteAllTextAsync(Path.Combine(service.Storage.Root, "unclassified-auxiliary"), "synthetic", TestToken);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ResetLocalDataAsync(authorized: false));
+        Assert.True(Assert.IsType<LocalDataReset>(await service.ResetLocalDataAsync(authorized: true)).Complete);
+        Assert.Empty((await fixture.ReadAsync()).Summary.Positions);
+        Assert.Empty(service.Goals.GetAll());
+        Assert.Empty(service.History.GetSeries());
+        Assert.Equal(new LocalSettings(), service.Settings.Load().Settings);
+        Assert.False(File.Exists(service.Storage.Quotes));
+        Assert.False(File.Exists(Path.Combine(service.Storage.Root, "unclassified-auxiliary")));
+        Assert.True(File.Exists(external));
+        Assert.Equal(1, service.Wallet.InspectBackup(external).PositionCount);
+    }
+
+    [Fact]
+    public async Task NextStartupFinishesAnInterruptedErasureWithoutReactivatingItsWallet()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport(), history: true);
+        var service = fixture.Services;
+        fixture.Insert("BTC", 8m, 100m);
+        Assert.True(service.Storage.BeginErasure());
+        Assert.False(File.Exists(service.Storage.Wallet));
+        Assert.True(Directory.Exists(service.Storage.PendingErasure));
+        fixture.Start();
+        Assert.Empty((await fixture.ReadAsync()).Summary.Positions);
+        Assert.False(Directory.Exists(service.Storage.PendingErasure));
+        Assert.Equal(new LocalSettings(), service.Settings.Load().Settings);
+    }
+
+    [Fact]
+    public async Task ErasureFailureDoesNotReportSuccessOrRemoveTheActiveWallet()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport());
+        var service = fixture.Services;
+        fixture.Insert("BTC", 1m, 10m);
+        fixture.Start();
+        await fixture.ReadAsync();
+        await File.WriteAllTextAsync(service.Storage.PendingErasure, "simulated inaccessible erasure path", TestToken);
+        Assert.Equal(new LocalDataReset(false, false), await service.ResetLocalDataAsync(authorized: true));
+        Assert.Single(service.Coins.GetAllCoins());
+        File.Move(service.Storage.PendingErasure, Path.Combine(Path.GetDirectoryName(service.Storage.Root)!, "test-obstruction"));
+        Assert.Equal(new LocalDataReset(true, true), await service.ResetLocalDataAsync(authorized: true));
+        Assert.Empty((await fixture.ReadAsync()).Summary.Positions);
+    }
+
+    [Theory]
+    [InlineData("en-US", "Replace wallet", "Delete permanently")]
+    [InlineData("pt-BR", "Substituir carteira", "Excluir definitivamente")]
+    public void DestructiveActionsAreLocalizedIndependently(string locale, string replace, string erase)
+    {
+        var culture = MobileText.Culture(locale);
+        Assert.Equal(replace, MobileText.Get("DataReplace", culture));
+        Assert.Equal(erase, MobileText.Get("DataErase", culture));
+        Assert.NotEqual(MobileText.Get("DataErase", culture), MobileText.Get("HistoryClear", culture));
     }
 
     private sealed class WalletFixture : IAsyncDisposable

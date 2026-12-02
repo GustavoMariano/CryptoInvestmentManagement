@@ -23,6 +23,8 @@
     <Compile Include="..\CryptoInvestmentManagement.Mobile\Diagnostics\*.cs" Link="MobilePoc\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\Services\ForegroundCycle.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileStorage.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileServices.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\Destinations.cs;..\CryptoInvestmentManagement.Mobile\Resources\Localization\MobileText.cs"
              Link="MobileFoundation\%(Filename)%(Extension)" />
+    <Compile Include="..\CryptoInvestmentManagement.Mobile\Services\MobileServices.Data.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileDataFiles.cs"
+             Link="MobilePortfolio\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\ViewModels\PortfolioPresentation.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\PositionDraft.cs"
              Link="MobilePortfolio\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\ViewModels\SimulatorForm.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\GoalPresentation.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\HistoryPresentation.cs"

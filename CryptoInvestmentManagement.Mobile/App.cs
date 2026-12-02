@@ -31,8 +31,20 @@ public sealed class App : Application
             try
             {
                 token.ThrowIfCancellationRequested();
-                PlatformStorage.Prepare(services.Storage);
-                await services.RunForegroundAsync(settings => Publish(() => preferences.Initialize(settings), token),
+                await services.RunForegroundAsync(settings =>
+                    {
+                        var epoch = services.PublicationEpoch;
+                        Publish(() =>
+                        {
+                            if (epoch == services.PublicationEpoch)
+                            {
+                                if (!preferences.IsReady)
+                                    preferences.Initialize(settings);
+                                else if (preferences.Settings != settings)
+                                    preferences.Apply(settings);
+                            }
+                        }, token);
+                    },
                     snapshot =>
                     {
                         var epoch = services.PublicationEpoch;

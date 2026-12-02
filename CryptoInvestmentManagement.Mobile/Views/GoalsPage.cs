@@ -75,7 +75,8 @@ internal sealed class GoalsPage : FinancialPage
                 }
                 try
                 {
-                    var evaluations = await Task.Run(() => FinancialGoalService.Evaluate(_services.Goals.GetAll(), snapshot));
+                    var evaluations = await Task.Run(() => _services.ReadLocalAsync(
+                        () => FinancialGoalService.Evaluate(_services.Goals.GetAll(), snapshot)));
                     if (!IsActive || _pending)
                         continue;
                     _evaluations = evaluations;

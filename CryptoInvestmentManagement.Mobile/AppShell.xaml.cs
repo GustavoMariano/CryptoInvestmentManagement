@@ -20,6 +20,7 @@ public partial class AppShell : Shell
         _services = services;
         _portfolio = portfolio;
         InitializeComponent();
+        var data = new DataManagementViewModel(preferences, portfolio, services, () => CurrentPage);
         foreach (var destination in Destinations.All)
         {
             var tab = new Tab { Route = destination.Route, Icon = destination.Icon, Title = preferences.Text(destination.Key) };
@@ -29,8 +30,8 @@ public partial class AppShell : Shell
                 ContentTemplate = new DataTemplate(() => destination.Key switch
                 {
                     "Portfolio" => new PortfolioPage(new PortfolioViewModel(preferences, portfolio, services,
-                        AddPositionAsync, ShowPositionAsync, ShowAllocationAsync)),
-                    "Settings" => new SettingsPage(new SettingsViewModel(preferences, services)),
+                        AddPositionAsync, ShowPositionAsync, ShowAllocationAsync, data)),
+                    "Settings" => new SettingsPage(new SettingsViewModel(preferences, services, data)),
                     "Simulators" => new SimulatorsPage(preferences, portfolio),
                     "Goals" => new GoalsPage(preferences, services, portfolio),
                     "History" => new HistoryPage(preferences, services, portfolio, () => GoToAsync("//settings/settings-home")),

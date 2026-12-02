@@ -28,11 +28,12 @@ internal sealed class PortfolioViewModel : ObservableObject
     private AllocationItem? _selectedAllocation;
 
     public PortfolioViewModel(MobilePreferences preferences, PortfolioState state, MobileServices services, Func<Task> add,
-        Func<int, Task> showDetails, Func<IReadOnlyList<AllocationItem>, Task> showAllocation)
+        Func<int, Task> showDetails, Func<IReadOnlyList<AllocationItem>, Task> showAllocation, DataManagementViewModel data)
     {
         _preferences = preferences;
         _state = state;
         _services = services;
+        Data = data;
         AddCommand = new AsyncRelayCommand(add, () => _state.Snapshot is not null);
         OpenPositionCommand = new AsyncRelayCommand<int>(id => showDetails(id));
         ShowAllocationCommand = new AsyncRelayCommand(() => showAllocation(Allocation));
@@ -56,6 +57,7 @@ internal sealed class PortfolioViewModel : ObservableObject
     }
 
     public IAsyncRelayCommand AddCommand { get; }
+    public DataManagementViewModel Data { get; }
     public IAsyncRelayCommand<int> OpenPositionCommand { get; }
     public IAsyncRelayCommand ShowAllocationCommand { get; }
     public IAsyncRelayCommand RefreshCommand { get; }

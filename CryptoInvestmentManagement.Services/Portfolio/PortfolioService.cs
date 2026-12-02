@@ -50,9 +50,11 @@ public sealed class PortfolioService(CoinAppService coins, MarketQuoteService ma
 {
     public bool IsCurrent(PortfolioSnapshot snapshot) => coins.IsCurrent(snapshot.Revision);
 
-    public PortfolioSnapshot Load()
+    public PortfolioSnapshot Load() => Load(recordHistory: true);
+
+    public PortfolioSnapshot Load(bool recordHistory)
     {
-        var start = history?.BeginEvaluation();
+        var start = recordHistory ? history?.BeginEvaluation() : null;
         var (positions, revision) = coins.ReadPositions();
         var snapshot = new PortfolioSnapshot(positions.AsReadOnly(),
             market.ReadCached(positions.Select(position => position.Symbol)), revision);

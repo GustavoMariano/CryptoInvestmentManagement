@@ -7,7 +7,7 @@ namespace CryptoInvestmentManagement.Infra.Diagnostics;
 public enum DiagnosticEvent
 {
     WalletStartup, WalletRead, PositionWrite, Backup, Restore, MarketRefresh, Export, SettingsRead, SettingsWrite, HistoryWrite,
-    GoalRead, GoalWrite, HistoryRead
+    GoalRead, GoalWrite, HistoryRead, PrivateDataCleanup
 }
 
 public sealed class LocalDiagnosticLog

@@ -308,4 +308,40 @@
   <data name="GoalScopeAsset" xml:space="preserve"><value>Asset</value></data>
   <data name="GoalScopeFilter" xml:space="preserve"><value>Filter goals by scope</value></data>
   <data name="GoalFilterEmpty" xml:space="preserve"><value>No goals for this scope.</value></data>
+  <data name="DataHeading" xml:space="preserve"><value>Data, backups and exports</value></data>
+  <data name="DataExport" xml:space="preserve"><value>Export portfolio</value></data>
+  <data name="DataBackup" xml:space="preserve"><value>Create backup</value></data>
+  <data name="DataRestore" xml:space="preserve"><value>Restore backup</value></data>
+  <data name="DataLegacy" xml:space="preserve"><value>Import legacy wallet</value></data>
+  <data name="HistoryClear" xml:space="preserve"><value>Clear portfolio history</value></data>
+  <data name="HistoryCleared" xml:space="preserve"><value>Portfolio history cleared.</value></data>
+  <data name="DataReset" xml:space="preserve"><value>Delete all local data</value></data>
+  <data name="DataBackupNote" xml:space="preserve"><value>Backups contain financial information. Store them in a secure location.</value></data>
+  <data name="DataPrivacy" xml:space="preserve"><value>Privacy and storage</value></data>
+  <data name="DataPrivacyNote" xml:space="preserve"><value>The CIM keeps its wallet, preferences, cache and logs in private app storage. This storage is configured for exclusion from automatic operating-system backups. The destination you choose for an export or backup may use cloud storage.</value></data>
+  <data name="DataCanceled" xml:space="preserve"><value>Operation canceled.</value></data>
+  <data name="DataSaved" xml:space="preserve"><value>File saved to the selected location.</value></data>
+  <data name="DataShared" xml:space="preserve"><value>The system sharing menu opened. Check the receiving app to confirm delivery.</value></data>
+  <data name="DataBackupPreview" xml:space="preserve"><value>{0}&#xA;SQLite schema v{1}&#xA;Positions {2} · Goals {3} · History days {4}</value></data>
+  <data name="DataLegacyPreview" xml:space="preserve"><value>{0}&#xA;Legacy wallet converted to SQLite v{1}&#xA;Positions {2} · Goals {3} · History days {4}</value></data>
+  <data name="DataReplaceWarning" xml:space="preserve"><value>This replaces the current wallet. A private recovery backup is required when a wallet already exists.</value></data>
+  <data name="DataReplace" xml:space="preserve"><value>Replace wallet</value></data>
+  <data name="DataRestored" xml:space="preserve"><value>Backup restored.</value></data>
+  <data name="DataLegacyDone" xml:space="preserve"><value>Legacy wallet imported.</value></data>
+  <data name="DataReloadError" xml:space="preserve"><value>The wallet change was saved. Reopen the app to reload the wallet.</value></data>
+  <data name="DataRestoreError" xml:space="preserve"><value>The file could not be restored. Check that it is compatible and that there is space for a recovery backup.</value></data>
+  <data name="DataOperationError" xml:space="preserve"><value>Could not finish the operation. Check the selected location and the available storage.</value></data>
+  <data name="DataHistoryWarning" xml:space="preserve"><value>Delete all saved valuations and their details? Positions, goals and settings will be kept. If recording is on, future valuations can create new records.</value></data>
+  <data name="DataBackupFirst" xml:space="preserve"><value>Create backup first</value></data>
+  <data name="DataContinueErase" xml:space="preserve"><value>Continue to confirmation</value></data>
+  <data name="DataEraseWarning" xml:space="preserve"><value>Delete the wallet, goals, history, preferences, cache, logs, private backups and temporary files? Files saved outside the app will remain available.</value></data>
+  <data name="DataEraseConfirm" xml:space="preserve"><value>Confirm permanent deletion of all private CIM data. The app will reopen with an empty wallet and default settings.</value></data>
+  <data name="DataErase" xml:space="preserve"><value>Delete permanently</value></data>
+  <data name="DataErased" xml:space="preserve"><value>Local data deleted. The wallet and preferences have been reset.</value></data>
+  <data name="DataResetIncomplete" xml:space="preserve"><value>The deletion could not finish. Reopen the app or retry to finish removing pending data.</value></data>
+  <data name="DataResetError" xml:space="preserve"><value>Could not delete the local data.</value></data>
+  <data name="DataQuotes" xml:space="preserve"><value>Quote updates</value></data>
+  <data name="DataQuotesNote" xml:space="preserve"><value>Automatic updates run while the app is open and use the cache when it is current. You can always refresh from the portfolio.</value></data>
+  <data name="DataRefreshOff" xml:space="preserve"><value>Off</value></data>
+  <data name="DataRefreshMinutes" xml:space="preserve"><value>Every {0} minutes</value></data>
 </root>

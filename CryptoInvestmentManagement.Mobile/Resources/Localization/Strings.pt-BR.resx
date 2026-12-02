@@ -308,4 +308,40 @@
   <data name="GoalScopeAsset" xml:space="preserve"><value>Ativo</value></data>
   <data name="GoalScopeFilter" xml:space="preserve"><value>Filtrar metas por escopo</value></data>
   <data name="GoalFilterEmpty" xml:space="preserve"><value>Nenhuma meta para este escopo.</value></data>
+  <data name="DataHeading" xml:space="preserve"><value>Dados, backups e exportações</value></data>
+  <data name="DataExport" xml:space="preserve"><value>Exportar carteira</value></data>
+  <data name="DataBackup" xml:space="preserve"><value>Criar backup</value></data>
+  <data name="DataRestore" xml:space="preserve"><value>Restaurar backup</value></data>
+  <data name="DataLegacy" xml:space="preserve"><value>Importar carteira legada</value></data>
+  <data name="HistoryClear" xml:space="preserve"><value>Limpar histórico patrimonial</value></data>
+  <data name="HistoryCleared" xml:space="preserve"><value>Histórico patrimonial limpo.</value></data>
+  <data name="DataReset" xml:space="preserve"><value>Excluir todos os dados locais</value></data>
+  <data name="DataBackupNote" xml:space="preserve"><value>Os backups contêm informações financeiras. Guarde-os em um local seguro.</value></data>
+  <data name="DataPrivacy" xml:space="preserve"><value>Privacidade e armazenamento</value></data>
+  <data name="DataPrivacyNote" xml:space="preserve"><value>O CIM mantém carteira, preferências, cache e logs em armazenamento privado. Esse armazenamento é configurado para exclusão dos backups automáticos do sistema. O destino escolhido para uma exportação ou backup pode usar armazenamento em nuvem.</value></data>
+  <data name="DataCanceled" xml:space="preserve"><value>Operação cancelada.</value></data>
+  <data name="DataSaved" xml:space="preserve"><value>Arquivo salvo no local escolhido.</value></data>
+  <data name="DataShared" xml:space="preserve"><value>O menu de compartilhamento do sistema foi aberto. Confira no aplicativo de destino se o arquivo foi recebido.</value></data>
+  <data name="DataBackupPreview" xml:space="preserve"><value>{0}&#xA;Esquema SQLite v{1}&#xA;Posições {2} · Metas {3} · Dias de histórico {4}</value></data>
+  <data name="DataLegacyPreview" xml:space="preserve"><value>{0}&#xA;Carteira legada convertida para SQLite v{1}&#xA;Posições {2} · Metas {3} · Dias de histórico {4}</value></data>
+  <data name="DataReplaceWarning" xml:space="preserve"><value>Esta operação substitui a carteira atual. Se já houver uma carteira, uma cópia de segurança privada é obrigatória.</value></data>
+  <data name="DataReplace" xml:space="preserve"><value>Substituir carteira</value></data>
+  <data name="DataRestored" xml:space="preserve"><value>Backup restaurado.</value></data>
+  <data name="DataLegacyDone" xml:space="preserve"><value>Carteira legada importada.</value></data>
+  <data name="DataReloadError" xml:space="preserve"><value>A alteração da carteira foi salva. Reabra o aplicativo para recarregar a carteira.</value></data>
+  <data name="DataRestoreError" xml:space="preserve"><value>Não foi possível restaurar o arquivo. Verifique a compatibilidade e o espaço para criar uma cópia de segurança.</value></data>
+  <data name="DataOperationError" xml:space="preserve"><value>Não foi possível concluir a operação. Verifique o local selecionado e o espaço disponível.</value></data>
+  <data name="DataHistoryWarning" xml:space="preserve"><value>Excluir todas as avaliações salvas e seus detalhes? Posições, metas e preferências serão preservadas. Se o registro estiver habilitado, novas avaliações poderão gerar registros.</value></data>
+  <data name="DataBackupFirst" xml:space="preserve"><value>Criar backup primeiro</value></data>
+  <data name="DataContinueErase" xml:space="preserve"><value>Continuar para a confirmação</value></data>
+  <data name="DataEraseWarning" xml:space="preserve"><value>Excluir a carteira, metas, histórico, preferências, cache, logs, backups internos e arquivos temporários? Os arquivos salvos fora do aplicativo continuarão disponíveis.</value></data>
+  <data name="DataEraseConfirm" xml:space="preserve"><value>Confirme a exclusão permanente de todos os dados privados do CIM. O aplicativo voltará a uma carteira vazia e às preferências padrão.</value></data>
+  <data name="DataErase" xml:space="preserve"><value>Excluir definitivamente</value></data>
+  <data name="DataErased" xml:space="preserve"><value>Dados locais excluídos. A carteira está vazia e as preferências voltaram ao padrão.</value></data>
+  <data name="DataResetIncomplete" xml:space="preserve"><value>A exclusão ficou incompleta. Reabra o aplicativo ou tente novamente para remover os dados pendentes.</value></data>
+  <data name="DataResetError" xml:space="preserve"><value>Não foi possível excluir os dados locais.</value></data>
+  <data name="DataQuotes" xml:space="preserve"><value>Atualização de cotações</value></data>
+  <data name="DataQuotesNote" xml:space="preserve"><value>As atualizações automáticas ocorrem com o aplicativo aberto e usam o cache enquanto estiver atualizado. Você pode atualizar manualmente pela Carteira.</value></data>
+  <data name="DataRefreshOff" xml:space="preserve"><value>Desativada</value></data>
+  <data name="DataRefreshMinutes" xml:space="preserve"><value>A cada {0} minutos</value></data>
 </root>

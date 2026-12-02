@@ -109,12 +109,18 @@ public sealed class WalletDatabase
         }, expected, allowPrevious, overwrite);
     }
 
-    public void ValidateBackup(string backupPath)
+    public void ValidateBackup(string backupPath) => InspectBackup(backupPath);
+
+    public WalletBackupInfo InspectBackup(string backupPath)
     {
         var backup = DistinctPath(backupPath);
         RequireExistingFile(backup);
         using var protectBackup = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.Read);
-        ReadSource(backup, allowPrevious: true);
+        using var connection = Open(backup, SqliteOpenMode.ReadOnly);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var snapshot = WalletSchema.Read(connection, transaction, allowPrevious: true);
+        return new WalletBackupInfo(WalletSchema.GetVersion(connection, transaction), snapshot.Positions.Count,
+            snapshot.Extras?.Goals.Count ?? 0, snapshot.Extras?.History.Count ?? 0);
     }
 
     public void RestoreBackup(string backupPath) =>
@@ -398,6 +404,8 @@ public sealed class WalletDatabase
         }
     }
 }
+
+public sealed record WalletBackupInfo(int SchemaVersion, int PositionCount, int GoalCount, int HistoryCount);
 
 /// <summary>An opaque revision of the wallet state used for a portfolio assessment.</summary>
 public readonly record struct WalletRevision

@@ -66,6 +66,29 @@
             <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource ValidationText}" />
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding RefreshHeading}" Style="{StaticResource SectionTitle}" />
+                    <Picker Title="{Binding RefreshHeading}" ItemsSource="{Binding RefreshChoices}"
+                            SelectedIndex="{Binding RefreshSelection, Mode=OneWay}" SelectedIndexChanged="RefreshSelectionChanged"
+                            IsEnabled="{Binding CanChangeHistory}" Style="{StaticResource FinancialSelector}"
+                            AutomationId="QuoteRefreshInterval" SemanticProperties.Description="{Binding RefreshHeading}" />
+                    <Label Text="{Binding RefreshNote}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" x:DataType="vm:DataManagementViewModel"
+                    BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding Heading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding BackupNote}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ExportLabel}" Command="{Binding ExportCommand}" Style="{StaticResource ChoiceButton}" AutomationId="SettingsExport" />
+                    <Button Text="{Binding BackupLabel}" Command="{Binding BackupCommand}" Style="{StaticResource ChoiceButton}" AutomationId="CreateBackup" />
+                    <Button Text="{Binding RestoreLabel}" Command="{Binding RestoreCommand}" Style="{StaticResource ChoiceButton}" AutomationId="RestoreBackup" />
+                    <Button Text="{Binding LegacyLabel}" Command="{Binding ImportLegacyCommand}" Style="{StaticResource ChoiceButton}" AutomationId="ImportLegacy" />
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource MutedText}" AutomationId="DataStatus" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <Label Text="{Binding HistoryRecord}" VerticalOptions="Center" />
@@ -74,6 +97,20 @@
                                 SemanticProperties.Description="{Binding HistoryRecord}" />
                     </Grid>
                     <Label Text="{Binding HistoryExplanation}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ClearHistoryLabel}" Command="{Binding ClearHistoryCommand}"
+                            x:DataType="vm:DataManagementViewModel" BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}"
+                            Style="{StaticResource ChoiceButton}" AutomationId="ClearHistory" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" x:DataType="vm:DataManagementViewModel"
+                    BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding PrivacyHeading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding PrivacyNote}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ResetLabel}" Command="{Binding ResetCommand}" Style="{StaticResource ChoiceButton}"
+                            TextColor="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}"
+                            AutomationId="ResetPrivateData" />
+                    <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource MutedText}" AutomationId="PrivacyDataStatus" />
                 </VerticalStackLayout>
             </Border>
             <Border Style="{StaticResource Card}">
