@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:CryptoInvestmentManagement.Mobile.ViewModels"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Mobile.Controls"
              x:Class="CryptoInvestmentManagement.Mobile.Views.PositionEditorPage"
              x:DataType="vm:PositionEditorViewModel" Title="{Binding Title}" SafeAreaEdges="All"
              Shell.NavBarIsVisible="True" Shell.TabBarIsVisible="False">
@@ -28,8 +29,7 @@
                                 <Label Text="{Binding QuantityLabel}" FontAttributes="Bold" />
                                 <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesQuantity}" Style="{StaticResource Caption}" />
                             </Grid>
-                            <Entry Text="{Binding Quantity}" IsReadOnly="{Binding CalculatesQuantity}" Keyboard="Numeric"
-                                   Focused="ConfigureNumericInput"
+                            <controls:DecimalEntry Text="{Binding Quantity}" IsReadOnly="{Binding CalculatesQuantity}" Culture="{Binding InputCulture}"
                                    Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding QuantityLabel}"
                                    AutomationId="PositionQuantityEntry" />
                             <Label Text="{Binding QuantityError}" IsVisible="{Binding HasQuantityError}" Style="{StaticResource ValidationText}" />
@@ -39,8 +39,7 @@
                                 <Label Text="{Binding InvestedLabel}" FontAttributes="Bold" />
                                 <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesInvested}" Style="{StaticResource Caption}" />
                             </Grid>
-                            <Entry Text="{Binding Invested}" IsReadOnly="{Binding CalculatesInvested}" Keyboard="Numeric"
-                                   Focused="ConfigureNumericInput"
+                            <controls:DecimalEntry Text="{Binding Invested}" IsReadOnly="{Binding CalculatesInvested}" Culture="{Binding InputCulture}"
                                    Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding InvestedLabel}"
                                    AutomationId="PositionInvestedEntry" />
                             <Label Text="{Binding InvestedError}" IsVisible="{Binding HasInvestedError}" Style="{StaticResource ValidationText}" />
@@ -50,8 +49,7 @@
                                 <Label Text="{Binding AverageLabel}" FontAttributes="Bold" />
                                 <Label Grid.Column="1" Text="{Binding CalculatedLabel}" IsVisible="{Binding CalculatesAverage}" Style="{StaticResource Caption}" />
                             </Grid>
-                            <Entry Text="{Binding Average}" IsReadOnly="{Binding CalculatesAverage}" Keyboard="Numeric"
-                                   Focused="ConfigureNumericInput"
+                            <controls:DecimalEntry Text="{Binding Average}" IsReadOnly="{Binding CalculatesAverage}" Culture="{Binding InputCulture}"
                                    Style="{StaticResource FinancialInput}" SemanticProperties.Description="{Binding AverageLabel}"
                                    AutomationId="PositionAverageEntry" />
                             <Label Text="{Binding AverageError}" IsVisible="{Binding HasAverageError}" Style="{StaticResource ValidationText}" />
@@ -60,8 +58,7 @@
                 </Border>
                 <VerticalStackLayout Spacing="3">
                     <Label Text="{Binding TargetLabel}" FontAttributes="Bold" />
-                    <Entry Text="{Binding Target}" Keyboard="Numeric" Style="{StaticResource FinancialInput}"
-                           Focused="ConfigureNumericInput"
+                    <controls:DecimalEntry Text="{Binding Target}" Culture="{Binding InputCulture}" Style="{StaticResource FinancialInput}"
                            SemanticProperties.Description="{Binding TargetLabel}" AutomationId="PositionTargetEntry" />
                     <Label Text="{Binding TargetError}" IsVisible="{Binding HasTargetError}" Style="{StaticResource ValidationText}" />
                 </VerticalStackLayout>

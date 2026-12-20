@@ -43,7 +43,7 @@ public sealed class LocalizationSource : INotifyPropertyChanged
         return value.ToString("C2", format);
     }
 
-    public bool TryParseDecimal(string? input, out decimal value) => DecimalInput.TryParse(input, Culture, out value);
+    public bool TryParseDecimal(string? input, out decimal value) => DecimalInput.TryParseUser(input, out value);
 
     public string Describe(OperationError error) => this[error switch
     {

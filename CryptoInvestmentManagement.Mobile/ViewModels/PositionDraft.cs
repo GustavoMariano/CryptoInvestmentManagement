@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Finance;
 
@@ -11,7 +10,7 @@ internal sealed record PositionDraft(Coin? Coin, PositionAmounts? Amounts, decim
     string? SymbolError, string? QuantityError, string? InvestedError, string? AverageError, string? TargetError)
 {
     public static PositionDraft Read(PositionEntryMode mode, string symbolText, string quantityText, string investedText,
-        string averageText, string targetText, Coin? original, PositionAmounts? previous, CultureInfo culture, bool submitted)
+        string averageText, string targetText, Coin? original, PositionAmounts? previous, bool submitted)
     {
         string? symbolError = null, quantityError = null, investedError = null, averageError = null, targetError = null;
         var symbol = string.IsNullOrWhiteSpace(symbolText) ? null :
@@ -23,7 +22,7 @@ internal sealed record PositionDraft(Coin? Coin, PositionAmounts? Amounts, decim
         var target = 0m;
         if (!string.IsNullOrWhiteSpace(targetText))
         {
-            if (!DecimalInput.TryParse(targetText, culture, out target))
+            if (!DecimalInput.TryParseUser(targetText, out target))
                 targetError = "FieldNumber";
             else if (target < 0m && target != original?.TargetProfitPrice)
                 targetError = "FieldNonnegative";
@@ -80,7 +79,7 @@ internal sealed record PositionDraft(Coin? Coin, PositionAmounts? Amounts, decim
                     error = "FieldRequired";
                 return null;
             }
-            if (!DecimalInput.TryParse(text, culture, out var value))
+            if (!DecimalInput.TryParseUser(text, out var value))
                 error = "FieldNumber";
             else if (value <= 0m)
                 error = "FieldPositive";

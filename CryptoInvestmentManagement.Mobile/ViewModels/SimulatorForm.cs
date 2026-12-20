@@ -13,7 +13,6 @@ internal enum SimulationAlternative { Usd, Percent, Quantity, General, PerAsset 
 internal sealed record SimulationField(string Key, string Label, string? Asset = null, int? PositionId = null)
 {
     public string Input { get; set; } = "";
-    public bool RequiresCorrection { get; set; }
 }
 
 internal sealed record SimulationValue(string Key, decimal? Value, FinancialNumberKind Kind);
@@ -53,15 +52,7 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
         {
             if (old.TryGetValue(field.Key, out var previous))
             {
-                field.Input = previous.Input;
-                field.RequiresCorrection = previous.RequiresCorrection;
-                if (!culture.Equals(_culture) && !field.RequiresCorrection && field.Input.Trim().Length > 0)
-                {
-                    if (DecimalInput.TryParse(field.Input, _culture, out var number))
-                        field.Input = DecimalInput.Format(number, culture);
-                    else
-                        field.RequiresCorrection = true;
-                }
+                field.Input = culture.Equals(_culture) ? previous.Input : DecimalInput.NormalizeUser(previous.Input, culture);
             }
             else if (Tool == SimulatorTool.Contribution && Holdings.Contains(field.Key))
                 field.Input = "0";
@@ -93,7 +84,6 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
         if (Fields.FirstOrDefault(field => field.Key == key) is not { } field)
             return;
         field.Input = DecimalInput.Format(value, _culture);
-        field.RequiresCorrection = false;
     }
 
     public void Calculate()
@@ -245,7 +235,7 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
         var field = Fields.Single(item => item.Key == key);
         if (optional && string.IsNullOrWhiteSpace(field.Input))
             return null;
-        if (field.RequiresCorrection || !DecimalInput.TryParse(field.Input, _culture, out var parsed))
+        if (!DecimalInput.TryParseUser(field.Input, out var parsed))
             throw new InvalidInput(field.Label);
         return parsed;
     }

@@ -18,7 +18,7 @@ public sealed class SimulatorsPageTests
     {
         var texts = new LocalizationSource();
         var model = new SimulatorsViewModel(texts, () => null) { Tool = SimulatorTool.FutureValue };
-        Set(model, "SimQuantity", "1,25");
+        Set(model, "SimQuantity", "1,2.5");
         Set(model, "SimInvested", "100");
         Set(model, "SimFuturePrice", "120");
         texts.SetLanguage(LocalSettings.BrazilianPortugueseLanguage);
@@ -26,15 +26,35 @@ public sealed class SimulatorsPageTests
 
         model.CalculateCommand.Execute(null);
         Assert.Equal(SimulationStatus.InvalidInput, model.Status);
+        Assert.Equal("1,2.5", model.Fields.Single(field => field.Key == "SimQuantity").Input);
         Set(model, "SimQuantity", "1,250");
         model.CalculateCommand.Execute(null);
         var primary = Assert.Single(model.Results, result => result.IsPrimary);
         Assert.Same(model.Results[0], primary);
         Assert.Equal(texts["SimProjectedValue"], primary.Label);
         Assert.Equal(150m, primary.Value);
+        Set(model, "SimQuantity", "1,25");
+        Assert.Same(primary, model.Results[0]);
         Set(model, "SimFuturePrice", "125");
         Assert.Empty(model.Results);
         Assert.Null(model.Outcome);
+    }
+
+    [Theory]
+    [InlineData("pt-BR", "0.0123", "123,45")]
+    [InlineData("en-US", "0,0123", "123.45")]
+    public void CalculationReadsRawTextWithoutWaitingForNormalization(string locale, string quantity, string futureQuote)
+    {
+        var texts = new LocalizationSource();
+        texts.SetLanguage(locale);
+        var model = new SimulatorsViewModel(texts, () => null) { Tool = SimulatorTool.FutureValue };
+        Set(model, "SimQuantity", quantity);
+        Set(model, "SimInvested", "0,50");
+        Set(model, "SimFuturePrice", futureQuote);
+        model.CalculateCommand.Execute(null);
+
+        Assert.Equal(SimulationStatus.Valid, model.Status);
+        Assert.Equal(1.518435m, Assert.Single(model.Results, value => value.IsPrimary).Value);
     }
 
     [Theory]

@@ -181,14 +181,13 @@ public sealed class MobilePortfolioTests
         var form = new SimulatorForm(SimulatorTool.BreakEven, english, key => key, () => null);
         form.RefreshFields(english, SimulationAlternative.Usd);
         form.Fields[0].Input = "0.1234567890123456789012345678";
-        form.Fields[1].Input = "1,5";
+        form.Fields[1].Input = "1,5.0";
         form.RefreshFields(portuguese, SimulationAlternative.Usd);
         Assert.Equal("0,1234567890123456789012345678", form.Fields[0].Input);
-        Assert.True(form.Fields[1].RequiresCorrection);
+        Assert.Equal("1,5.0", form.Fields[1].Input);
         form.Calculate();
         Assert.Equal(SimulationStatus.InvalidInput, form.Status);
-        form.Fields[1].Input = "3";
-        form.Fields[1].RequiresCorrection = false;
+        form.Fields[1].Input = "3.5";
         form.Calculate();
         Assert.Equal(SimulationStatus.Valid, form.Status);
     }
@@ -203,12 +202,12 @@ public sealed class MobilePortfolioTests
         fixture.Start();
         var snapshot = await fixture.ReadAsync();
         var id = snapshot.Summary.Positions.Single(row => row.Symbol == "BTC").Id;
-        var culture = MobileText.Culture("pt-BR");
         foreach (var type in Enum.GetValues<GoalType>())
         {
             var scope = new GoalDraft(type, 1m).Scope;
-            var (draft, error) = GoalPresentation.ReadDraft(type, "1,1234567890123456789012345678",
-                scope == GoalScope.Asset ? " btc " : null, scope == GoalScope.Position ? id : null, null, culture);
+            var alternate = scope == GoalScope.Asset ? "1.1234567890123456789012345678" : "1,1234567890123456789012345678";
+            var (draft, error) = GoalPresentation.ReadDraft(type, alternate,
+                scope == GoalScope.Asset ? " btc " : null, scope == GoalScope.Position ? id : null, null);
             Assert.Null(error);
             Assert.Equal(1.1234567890123456789012345678m, draft!.Desired);
             Assert.Equal(PositionWriteResult.Saved, await fixture.Services.SaveGoalAsync(null, draft));
@@ -266,14 +265,14 @@ public sealed class MobilePortfolioTests
     }
 
     [Theory]
-    [InlineData(0, "2.5", "25", "", "10")]
-    [InlineData(1, "2.5", "", "10", "25")]
-    [InlineData(2, "", "25", "10", "2.5")]
+    [InlineData(0, "2,5", "25", "", "10")]
+    [InlineData(1, "2.5", "", "10,00", "25")]
+    [InlineData(2, "", "25,00", "10.00", "2.5")]
     public void EntryModesUseSharedAmounts(int mode, string quantity, string invested, string average, string calculated)
     {
         var culture = MobileText.Culture("en-US");
         var draft = PositionDraft.Read((PositionEntryMode)mode, " btc ", quantity, invested, average, "30",
-            null, null, culture, submitted: true);
+            null, null, submitted: true);
         var coin = Assert.IsType<Coin>(draft.Coin);
         Assert.Equal("BTC", coin.Symbol);
         Assert.Equal(2.5m, coin.Quantity);
@@ -287,11 +286,11 @@ public sealed class MobilePortfolioTests
     {
         var culture = MobileText.Culture("pt-BR");
         var draft = PositionDraft.Read(PositionEntryMode.CalculateAverage, "X".PadLeft(128, 'A'),
-            "0,1234567890123456789012345678", "12,50", "", "", null, null, culture, submitted: true);
+            "0.1234567890123456789012345678", "12,50", "", "", null, null, submitted: true);
         Assert.Equal(0.1234567890123456789012345678m, Assert.IsType<Coin>(draft.Coin).Quantity);
 
         var invalid = PositionDraft.Read(PositionEntryMode.CalculateAverage, "TWO WORDS", "0", "1,00000000000000000000000000001",
-            "", "-1", null, null, culture, submitted: true);
+            "", "-1", null, null, submitted: true);
         Assert.Null(invalid.Coin);
         Assert.Equal("FieldSymbol", invalid.SymbolError);
         Assert.Equal("FieldPositive", invalid.QuantityError);
@@ -306,9 +305,9 @@ public sealed class MobilePortfolioTests
         var culture = MobileText.Culture("en-US");
         var original = new Coin(42, "btc", 3m, 1m, -5m);
         var first = PositionDraft.Read(PositionEntryMode.CalculateAverage, "btc", "3", "1", "", "-5",
-            original, null, culture, submitted: true);
+            original, null, submitted: true);
         var draft = PositionDraft.Read(PositionEntryMode.CalculateInvested, "btc", "3", "",
-            DecimalInput.Format(first.Calculated!.Value, culture), "-5", original, first.Amounts, culture, submitted: true);
+            DecimalInput.Format(first.Calculated!.Value, culture), "-5", original, first.Amounts, submitted: true);
         var result = Assert.IsType<Coin>(draft.Coin);
         Assert.Equal(42, result.Id);
         Assert.Equal("btc", result.Symbol);

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Goals;
 using CryptoInvestmentManagement.Domain.History;
@@ -23,9 +22,9 @@ internal static class GoalPresentation
             ? "FinanceCoveragePartial" : "GoalQuality" + evaluation.Quality;
 
     public static (GoalDraft? Draft, string? Error) ReadDraft(GoalType type, string? amount, string? symbol,
-        int? positionId, string? name, CultureInfo culture)
+        int? positionId, string? name)
     {
-        if (!DecimalInput.TryParse(amount, culture, out var desired))
+        if (!DecimalInput.TryParseUser(amount, out var desired))
             return (null, "GoalInvalidAmount");
 
         try
