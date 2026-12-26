@@ -20,12 +20,17 @@ public sealed class ManagementPageTests
     public void GoalDraftUsesOriginalIntentWhenChangingLanguage()
     {
         var texts = new LocalizationSource();
-        var editor = new GoalEditor(texts, [], null) { Desired = "1,25" };
+        var editor = new GoalEditor(texts, [], null) { Desired = "1,2.5" };
         texts.SetLanguage(LocalSettings.BrazilianPortugueseLanguage);
         editor.Relocalize();
         Assert.Null(editor.ReadDraft());
-        editor.Desired = "1,250";
+        editor.Desired = "1.250";
         Assert.Equal(1.25m, editor.ReadDraft()!.Desired);
+        editor.Relocalize();
+        Assert.Equal("1,25", editor.Desired);
+        texts.SetLanguage(LocalSettings.EnglishLanguage);
+        editor.Relocalize();
+        Assert.Equal("1.25", editor.Desired);
     }
 
     [Fact]
@@ -59,7 +64,7 @@ public sealed class ManagementPageTests
             goals.AddCommand.Execute(null);
             var editor = goals.Editor!;
             editor.Type = type;
-            editor.Desired = "200";
+            editor.Desired = "200,125";
             editor.Name = type.ToString();
             editor.Asset = type == GoalType.AssetQuote ? "UNKNOWN" : "BTC";
             editor.PositionId = coin.Id;
@@ -67,6 +72,8 @@ public sealed class ManagementPageTests
             Assert.Null(goals.Editor);
         }
         Assert.Equal(10, services.Goals.GetAll().Count);
+        Assert.All(services.Goals.GetAll().Where(goal => !goal.IsLegacy),
+            goal => Assert.Equal(200.125m, goal.Definition.Desired));
         goals.Filter = GoalFilter.Asset;
         Assert.Equal(3, goals.Rows.Count);
         var unavailable = Assert.Single(goals.Rows, row => row.Goal.Definition.Type == GoalType.AssetQuote);

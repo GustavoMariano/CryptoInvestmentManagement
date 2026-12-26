@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:CryptoInvestmentManagement.Mobile.Controls"
+             xmlns:vm="clr-namespace:CryptoInvestmentManagement.Mobile.ViewModels"
+             x:Class="CryptoInvestmentManagement.Mobile.Views.SettingsPage"
+             x:DataType="vm:SettingsViewModel" SafeAreaEdges="Container">
+    <ScrollView AutomationId="SettingsScroll">
+        <VerticalStackLayout Padding="24,20,24,30" Spacing="22" MaximumWidthRequest="650">
+            <controls:BrandHeader />
+            <VerticalStackLayout Spacing="5">
+                <Label Text="{Binding Title}" Style="{StaticResource PageTitle}" AutomationId="SettingsTitle" />
+                <Label Text="{Binding Intro}" Style="{StaticResource MutedText}" />
+            </VerticalStackLayout>
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="13">
+                    <Label Text="{Binding Appearance}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding Theme}" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="{Binding ThemeDark}" Command="{Binding ChangeCommand}"
+                                CommandParameter="dark" Style="{StaticResource ChoiceButton}" AutomationId="ThemeDark">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsDark}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightSelectionBorder}, Dark={StaticResource DarkSelectionBorder}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="1" Text="{Binding ThemeLight}" Command="{Binding ChangeCommand}"
+                                CommandParameter="light" Style="{StaticResource ChoiceButton}" AutomationId="ThemeLight">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsLight}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightSelectionBorder}, Dark={StaticResource DarkSelectionBorder}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+                    <Label Text="{Binding Language}" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="{Binding LanguageEnglish}" Command="{Binding ChangeCommand}"
+                                CommandParameter="en-US" Style="{StaticResource ChoiceButton}" AutomationId="LanguageEnglish">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsEnglish}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightSelectionBorder}, Dark={StaticResource DarkSelectionBorder}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Grid.Column="1" Text="{Binding LanguagePortuguese}" Command="{Binding ChangeCommand}"
+                                CommandParameter="pt-BR" Style="{StaticResource ChoiceButton}" AutomationId="LanguagePortuguese">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding IsPortuguese}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource LightSelection}, Dark={StaticResource DarkSelection}}" />
+                                    <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource LightSelectionBorder}, Dark={StaticResource DarkSelectionBorder}}" />
+                                    <Setter Property="FontAttributes" Value="Bold" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="{Binding Error}" IsVisible="{Binding HasError}" Style="{StaticResource ValidationText}" />
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding RefreshHeading}" Style="{StaticResource SectionTitle}" />
+                    <Picker Title="{Binding RefreshHeading}" ItemsSource="{Binding RefreshChoices}"
+                            SelectedIndex="{Binding RefreshSelection, Mode=OneWay}" SelectedIndexChanged="RefreshSelectionChanged"
+                            IsEnabled="{Binding CanChangeHistory}" Style="{StaticResource FinancialSelector}"
+                            AutomationId="QuoteRefreshInterval" SemanticProperties.Description="{Binding RefreshHeading}" />
+                    <Label Text="{Binding RefreshNote}" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" x:DataType="vm:DataManagementViewModel"
+                    BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding Heading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding BackupNote}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ExportLabel}" Command="{Binding ExportCommand}" Style="{StaticResource ChoiceButton}" AutomationId="SettingsExport" />
+                    <Button Text="{Binding BackupLabel}" Command="{Binding BackupCommand}" Style="{StaticResource ChoiceButton}" AutomationId="CreateBackup" />
+                    <Button Text="{Binding RestoreLabel}" Command="{Binding RestoreCommand}" Style="{StaticResource ChoiceButton}" AutomationId="RestoreBackup" />
+                    <Button Text="{Binding LegacyLabel}" Command="{Binding ImportLegacyCommand}" Style="{StaticResource ChoiceButton}" AutomationId="ImportLegacy" />
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                    <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource MutedText}" AutomationId="DataStatus" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding HistoryRecord}" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" IsToggled="{Binding RecordsHistory, Mode=OneWay}" Toggled="HistoryToggled"
+                                IsEnabled="{Binding CanChangeHistory}" MinimumHeightRequest="48" AutomationId="HistoryToggle"
+                                SemanticProperties.Description="{Binding HistoryRecord}" />
+                    </Grid>
+                    <Label Text="{Binding HistoryExplanation}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ClearHistoryLabel}" Command="{Binding ClearHistoryCommand}"
+                            x:DataType="vm:DataManagementViewModel" BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}"
+                            Style="{StaticResource ChoiceButton}" AutomationId="ClearHistory" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}" x:DataType="vm:DataManagementViewModel"
+                    BindingContext="{Binding Data, x:DataType=vm:SettingsViewModel}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding PrivacyHeading}" Style="{StaticResource SectionTitle}" />
+                    <Label Text="{Binding PrivacyNote}" Style="{StaticResource Caption}" />
+                    <Button Text="{Binding ResetLabel}" Command="{Binding ResetCommand}" Style="{StaticResource ChoiceButton}"
+                            TextColor="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}"
+                            AutomationId="ResetPrivateData" />
+                    <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource MutedText}" AutomationId="PrivacyDataStatus" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding About}" Style="{StaticResource SectionTitle}" AutomationId="AboutTitle" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <Image Source="cim_brand.png" WidthRequest="46" HeightRequest="46"
+                               VerticalOptions="Start" AutomationProperties.IsInAccessibleTree="False" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                            <Label Text="{Binding Product}" FontAttributes="Bold" />
+                            <Label Text="{Binding Version}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding Description}" Style="{StaticResource MutedText}" />
+                    <Label Text="{Binding Credits}" Style="{StaticResource MutedText}" />
+                    <Button Text="{Binding LinkedIn}" Command="{Binding OpenProfileCommand}" Style="{StaticResource PrimaryButton}"
+                            AutomationId="OpenLinkedIn" />
+                    <Label Text="{Binding QuoteSource}" FontAttributes="Bold" />
+                    <Label Text="{Binding LicensesHeading}" FontAttributes="Bold" />
+                    <Label Text="{Binding Licenses}" Style="{StaticResource Caption}" AutomationId="DependencyLicenses" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

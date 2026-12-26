@@ -7,6 +7,92 @@ namespace CryptoInvestmentManagement.Tests.Finance;
 public class DecimalInputTests
 {
     [Theory]
+    [InlineData("0.0123", "0.0123")]
+    [InlineData("0,0123", "0.0123")]
+    [InlineData("150.50", "150.5")]
+    [InlineData("150,50", "150.5")]
+    [InlineData("1234.5678", "1234.5678")]
+    [InlineData("1234,5678", "1234.5678")]
+    [InlineData("1.234,56", "1234.56")]
+    [InlineData("1,234.56", "1234.56")]
+    [InlineData("0.00000001", "0.00000001")]
+    [InlineData("0,00000001", "0.00000001")]
+    [InlineData(".5", "0.5")]
+    [InlineData(",5", "0.5")]
+    [InlineData("-12.35", "-12.35")]
+    [InlineData("-12,35", "-12.35")]
+    [InlineData("1000", "1000")]
+    [InlineData("1.234", "1.234")]
+    [InlineData("1,234", "1.234")]
+    [InlineData("1,234,567", "1234567")]
+    [InlineData("1.234.567", "1234567")]
+    [InlineData("  +12.345.678,9010  ", "12345678.901")]
+    [InlineData("-12,345,678.9010", "-12345678.901")]
+    [InlineData("0", "0")]
+    [InlineData("-0,000", "0")]
+    [InlineData("0,1234567890123456789012345678", "0.1234567890123456789012345678")]
+    [InlineData("0.0000000000000000000000000001", "0.0000000000000000000000000001")]
+    [InlineData("79.228.162.514.264.337.593.543.950.335,00", "79228162514264337593543950335")]
+    [InlineData("-79,228,162,514,264,337,593,543,950,335.00", "-79228162514264337593543950335")]
+    public void ManualEntryPreservesExactValueAcrossAppAndSystemCultures(string input, string invariant)
+    {
+        var expected = decimal.Parse(invariant, CultureInfo.InvariantCulture);
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            foreach (var locale in new[] { "en-US", "pt-BR" })
+            {
+                var appCulture = CultureInfo.GetCultureInfo(locale);
+                var systemCulture = CultureInfo.GetCultureInfo(locale == "pt-BR" ? "en-US" : "pt-BR");
+                CultureInfo.CurrentCulture = systemCulture;
+                Assert.True(DecimalInput.TryParseUser(input, out var value));
+                Assert.Equal(expected, value);
+                var normalized = DecimalInput.NormalizeUser(input, appCulture);
+                Assert.Equal(invariant.Replace(".", appCulture.NumberFormat.NumberDecimalSeparator), normalized);
+                Assert.Equal(normalized, DecimalInput.NormalizeUser(normalized, appCulture));
+                var switched = DecimalInput.NormalizeUser(normalized, systemCulture);
+                Assert.True(DecimalInput.TryParseUser(switched, out var restored));
+                Assert.Equal(expected, restored);
+            }
+        }
+        finally { CultureInfo.CurrentCulture = originalCulture; }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("-")]
+    [InlineData(".")]
+    [InlineData("1,")]
+    [InlineData("1.234,")]
+    [InlineData("1,23,456")]
+    [InlineData("1234.567.890")]
+    [InlineData("1.234.56")]
+    [InlineData("1,23.45")]
+    [InlineData("1.234,567.89")]
+    [InlineData("1..234")]
+    [InlineData("1,,234.56")]
+    [InlineData("1 234,56")]
+    [InlineData("USD 12,50")]
+    [InlineData("12,5%")]
+    [InlineData("1e-8")]
+    [InlineData("12-")]
+    [InlineData("79228162514264337593543950336")]
+    [InlineData("79228162514264337593543950335,1")]
+    [InlineData("0,00000000000000000000000000001")]
+    [InlineData("1.00000000000000000000000000001")]
+    public void ManualEntryRejectsIncompleteMalformedAndUnrepresentableValues(string? input)
+    {
+        Assert.False(DecimalInput.TryParseUser(input, out _));
+        if (input is not null)
+        {
+            Assert.Equal(input, DecimalInput.NormalizeUser(input, CultureInfo.GetCultureInfo("pt-BR")));
+            Assert.Equal(input, DecimalInput.NormalizeUser(input, CultureInfo.GetCultureInfo("en-US")));
+        }
+    }
+
+    [Theory]
     [InlineData("pt-BR", "0,05")]
     [InlineData("en-US", "0.05")]
     [InlineData("pt-BR", " +00,0500 ")]

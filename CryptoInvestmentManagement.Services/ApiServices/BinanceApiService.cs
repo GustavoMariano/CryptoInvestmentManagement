@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using CryptoInvestmentManagement.Domain.CryptoBinanceApi;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Services.MarketData;
 
@@ -150,17 +149,8 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
 
     private static decimal? ReadTickerPrice(JsonElement row)
     {
-        if (Field(row, "price").ValueKind != JsonValueKind.String)
-            return null;
-        try
-        {
-            return DecimalInput.TryParse(row.Deserialize<CryptoBinance>()?.Price, CultureInfo.InvariantCulture, out var price) &&
-                price > 0m ? price : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return DecimalInput.TryParse(Text(row, "price"), CultureInfo.InvariantCulture, out var price) &&
+            price > 0m ? price : null;
     }
 
     private static PriceResult GetUsdtUsd(Catalog catalog, Dictionary<string, PriceResult> prices)

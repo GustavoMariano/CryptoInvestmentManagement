@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Desktop.Converters;
@@ -19,8 +18,6 @@ public sealed partial class SimulationField(string key, string label, string? as
     public string? Asset { get; } = asset;
     public int? Index { get; } = index;
     [ObservableProperty] private string _input = "";
-    internal bool RequiresCorrection { get; set; }
-    partial void OnInputChanged(string value) => RequiresCorrection = false;
 }
 
 public sealed record ProjectionRow(ProjectedPosition Position, LocalizationSource Texts)
@@ -40,7 +37,6 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     private static readonly string[] Holdings = ["SimQuantity", "SimInvested"];
     private readonly LocalizationSource _texts;
     private readonly Func<PortfolioSnapshot?> _snapshot;
-    private CultureInfo _inputCulture;
     private SimulatorTool _tool;
     private SimulationAlternative _alternative;
     private PositionChoice? _position;
@@ -51,7 +47,6 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     {
         _texts = texts;
         _snapshot = snapshot;
-        _inputCulture = texts.Culture;
         ResetFields();
     }
 
@@ -143,15 +138,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         var previous = Outcome;
         var previousStatus = Status;
         foreach (var field in Fields)
-        {
-            if (field.RequiresCorrection || string.IsNullOrWhiteSpace(field.Input))
-                continue;
-            if (DecimalInput.TryParse(field.Input, _inputCulture, out var value))
-                field.Input = DecimalInput.Format(value, _texts.Culture);
-            else
-                field.RequiresCorrection = true;
-        }
-        _inputCulture = _texts.Culture;
+            field.Input = DecimalInput.NormalizeUser(field.Input, _texts.Culture);
         ResetFields(keepValues: true);
         if (previous is not null)
         {
@@ -361,7 +348,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         var field = Fields.Single(item => item.Key == key);
         if (optional && string.IsNullOrWhiteSpace(field.Input))
             return null;
-        if (field.RequiresCorrection || !DecimalInput.TryParse(field.Input, _inputCulture, out var parsed))
+        if (!DecimalInput.TryParseUser(field.Input, out var parsed))
             throw new InvalidInput(field.Label);
         return parsed;
     }
@@ -371,7 +358,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     private void SetField(string key, decimal value)
     {
         if (Fields.FirstOrDefault(field => field.Key == key) is { } field)
-            field.Input = DecimalInput.Format(value, _inputCulture);
+            field.Input = DecimalInput.Format(value, _texts.Culture);
     }
 
     private PortfolioSimulationPosition? FindPosition() => Position is { } selected
@@ -404,13 +391,16 @@ public sealed partial class SimulatorsViewModel : ObservableObject
         foreach (var field in Fields)
         {
             if (previous.TryGetValue(field.Key, out var value))
-            {
                 field.Input = value.Input;
-                field.RequiresCorrection = value.RequiresCorrection;
-            }
             else if (field.Key is "SimQuantity" or "SimInvested" && Tool == SimulatorTool.Contribution)
                 field.Input = "0";
-            field.PropertyChanged += (_, _) => ClearOutcome();
+            var previousInput = field.Input;
+            field.PropertyChanged += (_, _) =>
+            {
+                if (Outcome is null || field.Input != DecimalInput.NormalizeUser(previousInput, _texts.Culture))
+                    ClearOutcome();
+                previousInput = field.Input;
+            };
         }
         OnPropertyChanged(nameof(Fields));
         ClearOutcome();

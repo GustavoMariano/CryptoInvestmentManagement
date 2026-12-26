@@ -5,6 +5,8 @@ VisualStudioVersion = 17.11.35327.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoInvestmentManagement.Desktop", "CryptoInvestmentManagement.Desktop\CryptoInvestmentManagement.Desktop.csproj", "{D5039F9A-315F-4586-BD12-2FDD5E0572E2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoInvestmentManagement.Mobile", "CryptoInvestmentManagement.Mobile\CryptoInvestmentManagement.Mobile.csproj", "{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoInvestmentManagement.Domain", "CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj", "{B690E037-712F-4C19-82ED-D69367977193}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "2 - Domain", "2 - Domain", "{C6E2CB93-DB55-41AA-A0B2-3FC9EF57EBD7}"
@@ -39,6 +41,12 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Release|x64.ActiveCfg = Release|Any CPU
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9}.Release|x86.ActiveCfg = Release|Any CPU
 		{B690E037-712F-4C19-82ED-D69367977193}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B690E037-712F-4C19-82ED-D69367977193}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B690E037-712F-4C19-82ED-D69367977193}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -118,6 +126,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{B690E037-712F-4C19-82ED-D69367977193} = {C6E2CB93-DB55-41AA-A0B2-3FC9EF57EBD7}
 		{D5039F9A-315F-4586-BD12-2FDD5E0572E2} = {1040FE2C-7743-4F94-A1AA-E1BD71A57AC6}
+		{5A84C355-CC0A-4F65-9848-F67C4AEC84D9} = {1040FE2C-7743-4F94-A1AA-E1BD71A57AC6}
 		{47D86174-9220-4447-93C1-B82A3869773B} = {1813CE91-0207-4CBA-85EF-92CEE7A9A9B0}
 		{DE1153AF-FEF4-4E8B-84EF-D1FCB43FB0D3} = {C59C3B23-188F-4DA5-BEBD-2F4DCEC7EB00}
 		{32E062F1-B7C1-4E86-9327-A901F061784E} = {DE1153AF-FEF4-4E8B-84EF-D1FCB43FB0D3}

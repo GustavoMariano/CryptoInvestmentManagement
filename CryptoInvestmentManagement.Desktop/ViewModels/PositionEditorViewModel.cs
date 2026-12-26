@@ -319,7 +319,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
             return null;
         }
 
-        if (!DecimalInput.TryParse(text, _culture, out var value))
+        if (!DecimalInput.TryParseUser(text, out var value))
         {
             error = _localization["PositionEditorInvalidNumber"];
             return null;
@@ -337,7 +337,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
         error = null;
         if (string.IsNullOrWhiteSpace(TargetText))
             return 0m;
-        if (!DecimalInput.TryParse(TargetText, _culture, out var value))
+        if (!DecimalInput.TryParseUser(TargetText, out var value))
         {
             error = _localization["PositionEditorInvalidNumber"];
             return null;
