@@ -1,4 +1,4 @@
-<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.SimulatorsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization" AutomationProperties.AutomationId="SimulatorsView">
+<UserControl x:Class="CryptoInvestmentManagement.Desktop.Views.SimulatorsView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization" xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls" AutomationProperties.AutomationId="SimulatorsView">
     <StackPanel>
         <TextBlock Style="{StaticResource PageTitle}" Text="{Binding [SimulatorsHeading], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.HeadingLevel="Level1" />
         <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding [SimHypothetical], Source={x:Static loc:LocalizationSource.Shared}}" Margin="0,5,0,14" TextWrapping="Wrap" />
@@ -36,7 +36,7 @@
                             <StackPanel Margin="0,0,12,8" Width="204">
                                 <Label Target="{Binding ElementName=ValueInput}" Content="{Binding Label}" Padding="0,2"
                                        Foreground="{DynamicResource PrimaryTextBrush}" />
-                                <TextBox x:Name="ValueInput" Style="{StaticResource TextInput}" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="ValueInput" Style="{StaticResource TextInput}" controls:DecimalField.Normalize="True" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}"
                                          AutomationProperties.AutomationId="{Binding Key}" AutomationProperties.Name="{Binding Label}" />
                             </StackPanel>
                         </DataTemplate>

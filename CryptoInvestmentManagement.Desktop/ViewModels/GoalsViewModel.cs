@@ -56,8 +56,6 @@ public sealed partial class GoalEditor : ObservableObject
     private readonly LocalizationSource _texts;
     private readonly IReadOnlyList<PositionChoice> _positions;
     private readonly FinancialGoal? _existing;
-    private System.Globalization.CultureInfo _culture;
-    private bool _requiresCorrection;
     [ObservableProperty] private GoalType _type;
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _desired = "";
@@ -65,19 +63,16 @@ public sealed partial class GoalEditor : ObservableObject
     [ObservableProperty] private int? _positionId;
     [ObservableProperty] private string? _error;
 
-    partial void OnDesiredChanged(string value) => _requiresCorrection = false;
-
     public GoalEditor(LocalizationSource texts, IReadOnlyList<PositionChoice> positions, FinancialGoal? existing)
     {
         _texts = texts;
-        _culture = texts.Culture;
         _positions = positions;
         _existing = existing;
         _type = existing?.Definition.Type ?? GoalType.PortfolioValue;
         if (existing is { Definition: var definition })
         {
             _name = definition.Name ?? "";
-            _desired = DecimalInput.Format(definition.Desired, _culture);
+            _desired = DecimalInput.Format(definition.Desired, texts.Culture);
             _asset = definition.AssetSymbol ?? "";
             _positionId = definition.PositionId;
         }
@@ -114,7 +109,7 @@ public sealed partial class GoalEditor : ObservableObject
     public GoalDraft? ReadDraft()
     {
         Error = null;
-        if (_requiresCorrection || !DecimalInput.TryParse(Desired, _culture, out var amount))
+        if (!DecimalInput.TryParseUser(Desired, out var amount))
         {
             Error = _texts["GoalInvalidAmount"];
             return null;
@@ -140,14 +135,7 @@ public sealed partial class GoalEditor : ObservableObject
 
     public void Relocalize()
     {
-        if (!_requiresCorrection && !string.IsNullOrWhiteSpace(Desired))
-        {
-            if (DecimalInput.TryParse(Desired, _culture, out var amount))
-                Desired = DecimalInput.Format(amount, _texts.Culture);
-            else
-                _requiresCorrection = true;
-        }
-        _culture = _texts.Culture;
+        Desired = DecimalInput.NormalizeUser(Desired, _texts.Culture);
         OnPropertyChanged(nameof(Types));
         OnPropertyChanged(nameof(Type));
         OnPropertyChanged(nameof(Positions));

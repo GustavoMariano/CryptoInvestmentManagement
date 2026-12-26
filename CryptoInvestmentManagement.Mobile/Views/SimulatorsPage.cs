@@ -142,12 +142,12 @@ internal sealed class SimulatorPage : FinancialPage
             _fields.Add(LabelFor(T("FinanceNoPositions"), "MutedText"));
         foreach (var field in _form.Fields)
         {
-            var input = Input(field.Label, field.Key, field.Input);
+            var input = DecimalInputField(field.Label, field.Key, field.Input);
             input.TextChanged += (_, args) =>
             {
                 field.Input = args.NewTextValue ?? "";
-                field.RequiresCorrection = false;
-                ClearResult();
+                if (!input.IsNormalizing)
+                    ClearResult();
             };
             _fields.Add(FormField(field.Label, input));
         }

@@ -55,7 +55,7 @@ public sealed class PositionEditorViewModelTests
         localization.SetLanguage(LocalSettings.BrazilianPortugueseLanguage);
         var model = new PositionEditorViewModel(localization, _ => QuoteStatus.Unavailable);
         model.SymbolText = " btc ";
-        model.QuantityText = "0,0000000000000000000000000001";
+        model.QuantityText = "0.0000000000000000000000000001";
         model.InvestedText = "0,0000000000000000000000000002";
         model.TargetText = "7922816251426433759354395033,5";
 
@@ -118,7 +118,7 @@ public sealed class PositionEditorViewModelTests
     [InlineData("BTC", "0", "2", "3", nameof(PositionEditorViewModel.QuantityError))]
     [InlineData("BTC", "-2", "2", "3", nameof(PositionEditorViewModel.QuantityError))]
     [InlineData("BTC", "0.12345678901234567890123456789", "2", "3", nameof(PositionEditorViewModel.QuantityError))]
-    [InlineData("BTC", "1", "1,000.10", "3", nameof(PositionEditorViewModel.InvestedError))]
+    [InlineData("BTC", "1", "1,00.10", "3", nameof(PositionEditorViewModel.InvestedError))]
     [InlineData("BTC", "1", "2", "-3", nameof(PositionEditorViewModel.TargetError))]
     public void InvalidFieldsShowAnErrorAndBlockAcceptance(string symbol, string quantity, string invested, string target,
         string errorProperty)

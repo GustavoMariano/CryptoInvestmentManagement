@@ -109,26 +109,19 @@ internal abstract class FinancialPage : ContentPage
         Title = label, AutomationId = id, Style = StyleFor("FinancialSelector")
     };
 
-    protected static Entry Input(string label, string id, string? value = null, bool decimalInput = true)
+    protected DecimalEntry DecimalInputField(string label, string id, string? value) =>
+        ConfigureInput(new DecimalEntry { Culture = Preferences.Culture }, label, id, value);
+
+    protected static Entry Input(string label, string id, string? value = null, bool numeric = false) =>
+        ConfigureInput(new Entry { Keyboard = numeric ? Keyboard.Numeric : Keyboard.Text }, label, id, value);
+
+    private static TInput ConfigureInput<TInput>(TInput entry, string label, string id, string? value)
+        where TInput : Entry
     {
-        var entry = new Entry
-        {
-            Text = value, AutomationId = id, Style = StyleFor("FinancialInput"),
-            Keyboard = decimalInput ? Keyboard.Numeric : Keyboard.Text
-        };
+        entry.Text = value;
+        entry.AutomationId = id;
+        entry.Style = StyleFor("FinancialInput");
         SemanticProperties.SetDescription(entry, label);
-#if ANDROID
-        if (decimalInput)
-            entry.Focused += (_, _) =>
-            {
-                if (entry.Handler?.PlatformView is Android.Widget.EditText native)
-                {
-                    var inputType = native.InputType;
-                    native.KeyListener = Android.Text.Method.DigitsKeyListener.GetInstance("0123456789+-.,");
-                    native.SetRawInputType(inputType);
-                }
-            };
-#endif
         return entry;
     }
 

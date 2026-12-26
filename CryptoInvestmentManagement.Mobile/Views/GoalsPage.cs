@@ -208,6 +208,8 @@ internal sealed class GoalEditorPage : FinancialPage
     private void RenderForm()
     {
         _form.Clear();
+        if (_amount is { } text)
+            _amount = DecimalInput.NormalizeUser(text, Preferences.Culture);
         var type = Choice(T("GoalTypeLabel"), "GoalType");
         type.ItemsSource = _types.Select(item => T("GoalType" + item)).ToArray();
         type.SelectedIndex = Array.IndexOf(_types, _type);
@@ -220,7 +222,7 @@ internal sealed class GoalEditorPage : FinancialPage
                 _error.Text = null;
             }
         };
-        var name = Input(T("GoalName"), "GoalName", _name, decimalInput: false);
+        var name = Input(T("GoalName"), "GoalName", _name);
         name.TextChanged += (_, args) => _name = args.NewTextValue;
         _form.Add(Field(T("GoalTypeLabel"), type));
         _form.Add(Field(T("GoalName"), name));
@@ -234,7 +236,7 @@ internal sealed class GoalEditorPage : FinancialPage
         var scope = new GoalDraft(_type, 1m).Scope;
         if (scope == GoalScope.Asset)
         {
-            var symbol = Input(T("HistoryAssetSymbol"), "GoalAsset", _symbol, decimalInput: false);
+            var symbol = Input(T("HistoryAssetSymbol"), "GoalAsset", _symbol);
             symbol.TextChanged += (_, args) => _symbol = args.NewTextValue;
             _association.Add(Field(T("HistoryAssetSymbol"), symbol));
             var symbols = _state.Snapshot?.Summary.Positions.Select(row => MarketPrice.NormalizeSymbol(row.Symbol))
@@ -265,7 +267,7 @@ internal sealed class GoalEditorPage : FinancialPage
             FinancialNumberKind.Percent => "GoalDesiredPercent",
             _ => "GoalDesiredUsd"
         };
-        var amount = Input(T(amountKey), "GoalAmount", _amount);
+        var amount = DecimalInputField(T(amountKey), "GoalAmount", _amount);
         amount.TextChanged += (_, args) => _amount = args.NewTextValue;
         _association.Add(Field(T(amountKey), amount));
     }
@@ -292,7 +294,7 @@ internal sealed class GoalEditorPage : FinancialPage
             {
                 var scope = new GoalDraft(_type, 1m).Scope;
                 var (draft, error) = GoalPresentation.ReadDraft(_type, _amount, scope == GoalScope.Asset ? _symbol : null,
-                    scope == GoalScope.Position ? _positionId : null, _name, Preferences.Culture);
+                    scope == GoalScope.Position ? _positionId : null, _name);
                 if (draft is null)
                 {
                     _error.Text = T(error!);

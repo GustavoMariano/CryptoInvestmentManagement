@@ -46,6 +46,7 @@ internal sealed class PositionEditorViewModel : ObservableObject
     }
 
     public IAsyncRelayCommand SaveCommand { get; }
+    public CultureInfo InputCulture => _culture;
     public string Title => Text(_original is null ? "PositionAdd" : "PositionEdit");
     public string ModeLabel => Text("PositionInputMode");
     public string SymbolLabel => Text("PositionSymbol");
@@ -111,7 +112,7 @@ internal sealed class PositionEditorViewModel : ObservableObject
 
     private void Recalculate()
     {
-        _draft = PositionDraft.Read(Mode, Symbol, Quantity, Invested, Average, Target, _original, _amounts, _culture, _submitted);
+        _draft = PositionDraft.Read(Mode, Symbol, Quantity, Invested, Average, Target, _original, _amounts, _submitted);
         _amounts = _draft.Amounts ?? _amounts;
         var result = Format(_draft.Calculated);
         if (CalculatesQuantity)

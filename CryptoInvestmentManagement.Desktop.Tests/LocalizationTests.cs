@@ -44,7 +44,8 @@ public sealed class LocalizationTests
         Assert.Equal("Carteira", localization["Portfolio"]);
         Assert.Equal("Indisponível", localization.FormatUsd(null));
         Assert.True(localization.TryParseDecimal("12850,75", out var portuguese));
-        Assert.False(localization.TryParseDecimal("12850.75", out _));
+        Assert.True(localization.TryParseDecimal("12850.75", out var alternate));
+        Assert.Equal(portuguese, alternate);
         Assert.Equal(english, portuguese);
         Assert.Equal(new[] { nameof(LocalizationSource.Culture), "Item[]" }, changed);
 

@@ -128,7 +128,7 @@ internal sealed class HistoryPage : FinancialPage
         if (_scope != HistoryScope.Portfolio)
         {
             var key = _scope == HistoryScope.Asset ? "HistoryAssetSymbol" : "HistoryPositionId";
-            var reference = Input(T(key), "HistoryReference", _reference, decimalInput: _scope == HistoryScope.Position);
+            var reference = Input(T(key), "HistoryReference", _reference, numeric: _scope == HistoryScope.Position);
             reference.TextChanged += (_, args) => _reference = args.NewTextValue ?? "";
             _filters.Add(Field(T(key), reference));
         }
