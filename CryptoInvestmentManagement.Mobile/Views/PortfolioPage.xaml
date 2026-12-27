@@ -38,6 +38,8 @@
                                 <Label Text="{Binding EmptyDetail}" Style="{StaticResource MutedText}" />
                                 <Button Text="{Binding FirstPositionLabel}" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}"
                                         AutomationId="AddFirstPosition" />
+                                <Button Text="{Binding ImportLabel}" Command="{Binding ImportCommand}" Style="{StaticResource ChoiceButton}"
+                                        AutomationId="ImportEmptyPortfolio" />
                             </VerticalStackLayout>
                         </Border>
                         <VerticalStackLayout Spacing="14" IsVisible="{Binding HasPositions}">
@@ -98,6 +100,8 @@
                                 <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource Caption}"
                                        AutomationId="PortfolioDataStatus" />
                             </VerticalStackLayout>
+                            <Button Text="{Binding ImportLabel}" Command="{Binding ImportCommand}" Style="{StaticResource ChoiceButton}"
+                                    AutomationId="OpenBinanceImport" />
                             <Border Style="{StaticResource Card}" IsVisible="{Binding HasAllocation}" Padding="14">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

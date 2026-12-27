@@ -38,10 +38,12 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8" Padding="20,8,20,12" IsVisible="{Binding HasPosition}">
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="5" Padding="20,8,20,12" IsVisible="{Binding HasPosition}">
             <Button Text="{Binding EditLabel}" Command="{Binding EditCommand}" Style="{StaticResource PrimaryButton}" AutomationId="EditPosition" />
             <Button Grid.Column="1" Text="{Binding DeleteLabel}" Command="{Binding DeleteCommand}" Style="{StaticResource ChoiceButton}"
                     TextColor="{AppThemeBinding Light={StaticResource LightNegative}, Dark={StaticResource DarkNegative}}" AutomationId="DeletePosition" />
+            <Button Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding QuoteLabel}" Command="{Binding QuoteCommand}"
+                    Style="{StaticResource ChoiceButton}" AutomationId="OpenManualQuote" />
         </Grid>
     </Grid>
 </ContentPage>

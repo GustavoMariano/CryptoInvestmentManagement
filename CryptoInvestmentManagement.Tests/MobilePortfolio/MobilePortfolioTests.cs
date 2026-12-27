@@ -11,6 +11,7 @@ using CryptoInvestmentManagement.Mobile.Resources.Localization;
 using CryptoInvestmentManagement.Mobile.Services;
 using CryptoInvestmentManagement.Mobile.ViewModels;
 using CryptoInvestmentManagement.Services.Goals;
+using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 using CryptoInvestmentManagement.Infra.Storage;
@@ -86,6 +87,40 @@ public sealed class MobilePortfolioTests
     }
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task MobileImportRequiresForegroundAndPublishesAfterCommitWithoutHistory()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport(), history: true);
+        var services = fixture.Services;
+        var instant = new DateTimeOffset(2049, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var proof = new LocalImportEvidence("synthetic");
+        var evidence = new PositionReconstructionEvidence(
+            new Dictionary<InventoryKey, InventoryCoverage> { [new("Spot", "MOBILE")] = new(proof, ZeroFromInception: proof) },
+            new Dictionary<int, HistoricalOperationEvidence> { [2] = new(new(12, proof)) });
+        using var csv = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            "User ID,Time,Account,Operation,Coin,Change,Remark\nsynthetic,2049-01-01 01:00:00,Spot,Deposit,MOBILE,2,"));
+        var prepared = await services.Import.PrepareAsync(csv, new(TimeZoneInfo.Utc, instant, instant.AddDays(1), BinanceCsvCoverage.Partial),
+            evidence, cancellationToken: TestToken);
+        var plan = services.Import.Preview(prepared, new Dictionary<string, ImportAssetSelection> { ["MOBILE"] = new() }, TestToken);
+        var confirmation = services.Import.Confirm(plan, new(plan.Id, true, []), evidence, cancellationToken: TestToken);
+        var approval = Assert.IsType<ImportApproval>(confirmation.Approval);
+        var stopped = await services.ApplyImportAsync(approval, evidence, null, TestToken);
+        Assert.Equal(ImportCommitStatus.Cancelled, stopped.Status);
+        Assert.Empty(services.Import.ReadBatches(TestToken));
+        fixture.Start();
+        await fixture.ReadAsync();
+        var history = services.History.GetSeries().ToArray();
+        var committed = await services.ApplyImportAsync(approval, evidence, null, TestToken);
+        Assert.Equal(ImportCommitStatus.Applied, committed.Status);
+        var published = await fixture.ReadAsync();
+        Assert.Null(published.HistoryRecording);
+        Assert.Equal(2m, Assert.Single(published.Summary.Positions).Quantity);
+        Assert.Equal(history, services.History.GetSeries());
+        Assert.False(MobileServices.NeedsRefresh(published));
+        Assert.Equal(ImportCommitStatus.AlreadyApplied,
+            (await services.ApplyImportAsync(approval, evidence, null, TestToken)).Status);
+    }
 
     [Theory]
     [InlineData("en-US", "$12,879.40", "83.33%", "$0.000000000125", "0.3333333333333333333333333333")]

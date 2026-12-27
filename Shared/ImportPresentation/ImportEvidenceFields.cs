@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using CryptoInvestmentManagement.Desktop.Localization;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Services.Import;
 
-namespace CryptoInvestmentManagement.Desktop.ViewModels;
+namespace CryptoInvestmentManagement.ImportPresentation;
 
 public sealed class ImportOpeningRow
 {
@@ -24,7 +24,7 @@ public sealed class ImportHistoricalRow
     public bool Fee { get; set; }
     public string Continuity { get; set; } = "";
     public string Settlement { get; set; } = "";
-    public string TradeSide { get; set; } = "";
+    public HistoricalTradeSide? TradeSide { get; set; }
 }
 
 public sealed class ImportReferenceRow
@@ -34,7 +34,7 @@ public sealed class ImportReferenceRow
     public string Identity { get; set; } = "";
 }
 
-public sealed class ImportEvidenceFields(LocalizationSource texts)
+public sealed class ImportEvidenceFields
 {
     public ObservableCollection<ImportOpeningRow> Openings { get; } = [];
     public ObservableCollection<ImportHistoricalRow> History { get; } = [];
@@ -67,13 +67,7 @@ public sealed class ImportEvidenceFields(LocalizationSource texts)
                 new HistoricUsdAmount(NonNegative(row.Amount), new LocalImportEvidence(Required(row.Source)));
             var continuity = Optional(row.Continuity);
             var settlement = Optional(row.Settlement);
-            var side = row.TradeSide.Trim().ToUpperInvariant() switch
-            {
-                "" => (HistoricalTradeSide?)null,
-                "1" => HistoricalTradeSide.Purchase,
-                "2" => HistoricalTradeSide.Sale,
-                _ => throw new FormatException()
-            };
+            var side = row.TradeSide;
             if (row.Fee)
             {
                 if (amount is null || continuity is not null || settlement is not null || side is not null || !fees.TryAdd(record, amount))
@@ -91,7 +85,7 @@ public sealed class ImportEvidenceFields(LocalizationSource texts)
         return (new PositionReconstructionEvidence(coverage, operations, fees), references);
     }
 
-    private decimal NonNegative(string value) => texts.TryParseDecimal(value, out var result) && result >= 0
+    private static decimal NonNegative(string value) => DecimalInput.TryParseUser(value, out var result) && result >= 0
         ? result : throw new FormatException();
     private static int RecordNumber(string value) => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var record)
         && record >= 2 ? record : throw new FormatException();

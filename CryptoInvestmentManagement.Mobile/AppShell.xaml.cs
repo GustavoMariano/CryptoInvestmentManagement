@@ -1,9 +1,11 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Mobile.Services;
 using CryptoInvestmentManagement.Mobile.ViewModels;
 using CryptoInvestmentManagement.Mobile.Views;
 using CryptoInvestmentManagement.Services.Portfolio;
+using CryptoInvestmentManagement.Services.Diagnostics;
 
 namespace CryptoInvestmentManagement.Mobile;
 
@@ -30,7 +32,8 @@ public partial class AppShell : Shell
                 ContentTemplate = new DataTemplate(() => destination.Key switch
                 {
                     "Portfolio" => new PortfolioPage(new PortfolioViewModel(preferences, portfolio, services,
-                        AddPositionAsync, ShowPositionAsync, ShowAllocationAsync, data)),
+                        AddPositionAsync, ShowPositionAsync, ShowAllocationAsync, data,
+                        () => Navigation.PushAsync(new BinanceImportPage(_preferences, _services)))),
                     "Settings" => new SettingsPage(new SettingsViewModel(preferences, services, data)),
                     "Simulators" => new SimulatorsPage(preferences, portfolio),
                     "Goals" => new GoalsPage(preferences, services, portfolio),
@@ -62,9 +65,34 @@ public partial class AppShell : Shell
             symbol => page.DisplayAlertAsync(_preferences.Text("PositionDeleteTitle"),
                 string.Format(_preferences.Culture, _preferences.Text("PositionDeletePrompt"), symbol),
                 _preferences.Text("PositionDelete"), _preferences.Text("PositionCancel")),
-            () => CloseAsync(page));
+            () => CloseAsync(page), ShowManualQuoteAsync);
         page.BindingContext = model;
         await Navigation.PushAsync(page);
+    }
+
+    private async Task ShowManualQuoteAsync(PositionValuation row)
+    {
+        if (MarketPrice.NormalizeSymbol(row.Symbol) is not { } symbol)
+            return;
+        try
+        {
+            var token = _services.ImportForeground;
+            var (ids, settings, support) = await Task.Run(() =>
+                (_services.Coins.GetAllCoins().Where(item => MarketPrice.NormalizeSymbol(item.Symbol) == symbol)
+                    .Select(item => item.Id).ToArray(),
+                 _services.AssetQuotes.ReadAll().FirstOrDefault(item => item.Symbol == symbol),
+                 _services.Market.ReadLocalSupport([symbol]).GetValueOrDefault(symbol)), token);
+            if (!token.IsCancellationRequested && ids.Length > 0)
+                await Navigation.PushAsync(new MobileManualQuotePage(_preferences,
+                    new ManualQuoteViewModel(_services.AssetQuotes, _preferences, symbol, ids, settings, support,
+                        run: change => Task.Run(() => _services.WriteAssetQuoteAsync(change)))));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            await CurrentPage.DisplayAlertAsync(_preferences["ManualTitle"],
+                _preferences.Describe(OperationFailure.FromException(error).Kind), _preferences["PositionCancel"]);
+        }
     }
 
     private async Task ShowEditorAsync(PositionValuation? row, PortfolioSnapshot snapshot)

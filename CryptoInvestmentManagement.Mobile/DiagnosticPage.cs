@@ -1,7 +1,14 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
+using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Infra.Settings;
 using CryptoInvestmentManagement.Mobile.Diagnostics;
 using CryptoInvestmentManagement.Mobile.Services;
+using CryptoInvestmentManagement.Mobile.ViewModels;
+using CryptoInvestmentManagement.Mobile.Views;
+using CryptoInvestmentManagement.Services.Import;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
@@ -28,6 +35,8 @@ public sealed class DiagnosticPage : ContentPage
     private CancellationTokenSource? _foregroundWork;
     private bool _foreground = true;
     private bool _busy;
+    private ForegroundCycle? _visualCycle;
+    private MobileServices? _visualServices;
 
     internal DiagnosticPage(MobileStorage storage)
     {
@@ -45,6 +54,9 @@ public sealed class DiagnosticPage : ContentPage
         content.Children.Add(_run);
         content.Children.Add(_summary);
         content.Children.Add(_lifecycle);
+        content.Children.Add(ActionButton("Import UI · pt-BR", () => OpenImportVisualAsync("pt-BR"), "SyntheticImportPt"));
+        content.Children.Add(ActionButton("Import UI · en-US", () => OpenImportVisualAsync("en-US"), "SyntheticImportEn"));
+        content.Children.Add(ActionButton("Manual quote UI", OpenManualVisualAsync, "SyntheticManual"));
         foreach (var name in PocRunner.CheckNames)
         {
             var row = new Label { Text = $"NOT RUN · {name}", FontSize = 14 };
@@ -67,8 +79,71 @@ public sealed class DiagnosticPage : ContentPage
     {
         _foreground = active;
         if (!active)
+        {
             _foregroundWork?.Cancel();
+            _visualCycle?.Stop();
+        }
+        else
+            _visualCycle?.Start();
         _run.IsEnabled = active && !_busy;
+    }
+
+    private async Task OpenImportVisualAsync(string language)
+    {
+        if (_visualCycle is not null)
+            await _visualCycle.DisposeAsync();
+        _visualServices?.Dispose();
+        var services = _visualServices = new MobileServices(new MobileStorage(
+            Path.Combine(_storage.Root, "visual-" + Guid.NewGuid().ToString("N")), diagnostics: true));
+        SQLitePCL.Batteries_V2.Init();
+        services.Wallet.InitializeNew();
+        services.Coins.InsertCoin(new Coin(0, "SYNX", 1m, 9m, 0m));
+        var preferences = new MobilePreferences();
+        var settings = new LocalSettings(AutoRefreshEnabled: false)
+        {
+            Language = language, Theme = language == "pt-BR" ? DesktopTheme.Dark : DesktopTheme.Light
+        };
+        services.Settings.Save(settings);
+        preferences.Initialize(settings);
+        Application.Current!.UserAppTheme = language == "pt-BR" ? AppTheme.Dark : AppTheme.Light;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _visualCycle = new ForegroundCycle(token => services.RunForegroundAsync(_ => { }, snapshot =>
+        {
+            if (snapshot is not null)
+                ready.TrySetResult();
+        }, token), error => ready.TrySetException(error));
+        _visualCycle.Start();
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        var view = new BinanceImportPage(preferences, services);
+        var csv = Encoding.UTF8.GetBytes("User ID,Time,Account,Operation,Coin,Change,Remark\n" +
+            "synthetic,2048-01-01 10:00:00,Spot,Deposit,NEW,2,\n" +
+            "synthetic,2048-01-01 10:00:01,Spot,Withdraw,SYNX,-1,");
+        view.Model.SelectDocument("binance-synthetic.csv", () => Task.FromResult<Stream>(new MemoryStream(csv)));
+        view.Model.Zone = TimeZoneInfo.Utc;
+        view.Model.StartText = "2048-01-01 00:00:00";
+        view.Model.EndText = "2048-01-02 00:00:00";
+        view.Model.Coverage = view.Model.Coverages.First(option => option.Value == BinanceCsvCoverage.Partial);
+        view.Model.Fields.Openings.Add(new() { Asset = "NEW", FromInception = true, CoverageSource = "synthetic interval", OpeningSource = "synthetic start" });
+        view.Model.Fields.Openings.Add(new() { Asset = "SYNX", Quantity = "1", Capital = "9", CoverageSource = "synthetic interval", OpeningSource = "synthetic opening" });
+        view.Model.Fields.History.Add(new() { Record = "2", Amount = "14", Source = "synthetic deposit" });
+        await Navigation.PushModalAsync(new NavigationPage(view));
+    }
+
+    private async Task OpenManualVisualAsync()
+    {
+        var services = _visualServices;
+        if (services is null)
+            return;
+        var coin = services.Coins.GetAllCoins().FirstOrDefault();
+        if (coin is null)
+            return;
+        var preferences = new MobilePreferences();
+        preferences.Initialize(services.Settings.Load().Settings);
+        var manual = services.AssetQuotes.SetManual(coin.Symbol!, new ManualUsdQuote(8m,
+            DateTimeOffset.UtcNow, "synthetic valuation"), [coin.Id]);
+        var editor = new ManualQuoteViewModel(services.AssetQuotes, preferences, coin.Symbol!, [coin.Id],
+            manual, default, run: change => services.WriteAssetQuoteAsync(change));
+        await Navigation.PushModalAsync(new NavigationPage(new MobileManualQuotePage(preferences, editor)));
     }
 
     internal async void CheckPreviousRun()

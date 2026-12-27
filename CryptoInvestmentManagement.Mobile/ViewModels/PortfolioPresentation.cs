@@ -69,7 +69,7 @@ internal static class PortfolioPresentation
         failure.Error is MarketError.Timeout or MarketError.Connection or MarketError.Dns);
 
     public static DateTimeOffset? LatestQuote(PortfolioSnapshot snapshot) =>
-        snapshot.Market.Quotes.Values.Max(quote => quote.Price?.RetrievedAtUtc);
+        snapshot.Market.Quotes.Values.Max(quote => quote.QuotedAtUtc);
 
     public static string Quote(QuoteStatus status, CultureInfo culture)
     {

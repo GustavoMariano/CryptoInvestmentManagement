@@ -412,7 +412,7 @@
   <data name="ImportCapital" xml:space="preserve"><value>Capital (USD)</value></data>
   <data name="ImportOpeningSource" xml:space="preserve"><value>Evidência de abertura</value></data>
   <data name="ImportHistoryTab" xml:space="preserve"><value>Complementos históricos</value></data>
-  <data name="ImportHistoryHelp" xml:space="preserve"><value>Use o primeiro registro do grupo para o valor principal em USD, continuidade ou liquidação externa. Para taxas, informe o registro da taxa e marque Taxa. Para P2P, informe 1 para compra ou 2 para venda quando aplicável. Os registros aparecem na revisão.</value></data>
+  <data name="ImportHistoryHelp" xml:space="preserve"><value>Use o primeiro registro do grupo para o valor principal em USD, continuidade ou liquidação externa. Para taxas, informe o registro da taxa e marque Taxa. Para P2P, selecione Compra ou Venda quando aplicável. Os registros aparecem na revisão.</value></data>
   <data name="ImportRecord" xml:space="preserve"><value>Registro</value></data>
   <data name="ImportLine" xml:space="preserve"><value>Linha</value></data>
   <data name="ImportGroupRecord" xml:space="preserve"><value>Registro do grupo</value></data>
@@ -421,7 +421,7 @@
   <data name="ImportFee" xml:space="preserve"><value>Taxa</value></data>
   <data name="ImportContinuity" xml:space="preserve"><value>Continuidade</value></data>
   <data name="ImportSettlement" xml:space="preserve"><value>Liquidação externa</value></data>
-  <data name="ImportTradeSide" xml:space="preserve"><value>P2P (1/2)</value></data>
+  <data name="ImportTradeSide" xml:space="preserve"><value>P2P</value></data>
   <data name="ImportReferencesTab" xml:space="preserve"><value>Referências verificadas</value></data>
   <data name="ImportReferencesHelp" xml:space="preserve"><value>Use apenas referências de operação verificadas independentemente. Informe o mesmo escopo e identificador em cada registro da operação.</value></data>
   <data name="ImportReferenceScope" xml:space="preserve"><value>Escopo da referência</value></data>
@@ -572,4 +572,7 @@
   <data name="ImportGroupPending" xml:space="preserve"><value>Pendente</value></data>
   <data name="ImportGroupOutOfScope" xml:space="preserve"><value>Fora do escopo</value></data>
   <data name="ManualPriceAvailable" xml:space="preserve"><value>Cotação manual disponível</value></data>
+  <data name="ImportP2PUnspecified" xml:space="preserve"><value>Não informada</value></data>
+  <data name="ImportP2PPurchase" xml:space="preserve"><value>Compra</value></data>
+  <data name="ImportP2PSale" xml:space="preserve"><value>Venda</value></data>
 </root>

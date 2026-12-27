@@ -1,24 +1,26 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CryptoInvestmentManagement.Desktop.Localization;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Services.Diagnostics;
 using CryptoInvestmentManagement.Services.MarketData;
 
-namespace CryptoInvestmentManagement.Desktop.ViewModels;
+namespace CryptoInvestmentManagement.ImportPresentation;
 
 public sealed partial class ManualQuoteViewModel : ObservableObject
 {
     private readonly AssetQuoteService _service;
-    private readonly LocalizationSource _texts;
+    private readonly IImportTexts _texts;
     private readonly int[] _ids;
     private readonly CancellationToken _stop;
     private readonly AssetQuoteMode _mode;
     private readonly LocalMarketSupport _support;
 
-    public ManualQuoteViewModel(AssetQuoteService service, LocalizationSource texts, string symbol,
-        IEnumerable<int> ids, AssetQuoteSettings? settings, LocalMarketSupport support, CancellationToken stop = default)
+    private readonly Func<Func<AssetQuoteSettings>, Task<AssetQuoteSettings>> _run;
+
+    public ManualQuoteViewModel(AssetQuoteService service, IImportTexts texts, string symbol,
+        IEnumerable<int> ids, AssetQuoteSettings? settings, LocalMarketSupport support, CancellationToken stop = default,
+        Func<Func<AssetQuoteSettings>, Task<AssetQuoteSettings>>? run = null)
     {
         _service = service;
         _texts = texts;
@@ -27,6 +29,7 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
         _mode = settings?.Mode ?? AssetQuoteMode.Automatic;
         _support = support;
         _stop = stop;
+        _run = run ?? (change => Task.Run(change, _stop));
         ManualAvailability = texts[settings?.ManualQuote is null ? "PortfolioQuoteUnavailable" : "ManualPriceAvailable"];
         if (settings?.ManualQuote is { } quote)
         {
@@ -60,7 +63,7 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
     [RelayCommand]
     private Task SaveAsync() => SaveChangeAsync(() =>
     {
-        if (!_texts.TryParseDecimal(Price, out var amount) || amount <= 0m ||
+        if (!DecimalInput.TryParseUser(Price, out var amount) || amount <= 0m ||
             !DateTimeOffset.TryParseExact(QuotedAt.Trim(), "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at) || string.IsNullOrWhiteSpace(Source))
             throw new FormatException();
@@ -88,7 +91,7 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
         Notice = null;
         try
         {
-            await Task.Run(change, _stop);
+            await _run(change);
             Saved = true;
         }
         catch (Exception error)

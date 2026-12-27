@@ -55,7 +55,13 @@
 <DataGridCheckBoxColumn Header="{Binding [ImportFee], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Fee, UpdateSourceTrigger=PropertyChanged}" Width="Auto" />
 <DataGridTextColumn Header="{Binding [ImportContinuity], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Continuity, UpdateSourceTrigger=PropertyChanged}" Width="*" />
 <DataGridTextColumn Header="{Binding [ImportSettlement], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Settlement, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-<DataGridTextColumn Header="{Binding [ImportTradeSide], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding TradeSide, UpdateSourceTrigger=PropertyChanged}" Width="105" /></DataGrid.Columns></DataGrid>
+<DataGridTemplateColumn Header="{Binding [ImportTradeSide], Source={x:Static loc:LocalizationSource.Shared}}" Width="135">
+ <DataGridTemplateColumn.CellTemplate><DataTemplate>
+  <ComboBox ItemsSource="{Binding DataContext.TradeSides, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label"
+      SelectedValuePath="Value" SelectedValue="{Binding TradeSide, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+      AutomationProperties.Name="{Binding [ImportTradeSide], Source={x:Static loc:LocalizationSource.Shared}}"/>
+ </DataTemplate></DataGridTemplateColumn.CellTemplate>
+</DataGridTemplateColumn></DataGrid.Columns></DataGrid>
    </DockPanel></TabItem>
    <TabItem Header="{Binding [ImportReferencesTab], Source={x:Static loc:LocalizationSource.Shared}}"><DockPanel Margin="12">
     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Text="{Binding [ImportReferencesHelp], Source={x:Static loc:LocalizationSource.Shared}}"/>
@@ -82,8 +88,16 @@
         <DataGridTextColumn Header="{Binding [ImportAction], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Action}" IsReadOnly="True" Width="91"/>
         <DataGridTextColumn Header="{Binding [ImportBefore], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Before}" IsReadOnly="True" Width="140"/>
         <DataGridTextColumn Header="{Binding [ImportAfter], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding After}" IsReadOnly="True" Width="140"/>
-        <DataGridTextColumn Header="{Binding [ImportApi], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Support}" IsReadOnly="True" Width="165"/>
-        <DataGridTextColumn Header="{Binding [ImportPending], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Issues}" IsReadOnly="True" MinWidth="105" Width="*"/>
+        <DataGridTemplateColumn Header="{Binding [ImportApi], Source={x:Static loc:LocalizationSource.Shared}}" IsReadOnly="True" Width="165">
+         <DataGridTemplateColumn.CellTemplate><DataTemplate>
+          <TextBlock Text="{Binding Support}" TextWrapping="Wrap" Margin="5,4"/>
+         </DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn Header="{Binding [ImportPending], Source={x:Static loc:LocalizationSource.Shared}}" IsReadOnly="True" MinWidth="130" Width="*">
+         <DataGridTemplateColumn.CellTemplate><DataTemplate>
+          <TextBlock Text="{Binding Issues}" TextWrapping="Wrap" Margin="5,4" AutomationProperties.Name="{Binding Issues}"/>
+         </DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
        </DataGrid.Columns>
       </DataGrid>
       <DockPanel Grid.Row="1" Margin="0,10,0,7"><TextBlock DockPanel.Dock="Left" Text="{Binding [ImportSurvivor], Source={x:Static loc:LocalizationSource.Shared}}" Style="{StaticResource LabelText}" Margin="0,0,12,0" VerticalAlignment="Center"/>

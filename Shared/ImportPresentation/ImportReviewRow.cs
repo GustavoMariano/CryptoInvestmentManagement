@@ -1,15 +1,14 @@
 using System.Collections.Immutable;
-using CryptoInvestmentManagement.Desktop.Converters;
-using CryptoInvestmentManagement.Desktop.Localization;
+using CryptoInvestmentManagement.Services.Presentation;
 using CryptoInvestmentManagement.Services.Import;
 
-namespace CryptoInvestmentManagement.Desktop.ViewModels;
+namespace CryptoInvestmentManagement.ImportPresentation;
 
 public sealed class ImportReviewRow
 {
-    private readonly LocalizationSource _texts;
+    private readonly IImportTexts _texts;
 
-    public ImportReviewRow(ImportAssetPlan plan, LocalizationSource texts, ImportAssetSelection? choice)
+    public ImportReviewRow(ImportAssetPlan plan, IImportTexts texts, ImportAssetSelection? choice)
     {
         Plan = plan;
         _texts = texts;
@@ -48,12 +47,12 @@ public sealed class ImportReviewRow
         .ToImmutableDictionary(goal => goal.Id, goal => goal.Move ? GoalReviewDecision.MoveToSurvivor : GoalReviewDecision.KeepAssociation));
 
     private string Values(ImportPositionValues values) => string.Join(" / ",
-        PortfolioNumberConverter.Format(values.Quantity, PortfolioNumberKind.Quantity, _texts.Culture, true),
-        PortfolioNumberConverter.Format(values.CapitalUsd, PortfolioNumberKind.Usd, _texts.Culture, true),
-        PortfolioNumberConverter.Format(values.AverageUsd, PortfolioNumberKind.UnitUsd, _texts.Culture, true));
+        FinancialNumber.Format(values.Quantity, FinancialNumberKind.Quantity, _texts.Culture, true),
+        FinancialNumber.Format(values.CapitalUsd, FinancialNumberKind.Usd, _texts.Culture, true),
+        FinancialNumber.Format(values.AverageUsd, FinancialNumberKind.UnitUsd, _texts.Culture, true));
 }
 
-public sealed class ImportRecordDisplay(ImportEvidenceRecord row, LocalizationSource texts)
+public sealed class ImportRecordDisplay(ImportEvidenceRecord row, IImportTexts texts)
 {
     public int Record => row.Record;
     public int Line => row.Line;
@@ -63,7 +62,7 @@ public sealed class ImportRecordDisplay(ImportEvidenceRecord row, LocalizationSo
     public string GroupStatus => texts[$"ImportGroup{row.GroupStatus}"];
 }
 
-public sealed class ImportGoalReview(ImportGoalImpact impact, LocalizationSource texts, GoalReviewDecision? choice, bool reviewed)
+public sealed class ImportGoalReview(ImportGoalImpact impact, IImportTexts texts, GoalReviewDecision? choice, bool reviewed)
 {
     public Guid Id => impact.Goal.Id;
     public string Name => $"{impact.Goal.Definition.Name ?? texts[$"GoalType{impact.Goal.Definition.Type}"]} · #{impact.Goal.Definition.PositionId}";

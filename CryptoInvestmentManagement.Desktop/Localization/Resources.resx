@@ -412,7 +412,7 @@
   <data name="ImportCapital" xml:space="preserve"><value>Capital (USD)</value></data>
   <data name="ImportOpeningSource" xml:space="preserve"><value>Opening evidence</value></data>
   <data name="ImportHistoryTab" xml:space="preserve"><value>Historical evidence</value></data>
-  <data name="ImportHistoryHelp" xml:space="preserve"><value>Use the group’s first record for principal USD, continuity or external settlement. For fees, enter the specific fee record and check Fee. For P2P enter 1 for purchase or 2 for sale when applicable. Record numbers appear in Review.</value></data>
+  <data name="ImportHistoryHelp" xml:space="preserve"><value>Use the group’s first record for principal USD, continuity or external settlement. For fees, enter the specific fee record and check Fee. For P2P, select Purchase or Sale when applicable. Record numbers appear in Review.</value></data>
   <data name="ImportRecord" xml:space="preserve"><value>Record</value></data>
   <data name="ImportLine" xml:space="preserve"><value>Line</value></data>
   <data name="ImportGroupRecord" xml:space="preserve"><value>Group record</value></data>
@@ -421,7 +421,7 @@
   <data name="ImportFee" xml:space="preserve"><value>Fee</value></data>
   <data name="ImportContinuity" xml:space="preserve"><value>Continuity</value></data>
   <data name="ImportSettlement" xml:space="preserve"><value>External settlement</value></data>
-  <data name="ImportTradeSide" xml:space="preserve"><value>P2P (1/2)</value></data>
+  <data name="ImportTradeSide" xml:space="preserve"><value>P2P</value></data>
   <data name="ImportReferencesTab" xml:space="preserve"><value>Verified references</value></data>
   <data name="ImportReferencesHelp" xml:space="preserve"><value>Use only operation references verified independently. Enter the same scope and identity for each record belonging to one operation.</value></data>
   <data name="ImportReferenceScope" xml:space="preserve"><value>Reference scope</value></data>
@@ -572,4 +572,7 @@
   <data name="ImportGroupPending" xml:space="preserve"><value>Pending</value></data>
   <data name="ImportGroupOutOfScope" xml:space="preserve"><value>Outside scope</value></data>
   <data name="ManualPriceAvailable" xml:space="preserve"><value>Manual quote available</value></data>
+  <data name="ImportP2PUnspecified" xml:space="preserve"><value>Unspecified</value></data>
+  <data name="ImportP2PPurchase" xml:space="preserve"><value>Purchase</value></data>
+  <data name="ImportP2PSale" xml:space="preserve"><value>Sale</value></data>
 </root>

@@ -3,13 +3,19 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CryptoInvestmentManagement.Desktop.Localization;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.Diagnostics;
 using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.Portfolio;
 
-namespace CryptoInvestmentManagement.Desktop.ViewModels;
+namespace CryptoInvestmentManagement.ImportPresentation;
+
+public interface IImportTexts
+{
+    CultureInfo Culture { get; }
+    string this[string key] { get; }
+    string Describe(OperationError error);
+}
 
 public enum ImportStep { Source, Review, Confirm, Result }
 public sealed record ImportOption<T>(T Value, string Label);
@@ -17,22 +23,24 @@ public sealed record ImportOption<T>(T Value, string Label);
 public sealed partial class ImportWizardViewModel : ObservableObject
 {
     private readonly ImportService _service;
-    private readonly LocalizationSource _texts;
+    private readonly IImportTexts _texts;
     private readonly Func<string?> _choose;
     private readonly Func<string, Stream> _open;
     private readonly Func<PortfolioSnapshot> _reload;
     private readonly Func<ImportApproval, PositionReconstructionEvidence, IReadOnlyDictionary<int, BinanceMovementReference>?,
         CancellationToken, ImportCommitResult> _apply;
     private readonly CancellationToken _lifetime;
+    private readonly Func<CancellationToken>? _foreground;
     private CancellationTokenSource? _operation;
     private PreparedImport? _prepared;
+    private Func<Task<Stream>>? _documentOpen;
     private PositionReconstructionEvidence? _evidence;
     private IReadOnlyDictionary<int, BinanceMovementReference>? _references;
 
-    public ImportWizardViewModel(ImportService service, LocalizationSource texts, Func<string?> choose,
+    public ImportWizardViewModel(ImportService service, IImportTexts texts, Func<string?> choose,
         Func<PortfolioSnapshot> reload, CancellationToken lifetime = default, Func<string, Stream>? open = null,
         Func<ImportApproval, PositionReconstructionEvidence, IReadOnlyDictionary<int, BinanceMovementReference>?,
-            CancellationToken, ImportCommitResult>? apply = null)
+            CancellationToken, ImportCommitResult>? apply = null, Func<CancellationToken>? foreground = null)
     {
         _service = service;
         _texts = texts;
@@ -40,15 +48,21 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         _reload = reload;
         _apply = apply ?? service.Apply;
         _lifetime = lifetime;
+        _foreground = foreground;
         _open = open ?? (path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192,
             FileOptions.Asynchronous | FileOptions.SequentialScan));
-        Fields = new(texts);
+        Fields = new();
         Coverages = Enum.GetValues<BinanceCsvCoverage>().Where(value => value != BinanceCsvCoverage.Unspecified)
             .Select(value => new ImportOption<BinanceCsvCoverage>(value, texts[$"ImportCoverage{value}"])).ToArray();
     }
 
     public ImportEvidenceFields Fields { get; }
     public IReadOnlyList<ImportOption<BinanceCsvCoverage>> Coverages { get; }
+    public IReadOnlyList<ImportOption<HistoricalTradeSide?>> TradeSides =>
+    [
+        new(null, _texts["ImportP2PUnspecified"]), new(HistoricalTradeSide.Purchase, _texts["ImportP2PPurchase"]),
+        new(HistoricalTradeSide.Sale, _texts["ImportP2PSale"])
+    ];
     public IEnumerable<TimeZoneInfo> TimeZones { get; } = TimeZoneInfo.GetSystemTimeZones();
     public string? Path { get; private set; }
     public string FileName => System.IO.Path.GetFileName(Path) ?? _texts["ImportNoFile"];
@@ -100,25 +114,33 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         {
             if (_choose() is not { } file)
                 return;
-            if (Path != file)
-            {
-                Fields.Openings.Clear();
-                Fields.History.Clear();
-                Fields.References.Clear();
-                Rows = [];
-                Correction = null;
-            }
-            Path = file;
-            Notice = null;
-            OnPropertyChanged(nameof(FileName));
+            SelectDocument(file, () => Task.FromResult(_open(file)));
         }
         catch (Exception error) { ShowError(error); }
+    }
+
+    public void SelectDocument(string name, Func<Task<Stream>> open)
+    {
+        if (IsBusy || !IsSource)
+            return;
+        if (Path != name || _documentOpen is not null)
+        {
+            Fields.Openings.Clear();
+            Fields.History.Clear();
+            Fields.References.Clear();
+            Rows = [];
+            Correction = null;
+        }
+        _documentOpen = open;
+        Path = name;
+        Notice = null;
+        OnPropertyChanged(nameof(FileName));
     }
 
     [RelayCommand]
     private Task AnalyzeAsync() => RunAsync(async token =>
     {
-        if (!IsSource || Path is not { } path || Zone is not { } zone || Coverage is not { } coverage)
+        if (!IsSource || _documentOpen is not { } open || Zone is not { } zone || Coverage is not { } coverage)
             throw new FormatException();
         var start = ParseDate(StartText, zone);
         var end = ParseDate(EndText, zone);
@@ -128,7 +150,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         var (evidence, refs) = Fields.Read(start);
         var (prepared, batches) = await Task.Run(async () =>
         {
-            using var stream = _open(path);
+            await using var stream = await open().ConfigureAwait(false);
             var input = await _service.PrepareAsync(stream, interval, evidence, refs, token);
             return (input, _service.ReadBatches(token));
         }, token);
@@ -149,6 +171,8 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         Step = ImportStep.Review;
     });
 
+    public bool CanApply => IsConfirm && !IsBusy && !Committed && Confirmed && (!HasRemovals || RemovalsConfirmed);
+
     [RelayCommand]
     private Task UpdatePreviewAsync() => RunAsync(token => IsReview ? RebuildAsync(token) : Task.CompletedTask);
 
@@ -167,7 +191,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         Step = ImportStep.Confirm;
     });
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanApply))]
     private Task ApplyAsync() => RunAsync(async token =>
     {
         if (!IsConfirm || Committed || Plan is not { } plan || _evidence is not { } evidence)
@@ -233,11 +257,15 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     {
         if (IsBusy)
             return;
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime, _foreground?.Invoke() ?? default);
         _operation = cancellation;
         IsBusy = true;
         Notice = null;
-        try { await action(cancellation.Token); }
+        try
+        {
+            cancellation.Token.ThrowIfCancellationRequested();
+            await action(cancellation.Token);
+        }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         { Notice = _texts["ImportResultCancelled"]; }
         catch (Exception error) { ShowError(error); }
@@ -264,6 +292,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         foreach (var property in new[] { nameof(IsSource), nameof(IsReview), nameof(IsConfirm), nameof(IsResult),
             nameof(StageTitle), nameof(CanBack), nameof(CanRetryReload) })
             OnPropertyChanged(property);
+        UpdateApply();
     }
 
     partial void OnIsBusyChanged(bool value)
@@ -271,5 +300,15 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         OnPropertyChanged(nameof(CanBack));
         OnPropertyChanged(nameof(CanRetryReload));
         OnPropertyChanged(nameof(IsIdle));
+        UpdateApply();
+    }
+
+    partial void OnConfirmedChanged(bool value) => UpdateApply();
+    partial void OnRemovalsConfirmedChanged(bool value) => UpdateApply();
+
+    private void UpdateApply()
+    {
+        OnPropertyChanged(nameof(CanApply));
+        ApplyCommand.NotifyCanExecuteChanged();
     }
 }
