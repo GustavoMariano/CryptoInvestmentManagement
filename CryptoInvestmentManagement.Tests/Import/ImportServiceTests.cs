@@ -1,0 +1,370 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text;
+using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Goals;
+using CryptoInvestmentManagement.Domain.History;
+using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Infra.Storage;
+using CryptoInvestmentManagement.Services.Import;
+using CryptoInvestmentManagement.Services.MarketData;
+using CryptoInvestmentManagement.Tests.MarketData;
+using CryptoInvestmentManagement.Tests.Storage;
+using Xunit;
+using static CryptoInvestmentManagement.Tests.MarketData.MarketTestContext;
+
+namespace CryptoInvestmentManagement.Tests.Import;
+
+public sealed class ImportServiceTests
+{
+    private static readonly DateTimeOffset Start = new(2045, 1, 5, 0, 0, 0, TimeSpan.Zero);
+    private static readonly BinanceCsvContext Interval = new(TimeZoneInfo.Utc, Start, Start.AddDays(1), BinanceCsvCoverage.Partial);
+    private static readonly LocalImportEvidence Proof = new("synthetic-proof");
+    private const string Header = "User ID,Time,Account,Operation,Coin,Change,Remark";
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task PreviewsBeforeAndAfterWithoutChangingWalletCacheGoalsOrHistory()
+    {
+        using var local = new Fixture();
+        var same = local.Insert("SAME", 3, 15);
+        var update = local.Insert("EDIT", 2, 8, 25);
+        var absent = local.Insert("ABSENT", 1, 7);
+        local.RecordHistory(same, update, absent);
+        var goal = local.Goals.Create(new(GoalType.AssetQuantity, 8, AssetSymbol: "EDIT"));
+        local.Network.Cache.Save([new("EDIT", "EDITUSD", 4, local.Network.Clock.GetUtcNow(), local.Network.Clock.GetUtcNow())]);
+        var walletHash = TemporaryWallet.Fingerprint(local.Wallet.DatabasePath);
+        var cacheHash = TemporaryWallet.Fingerprint(local.Network.Path);
+        var lockHash = TemporaryWallet.Fingerprint(local.Wallet.DatabasePath + ".cim-lock");
+        var evidence = Evidence([("SAME", 3, 15), ("EDIT", 4, 20), ("NEW", 2, 9)]);
+        var prepared = await Prepare(local.Service, evidence, [
+            Row("SAME", "3"), Row("EDIT", "4", 2), Row("NEW", "2", 3), Row("PENDING", "1", 4)]);
+
+        var unreviewed = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.True(Asset(unreviewed, "EDIT").Issues.HasFlag(ImportPlanIssue.ScopeMatchRequired));
+        var preview = local.Service.Preview(prepared, new Dictionary<string, ImportAssetSelection>
+        {
+            ["EDIT"] = new(ConfirmScopeMatch: true)
+        }, Token);
+        var replacement = Asset(preview, "EDIT");
+        Assert.Equal(ImportAction.Replace, replacement.Action);
+        Assert.Equal(update.Id, replacement.SurvivingPositionId);
+        Assert.Equal(new ImportPositionValues(2, 8, 4), replacement.Before);
+        Assert.Equal(new ImportPositionValues(4, 20, 5), replacement.After);
+        Assert.Equal(25, replacement.BeforePositions[0].Position.TargetProfitPrice);
+        Assert.Equal(1, replacement.BeforePositions[0].Position.HistoricalEntries);
+        Assert.Contains(replacement.GoalImpacts, impact => impact.Goal == goal);
+        Assert.Contains(replacement.GoalImpacts, impact => impact.Goal.IsLegacy);
+        Assert.Equal(ImportQuoteMode.AutomaticAllowed, replacement.QuoteMode);
+        Assert.Equal(ImportPlanIssue.ValuesUnchanged, Asset(preview, "SAME").Issues);
+        Assert.Equal(ImportPlanIssue.AbsentFromSource, Asset(preview, "ABSENT").Issues);
+        Assert.Equal(ImportAction.Add, Asset(preview, "NEW").Action);
+        Assert.False(Asset(preview, "NEW").Selected);
+        Assert.Equal(ImportPlanIssue.ReconstructionPending, Asset(preview, "PENDING").Issues);
+        var approval = local.Service.Confirm(preview, new(preview.Id, true, []), evidence, cancellationToken: Token);
+        Assert.Equal(ImportApprovalStatus.Approved, approval.Status);
+        Assert.Equal(walletHash, TemporaryWallet.Fingerprint(local.Wallet.DatabasePath));
+        Assert.Equal(cacheHash, TemporaryWallet.Fingerprint(local.Network.Path));
+        Assert.Equal(lockHash, TemporaryWallet.Fingerprint(local.Wallet.DatabasePath + ".cim-lock"));
+        Assert.Empty(local.Handler.Requests);
+        Assert.Equal(3, new CoinORM(local.Wallet.Database).GetAllCoins().Count);
+    }
+
+    [Fact]
+    public async Task CatalogDistinguishesSupportedUnsupportedAndUnknownAndNeverRefreshesInPreview()
+    {
+        using var local = new Fixture();
+        var market = local.Network.Service(uri => uri.AbsolutePath == CatalogPath
+            ? Catalog(Market("OKUSD", "OK", "USD"), Market("ALTUSDT", "ALT", "USDT"), Market("USDUSDT", "USD", "USDT"),
+                Market("ODDBTC", "ODD", "BTC"), Market("FUTUSD", "FUT", "USD", spot: false))
+            : Json("{}"), out var handler);
+        // Seed only the already existing provider catalog, with a simulated unavailable ticker response.
+        var warm = await market.RefreshAsync(["OK"], Token);
+        Assert.Equal(MarketUpdateState.Failed, warm.UpdateState);
+        int requestCount = handler.Requests.Length;
+        var service = local.WithMarket(market);
+        var evidence = Evidence([("OK", 2, 8), ("ALT", 1, 3), ("ODD", 1, 3), ("FUT", 1, 9)]);
+        var prepared = await Prepare(service, evidence, [Row("OK", "2"), Row("ALT", "1"), Row("ODD", "1"), Row("FUT", "1")]);
+        var plan = service.Preview(prepared, new Dictionary<string, ImportAssetSelection> { ["ODD"] = new() }, Token);
+        Assert.Equal(MarketSupport.Supported, Asset(plan, "OK").MarketSupport.Availability);
+        Assert.Equal(MarketSupport.Supported, Asset(plan, "ALT").MarketSupport.Availability);
+        Assert.Equal(MarketSupport.Unsupported, Asset(plan, "ODD").MarketSupport.Availability);
+        Assert.Equal(MarketSupport.Unsupported, Asset(plan, "FUT").MarketSupport.Availability);
+        var odd = Asset(plan, "ODD");
+        Assert.Equal(ImportAction.Add, odd.Action);
+        Assert.Equal(ImportQuoteMode.ManualOnly, odd.QuoteMode);
+        Assert.False(odd.AllowsAutomaticQuotes);
+        Assert.False(odd.AllowsApiDependentFeatures);
+        Assert.Equal(ImportApprovalStatus.Approved, service.Confirm(plan, new(plan.Id, true, []), evidence, cancellationToken: Token).Status);
+        local.Network.Clock.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(ImportApprovalStatus.QuotePolicyChanged,
+            service.Confirm(plan, new(plan.Id, true, []), evidence, cancellationToken: Token).Status);
+        var expired = Asset(service.Preview(prepared, cancellationToken: Token), "ODD");
+        Assert.Equal(MarketSupport.Unknown, expired.MarketSupport.Availability);
+        Assert.Equal(ImportAction.Add, expired.Action);
+        Assert.Equal(ImportQuoteMode.ManualOnly, expired.QuoteMode);
+        Assert.Equal(requestCount, handler.Requests.Length);
+        Assert.False(File.Exists(local.Network.Path));
+    }
+
+    [Fact]
+    public async Task PartialCatalogCannotProveAnAssetUnsupportedAndStaleQuoteCannotEnableAutomaticMode()
+    {
+        using var local = new Fixture();
+        local.Network.Cache.Save([new MarketPrice("ORPHAN", "ORPHANUSD", 5,
+            local.Network.Clock.GetUtcNow().AddHours(-2), local.Network.Clock.GetUtcNow().AddHours(-2))]);
+        var market = local.Network.Service(uri => uri.AbsolutePath == CatalogPath
+            ? Catalog(Market("KNOWNUSD", "KNOWN", "USD"), """{"status":"TRADING","isSpotTradingAllowed":true}""")
+            : Tickers(("KNOWNUSD", "19")), out var handler);
+        await market.RefreshAsync(["KNOWN"], Token);
+        int requests = handler.Requests.Length;
+        var service = local.WithMarket(market);
+        var prepared = await Prepare(service, Evidence([("ORPHAN", 1, 5)]), [Row("ORPHAN", "1")]);
+        var asset = Asset(service.Preview(prepared, cancellationToken: Token), "ORPHAN");
+        Assert.Equal(MarketSupport.Unknown, asset.MarketSupport.Availability);
+        Assert.Equal(ImportQuoteMode.ManualOnly, asset.QuoteMode);
+        Assert.Equal(requests, handler.Requests.Length);
+    }
+
+    [Fact]
+    public async Task ConsolidationNeedsSurvivorScopeAndEachLinkedGoalReview()
+    {
+        using var local = new Fixture();
+        var first = local.Insert("DUP", 1, 4, 25);
+        var second = local.Insert("dup", 2, 12);
+        local.RecordHistory(first, second);
+        var legacy = Assert.Single(local.Goals.GetAll());
+        var ordinary = local.Goals.Create(new(GoalType.PositionProfit, 10, PositionId: second.Id));
+        var portfolio = local.Goals.Create(new(GoalType.PortfolioValue, 50));
+        var evidence = Evidence([("DUP", 5, 30)]);
+        var prepared = await Prepare(local.Service, evidence, [Row("DUP", "5")]);
+        var defaultItem = Asset(local.Service.Preview(prepared, cancellationToken: Token), "DUP");
+        Assert.Equal(ImportPlanIssue.MultiplePositions, defaultItem.Issues);
+        Assert.Equal(ImportAction.Preserve, defaultItem.Action);
+        var choices = new Dictionary<string, ImportAssetSelection>
+        {
+            ["DUP"] = new(SurvivorId: first.Id, ConfirmScopeMatch: true)
+        };
+        Assert.Equal(ImportPlanIssue.GoalReviewRequired, Asset(local.Service.Preview(prepared, choices, Token), "DUP").Issues);
+
+        var reviews = ImmutableDictionary<Guid, GoalReviewDecision>.Empty
+            .Add(legacy.Id, GoalReviewDecision.KeepAssociation).Add(ordinary.Id, GoalReviewDecision.MoveToSurvivor);
+        choices["DUP"] = choices["DUP"] with { GoalReviews = reviews };
+        var plan = local.Service.Preview(prepared, choices, Token);
+        var item = Asset(plan, "DUP");
+        Assert.Equal(ImportAction.Consolidate, item.Action);
+        Assert.Equal(first.Id, item.SurvivingPositionId);
+        Assert.Equal([second.Id], item.RemovedPositionIds);
+        Assert.Equal(3, item.Before.Quantity);
+        Assert.Equal(16, item.Before.CapitalUsd);
+        Assert.Equal(5, item.After.Quantity);
+        Assert.Equal(6, item.After.AverageUsd);
+        Assert.All(item.BeforePositions, position => Assert.Equal(1, position.Position.HistoricalEntries));
+        Assert.Contains(item.GoalImpacts, impact => impact.Goal.Id == ordinary.Id &&
+            impact.Kind == ImportGoalImpactKind.MoveToSurvivor && impact.ProposedPositionId == first.Id);
+        Assert.Equal(portfolio, Assert.Single(plan.PortfolioGoals));
+        Assert.Equal(ImportApprovalStatus.Approved,
+            local.Service.Confirm(plan, new(plan.Id, true, []), evidence, cancellationToken: Token).Status);
+        Assert.Equal(second.Id, local.Goals.Get(ordinary.Id)!.Definition.PositionId);
+
+        choices["DUP"] = choices["DUP"] with { SurvivorId = second.Id,
+            GoalReviews = reviews.SetItem(legacy.Id, GoalReviewDecision.MoveToSurvivor).SetItem(ordinary.Id, GoalReviewDecision.KeepAssociation) };
+        Assert.True(Asset(local.Service.Preview(prepared, choices, Token), "DUP").Issues.HasFlag(ImportPlanIssue.IncompatibleGoalReview));
+    }
+
+    [Fact]
+    public async Task ProvenZeroRequiresSeparateExactRemovalConsentAndRetainsGoalAndHistoryAssociation()
+    {
+        using var local = new Fixture();
+        var retiring = local.Insert("EXIT", 4, 20, 50);
+        local.RecordHistory(retiring);
+        var evidence = new PositionReconstructionEvidence(new Dictionary<InventoryKey, InventoryCoverage>
+        {
+            [new("Spot", "EXIT")] = new(Proof, new InventoryOpening(Start, 4, 20, Proof))
+        });
+        var prepared = await Prepare(local.Service, evidence, [Row("EXIT", "-4", operation: "Withdraw")]);
+        var plan = local.Service.Preview(prepared, new Dictionary<string, ImportAssetSelection>
+        {
+            ["EXIT"] = new(ConfirmScopeMatch: true)
+        }, Token);
+        var item = Asset(plan, "EXIT");
+        Assert.Equal(ImportAction.Remove, item.Action);
+        Assert.True(item.RequiresSeparateRemovalConfirmation);
+        Assert.Equal(new ImportPositionValues(0, 0, null), item.After);
+        Assert.Equal(ImportGoalImpactKind.RetainFormerPositionId, Assert.Single(item.GoalImpacts).Kind);
+        Assert.Equal(ImportApprovalStatus.RemovalConfirmationRequired,
+            local.Service.Confirm(plan, new(plan.Id, true, []), evidence, cancellationToken: Token).Status);
+        Assert.Equal(ImportApprovalStatus.RemovalConfirmationRequired,
+            local.Service.Confirm(plan, new(plan.Id, true, [retiring.Id + 1]), evidence, cancellationToken: Token).Status);
+        Assert.Equal(ImportApprovalStatus.Approved,
+            local.Service.Confirm(plan, new(plan.Id, true, [retiring.Id]), evidence, cancellationToken: Token).Status);
+        Assert.Single(new HistoryStore(local.Wallet.Database).GetPositionSeries(retiring.Id));
+        Assert.NotNull(new CoinORM(local.Wallet.Database).GetById(retiring.Id));
+    }
+
+    [Fact]
+    public async Task ConsentBindsSelectionWalletRevisionAndTheHistoricalEvidence()
+    {
+        using var local = new Fixture();
+        var target = local.Insert("MATCH", 1, 5);
+        var goal = local.Goals.Create(new(GoalType.PositionReturn, 22, PositionId: target.Id));
+        var evidence = Evidence([("MATCH", 2, 12), ("EXTRA", 1, 9)]);
+        var prepared = await Prepare(local.Service, evidence, [Row("MATCH", "2"), Row("EXTRA", "1")]);
+        var choices = new Dictionary<string, ImportAssetSelection> { ["MATCH"] = new(ConfirmScopeMatch: true) };
+        var plan = local.Service.Preview(prepared, choices, Token);
+        var consent = new ImportConfirmation(plan.Id, true, []);
+        choices["MATCH"] = new(Selected: false);
+        choices["EXTRA"] = new();
+        var newPlan = local.Service.Preview(prepared, choices, Token);
+        Assert.True(Asset(plan, "MATCH").Selected);
+        Assert.False(Asset(plan, "EXTRA").Selected);
+        Assert.Equal(ImportApprovalStatus.ConfirmationRequired,
+            local.Service.Confirm(newPlan, consent, evidence, cancellationToken: Token).Status);
+        var approved = local.Service.Confirm(plan, consent, evidence, cancellationToken: Token).Approval!;
+        var revised = Evidence([("MATCH", 2, 13), ("EXTRA", 1, 9)]);
+        Assert.Equal(ImportApprovalStatus.EvidenceChanged, local.Service.ValidateApproval(approved, revised, cancellationToken: Token));
+        var revisedPrepared = await Prepare(local.Service, revised, [Row("MATCH", "2"), Row("EXTRA", "1")]);
+        Assert.Equal(prepared.Source.Sha256, revisedPrepared.Source.Sha256);
+        Assert.NotEqual(prepared.EvidenceDigest, revisedPrepared.EvidenceDigest);
+        Assert.Equal(13, Asset(local.Service.Preview(revisedPrepared, cancellationToken: Token), "MATCH").Reconstructed.CapitalUsd);
+        local.Goals.Update(goal.Id, goal.Definition with { Desired = 24 });
+        Assert.Equal(ImportApprovalStatus.WalletChanged,
+            local.Service.ValidateApproval(approved, evidence, cancellationToken: Token));
+        var current = local.Service.Preview(prepared, new Dictionary<string, ImportAssetSelection> { ["EXTRA"] = new() }, Token);
+        new CoinORM(local.Wallet.Database).Update(target.Id, new Coin(target.Id, "MATCH", 1, 7, 0));
+        Assert.Equal(ImportApprovalStatus.WalletChanged,
+            local.Service.Confirm(current, new(current.Id, true, []), evidence, cancellationToken: Token).Status);
+    }
+
+    [Fact]
+    public async Task AmbiguousAndFundingOnlySymbolsCannotChangeSpotPositions()
+    {
+        using var local = new Fixture();
+        local.Insert("X", 4, 16);
+        local.Insert("FUND", 2, 8);
+        local.Insert("ABSENT", 1, 4);
+        var evidence = Evidence([("X", 1, 7), ("x", 1, 9), ("FUND", 1, 6), ("ABSENT", 3, 27)]);
+        var prepared = await Prepare(local.Service, evidence, [Row("X", "1"), Row("x", "1"), Row("FUND", "1", account: "Funding")]);
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(ImportPlanIssue.AmbiguousSymbol, Asset(plan, "X").Issues);
+        Assert.Equal(ImportPlanIssue.ReconstructionPending, Asset(plan, "FUND").Issues);
+        Assert.Equal(ImportPlanIssue.AbsentFromSource, Asset(plan, "ABSENT").Issues);
+        Assert.All(plan.Assets, item => Assert.Equal(ImportAction.Preserve, item.Action));
+    }
+
+    [Fact]
+    public async Task DigestCoversEveryByteEvenWhenTheParserStopsAndDoesNotCloseTheInput()
+    {
+        using var local = new Fixture();
+        var evidence = Evidence([("NEW", 1, 5)]);
+        byte[] bytes = Encoding.UTF8.GetBytes("\uFEFFWrong,Header\r\n" + new string('a', 20000));
+        using var input = new NonSeekableMemory(bytes);
+        var prepared = await local.Service.PrepareAsync(input, Interval, evidence, cancellationToken: Token);
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), plan.Source.Sha256);
+        Assert.Equal("Spot", plan.Source.AccountScope);
+        Assert.Equal(Interval.IntervalStart, plan.Source.IntervalStart);
+        Assert.True(input.CanRead);
+        Assert.Equal(BinanceCsvIssue.InvalidHeader, Assert.Single(plan.BatchDiagnostics).Issue);
+        Assert.Empty(plan.Assets);
+        Assert.False(File.Exists(local.Network.Path));
+    }
+
+    [Fact]
+    public void ReadOnlySnapshotDoesNotMigrateAndReadsOnlyCommittedWalletData()
+    {
+        using var local = new Fixture();
+        var position = local.Insert("OLD", 1, 10);
+        var goal = local.Goals.Create(new(GoalType.PositionReturn, 15, PositionId: position.Id));
+        var reader = new WalletImportSnapshotReader(local.Wallet.Database);
+        var old = reader.Read(Token);
+        using (var connection = TemporaryWallet.Open(local.Wallet.DatabasePath))
+        using (var transaction = connection.BeginTransaction(deferred: false))
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = "UPDATE TB_CRYPTO_COINS SET Quantity = '2'; UPDATE TB_FINANCIAL_GOALS SET Desired = '20';";
+            command.ExecuteNonQuery();
+            var during = reader.Read(Token);
+            Assert.Equal(old.Revision, during.Revision);
+            transaction.Commit();
+            var current = reader.Read(Token);
+            Assert.NotEqual(old.Revision, current.Revision);
+            Assert.Equal(2, Assert.Single(current.Positions).Quantity);
+            Assert.Equal(20, Assert.Single(current.Goals).Definition.Desired);
+            Assert.Equal(goal.Id, Assert.Single(current.Goals).Id);
+        }
+        using (var connection = TemporaryWallet.Open(local.Wallet.DatabasePath))
+            TemporaryWallet.Execute(connection, "PRAGMA user_version = 3");
+        var hash = TemporaryWallet.Fingerprint(local.Wallet.DatabasePath);
+        Assert.Throws<InvalidDataException>(() => reader.Read(Token));
+        Assert.Equal(hash, TemporaryWallet.Fingerprint(local.Wallet.DatabasePath));
+        Assert.Empty(local.Handler.Requests);
+    }
+
+    private static ImportAssetPlan Asset(ImportPlan plan, string asset) => Assert.Single(plan.Assets, item => item.Asset == asset);
+
+    private static string Row(string asset, string change, int second = 1, string account = "Spot", string operation = "Deposit") =>
+        FormattableString.Invariant($"synthetic,2045-01-05 00:00:{second:00},{account},{operation},{asset},{change},");
+
+    private static async Task<PreparedImport> Prepare(ImportService service, PositionReconstructionEvidence evidence, string[] rows)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Header + "\n" + string.Join('\n', rows)));
+        return await service.PrepareAsync(stream, Interval, evidence, cancellationToken: Token);
+    }
+
+    private static PositionReconstructionEvidence Evidence((string Symbol, decimal Quantity, decimal Capital)[] values) =>
+        new(values.ToDictionary(row => new InventoryKey("Spot", row.Symbol), row => new InventoryCoverage(Proof, ZeroFromInception: Proof)),
+            values.Select((row, index) => (Number: index + 2, Value: new HistoricalOperationEvidence(new HistoricUsdAmount(row.Capital, Proof))))
+                .ToDictionary(row => row.Number, row => row.Value));
+
+    private sealed class NonSeekableMemory(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        public TemporaryWallet Wallet { get; } = new();
+        public MarketTestContext Network { get; } = new();
+        public GoalStore Goals => new(Wallet.Database);
+        public ImportService Service { get; }
+        public ScriptedHandler Handler { get; }
+
+        public Fixture()
+        {
+            Wallet.Database.InitializeNew();
+            var market = Network.Service(_ => throw new InvalidOperationException("Preview must operate offline."), out var handler);
+            Handler = handler;
+            Service = WithMarket(market);
+        }
+
+        public ImportService WithMarket(MarketQuoteService market) => new(new WalletImportSnapshotReader(Wallet.Database), market);
+
+        public Coin Insert(string symbol, decimal quantity, decimal capital, decimal target = 0)
+        {
+            var coin = new Coin(0, symbol, quantity, capital, target);
+            new CoinORM(Wallet.Database).Insert(coin);
+            return coin;
+        }
+
+        public void RecordHistory(params Coin[] coins)
+        {
+            var snapshot = new HistorySnapshot(new(DateOnly.FromDateTime(Start.DateTime), Start, 0, coins.Sum(coin => coin.AmountInvested),
+                null, null, null, null, coins.Length, 0, HistoryCoverage.Unavailable, false),
+                coins.Select(coin => new HistoricalPosition(coin.Id, coin.Symbol!, null, coin.Quantity, coin.AmountInvested,
+                    coin.AveragePurchaseValue, null, null, null, null, HistoryQuoteState.Unavailable, null, false)).ToArray());
+            Assert.Equal(HistoryWriteState.Recorded, new HistoryStore(Wallet.Database).Record(snapshot, 1, Token));
+        }
+
+        public void Dispose()
+        {
+            Network.Dispose();
+            Wallet.Dispose();
+        }
+    }
+}

@@ -198,13 +198,16 @@ public sealed class WalletDatabase
         }
     }
 
-    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, T> operation)
+    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, T> operation) =>
+        WithFeatures(write, (connection, transaction, _) => operation(connection, transaction));
+
+    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, WalletLayout, T> operation)
     {
         RequireExistingFile(DatabasePath);
         using var connection = Open(DatabasePath, write ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly);
         using var transaction = connection.BeginTransaction(deferred: !write);
-        WalletSchema.CheckSchema(connection, transaction, legacy: false);
-        var result = operation(connection, transaction);
+        var layout = WalletSchema.CheckSchema(connection, transaction, legacy: false);
+        var result = operation(connection, transaction, layout);
         transaction.Commit();
         return result;
     }

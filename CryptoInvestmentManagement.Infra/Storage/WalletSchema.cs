@@ -84,6 +84,15 @@ internal static class WalletSchema
                 throw new InvalidDataException("SQLite reported that the wallet failed its integrity check.");
         }
 
+        var positions = ReadPositions(connection, transaction, layout, legacy);
+        var highWaterMark = ReadPositionSequence(connection, transaction, positions);
+        var extras = layout.Version == CurrentVersion ? WalletFeatureSchema.Read(connection, transaction, positions) : null;
+        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn, extras);
+    }
+
+    internal static List<StoredPosition> ReadPositions(SqliteConnection connection, SqliteTransaction transaction,
+        WalletLayout layout, bool legacy = false)
+    {
         var positions = new List<StoredPosition>();
         using (var select = Command(connection, transaction,
                    $"SELECT Id, Symbol, Quantity, AmountInvested, TargetProfitPrice, {(layout.HasHistoricalColumn ? "MarketAssetId" : "NULL")} FROM TB_CRYPTO_COINS ORDER BY Id"))
@@ -106,6 +115,12 @@ internal static class WalletSchema
             }
         }
 
+        return positions;
+    }
+
+    internal static int ReadPositionSequence(SqliteConnection connection, SqliteTransaction transaction,
+        IReadOnlyList<StoredPosition> positions)
+    {
         var highWaterMark = positions.Count == 0 ? 0 : positions[^1].Id;
         using (var sequence = Command(connection, transaction, "SELECT seq FROM sqlite_sequence WHERE name = 'TB_CRYPTO_COINS'"))
         using (var sequences = sequence.ExecuteReader())
@@ -118,8 +133,7 @@ internal static class WalletSchema
             }
         }
 
-        var extras = layout.Version == CurrentVersion ? WalletFeatureSchema.Read(connection, transaction, positions) : null;
-        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn, extras);
+        return highWaterMark;
     }
 
     internal static void Write(SqliteConnection connection, SqliteTransaction transaction, WalletSnapshot snapshot,

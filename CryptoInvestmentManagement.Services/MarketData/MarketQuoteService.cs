@@ -47,6 +47,28 @@ public sealed class MarketQuoteService
         return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), MarketUpdateState.Local, failures.AsReadOnly());
     }
 
+    public IReadOnlyDictionary<string, LocalMarketSupport> ReadLocalSupport(IEnumerable<string?> symbols)
+    {
+        var keys = Normalize(symbols);
+        var support = _binance.ReadLocalSupport(keys);
+        var cached = ReadLocalCatalog();
+        foreach (var symbol in keys)
+        {
+            var known = support.GetValueOrDefault(symbol);
+            var quote = cached.ForSymbol(symbol);
+            if (known.Evidence == MarketSupportEvidence.AmbiguousCatalog || known.Availability == MarketSupport.Unsupported)
+                continue;
+            if (quote.Error == MarketError.Ambiguous)
+                support[symbol] = new(MarketSupport.Unknown, MarketSupportEvidence.AmbiguousQuote);
+            else if (known.Evidence == MarketSupportEvidence.None && quote.Availability == QuoteAvailability.Cached &&
+                quote.Price is { IsValid: true })
+                support[symbol] = new(MarketSupport.Supported, MarketSupportEvidence.CachedQuote);
+            else
+                support[symbol] = known;
+        }
+        return new ReadOnlyDictionary<string, LocalMarketSupport>(support);
+    }
+
     public MarketSnapshot Reassess(MarketSnapshot snapshot)
     {
         var now = _clock.GetUtcNow();

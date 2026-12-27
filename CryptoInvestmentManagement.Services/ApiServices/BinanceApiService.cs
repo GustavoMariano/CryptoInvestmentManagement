@@ -12,6 +12,18 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
     private const string PricesUrl = BaseUrl + "ticker/price?symbolStatus=TRADING";
     private Catalog? _catalog;
 
+    internal Dictionary<string, LocalMarketSupport> ReadLocalSupport(IReadOnlySet<string> symbols)
+    {
+        var now = clock.GetUtcNow();
+        var catalog = Volatile.Read(ref _catalog);
+        var output = new Dictionary<string, LocalMarketSupport>(StringComparer.Ordinal);
+        if (catalog is null || now < catalog.ObservedUtc || now - catalog.ObservedUtc >= catalogLifetime)
+            return output;
+        foreach (var symbol in symbols)
+            output.Add(symbol, catalog.Support(symbol));
+        return output;
+    }
+
     internal async Task<BinanceQuotes> GetAsync(IReadOnlySet<string> symbols, CancellationToken cancellation)
     {
         var output = new BinanceQuotes();
@@ -22,14 +34,14 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
             using var document = response.Document;
             if (document is null || ReadCatalog(document.RootElement, response.ReceivedUtc) is not { } incoming)
                 return output with { Failure = response.Failure ?? new MarketFailure(MarketError.InvalidResponse) };
-            _catalog = catalog = incoming;
+            Volatile.Write(ref _catalog, catalog = incoming);
         }
 
-        var requested = symbols.Select(symbol => new AssetPairs(symbol, catalog.Find(symbol, "USD"), catalog.Find(symbol, "USDT"))).ToArray();
+        var requested = symbols.Select(catalog.FindAsset).ToArray();
         var stablecoinInverse = catalog.Find("USD", "USDT");
         foreach (var asset in requested)
         {
-            if (!asset.Usd.Exists && !asset.Usdt.Exists && !(asset.Symbol == "USDT" && stablecoinInverse.Exists))
+            if (!HasProviderPair(asset, stablecoinInverse))
                 output.Errors.Add(asset.Symbol, MarketError.MissingPair);
         }
         if (output.Errors.Count == requested.Length)
@@ -102,13 +114,21 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
             return null;
 
         var markets = new HashSet<(string Code, string Asset, string Quote)>();
+        bool complete = true;
         foreach (var entry in symbols.EnumerateArray())
         {
-            if (Text(entry, "status") == "TRADING" && Field(entry, "isSpotTradingAllowed").ValueKind == JsonValueKind.True &&
-                MarketPrice.NormalizeSymbol(Text(entry, "symbol")) is { } code &&
+            var status = Text(entry, "status");
+            var spot = Field(entry, "isSpotTradingAllowed").ValueKind;
+            if (string.IsNullOrWhiteSpace(status) || spot is not (JsonValueKind.True or JsonValueKind.False))
+                complete = false;
+            if (status != "TRADING" || spot != JsonValueKind.True)
+                continue;
+            if (MarketPrice.NormalizeSymbol(Text(entry, "symbol")) is { } code &&
                 MarketPrice.NormalizeSymbol(Text(entry, "baseAsset")) is { } asset &&
                 MarketPrice.NormalizeSymbol(Text(entry, "quoteAsset")) is { } quote && asset != quote)
                 markets.Add((code, asset, quote));
+            else
+                complete = false;
         }
         if (markets.Count == 0)
             return null;
@@ -123,7 +143,7 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
             pairs.Add(group.Key, group.Count() > 1 || collisions.Contains(first.Code)
                 ? new Pair(null, true) : new Pair(first.Code, false));
         }
-        return new Catalog(pairs, observedUtc);
+        return new Catalog(pairs, observedUtc, complete);
     }
 
     private static Dictionary<string, PriceResult> ReadTickers(JsonElement tickerRows, HashSet<string> relevant,
@@ -188,9 +208,34 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
     private readonly record struct PriceResult(decimal? Value, string? Pair, MarketError? Error);
     private readonly record struct AssetPairs(string Symbol, Pair Usd, Pair Usdt);
 
-    private sealed record Catalog(Dictionary<(string Asset, string Quote), Pair> Pairs, DateTimeOffset ObservedUtc)
+    private static bool HasProviderPair(AssetPairs asset, Pair inverse) =>
+        asset.Usd.Exists || asset.Usdt.Exists || asset.Symbol == "USDT" && inverse.Exists;
+
+    private sealed record Catalog(Dictionary<(string Asset, string Quote), Pair> Pairs, DateTimeOffset ObservedUtc, bool Complete)
     {
         internal Pair Find(string asset, string quote) => Pairs.GetValueOrDefault((asset, quote));
+
+        internal AssetPairs FindAsset(string symbol) => new(symbol, Find(symbol, "USD"), Find(symbol, "USDT"));
+
+        internal LocalMarketSupport Support(string symbol)
+        {
+            var asset = FindAsset(symbol);
+            var inverse = Find("USD", "USDT");
+            if (!HasProviderPair(asset, inverse))
+                return Complete ? new(MarketSupport.Unsupported, MarketSupportEvidence.ProviderCatalog) : default;
+            if (asset.Usd.Ambiguous)
+                return new(MarketSupport.Unknown, MarketSupportEvidence.AmbiguousCatalog);
+            if (asset.Usd.Code is not null)
+                return new(MarketSupport.Supported, MarketSupportEvidence.ProviderCatalog);
+
+            var direct = Find("USDT", "USD");
+            var anchor = direct.Exists ? direct : inverse;
+            if (anchor.Ambiguous || symbol != "USDT" && asset.Usdt.Ambiguous)
+                return new(MarketSupport.Unknown, MarketSupportEvidence.AmbiguousCatalog);
+            return anchor.Code is not null
+                ? new(MarketSupport.Supported, MarketSupportEvidence.ProviderCatalog)
+                : new(MarketSupport.Unknown, MarketSupportEvidence.ConversionUnverified);
+        }
     }
 }
 
