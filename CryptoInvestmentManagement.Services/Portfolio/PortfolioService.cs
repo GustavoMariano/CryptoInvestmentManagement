@@ -1,10 +1,13 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Portfolio;
 using CryptoInvestmentManagement.Domain.Simulations;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.Services.History;
 using CryptoInvestmentManagement.Services.MarketData;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 
 namespace CryptoInvestmentManagement.Services.Portfolio;
 
@@ -12,7 +15,7 @@ public sealed class PortfolioSnapshot
 {
     internal PortfolioSnapshot(IReadOnlyList<Coin> positions, MarketSnapshot market, WalletRevision revision)
         : this(positions, PortfolioCalculator.Calculate(positions.Select(position =>
-            (position, market.ForSymbol(position.Symbol).Price?.Price))), market, revision)
+            (position, market.ForSymbol(position.Symbol).PriceUsd))), market, revision)
     {
     }
 
@@ -28,7 +31,7 @@ public sealed class PortfolioSnapshot
 
     internal IReadOnlyList<Coin> Positions { get; }
     internal WalletRevision Revision { get; }
-    internal IEnumerable<string?> Symbols => Positions.Select(position => position.Symbol);
+    internal IEnumerable<string?> Symbols => Positions.Select(position => position.Symbol).Where(Market.CanUseApiFeatures);
 
     public PortfolioSummary Summary { get; }
     public MarketSnapshot Market { get; }
@@ -55,9 +58,14 @@ public sealed class PortfolioService(CoinAppService coins, MarketQuoteService ma
     public PortfolioSnapshot Load(bool recordHistory)
     {
         var start = recordHistory ? history?.BeginEvaluation() : null;
-        var (positions, revision) = coins.ReadPositions();
-        var snapshot = new PortfolioSnapshot(positions.AsReadOnly(),
-            market.ReadCached(positions.Select(position => position.Symbol)), revision);
+        var (positions, revision, settings) = coins.ReadPortfolioState();
+        var manual = settings.Where(item => item.Mode == AssetQuoteMode.ManualOnly).ToDictionary(
+            item => item.Symbol, item => item.ManualQuote is { } price
+                ? new QuoteStatus(null, QuoteAvailability.Manual) { ManualQuote = price } : QuoteStatus.Unavailable,
+            StringComparer.Ordinal);
+        var api = market.ReadCached(positions.Select(position => MarketPrice.NormalizeSymbol(position.Symbol))
+            .Where(symbol => symbol is not null && !manual.ContainsKey(symbol)));
+        var snapshot = new PortfolioSnapshot(positions, IncludeManual(api, manual), revision);
         var recorded = Record(snapshot, start);
         EnsureCurrent(recorded);
         return recorded;
@@ -70,7 +78,8 @@ public sealed class PortfolioService(CoinAppService coins, MarketQuoteService ma
         var start = history?.BeginEvaluation();
         var quotes = await market.RefreshAsync(snapshot.Symbols, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        var updated = new PortfolioSnapshot(snapshot.Positions, quotes, snapshot.Revision);
+        var manual = snapshot.Market.ManualOnlySymbols.ToDictionary(key => key, snapshot.Market.ForSymbol, StringComparer.Ordinal);
+        var updated = new PortfolioSnapshot(snapshot.Positions, IncludeManual(quotes, manual), snapshot.Revision);
         var result = quotes.UpdateState == MarketUpdateState.Busy ? updated : Record(updated, start, cancellation);
         EnsureCurrent(result);
         return result;
@@ -94,6 +103,25 @@ public sealed class PortfolioService(CoinAppService coins, MarketQuoteService ma
     {
         if (!IsCurrent(snapshot))
             throw new PortfolioSnapshotOutdatedException();
+    }
+
+    private static MarketSnapshot IncludeManual(MarketSnapshot market, Dictionary<string, QuoteStatus> manual)
+    {
+        if (manual.Count == 0)
+            return market;
+        var combined = new Dictionary<string, QuoteStatus>(market.Quotes, StringComparer.Ordinal);
+        var earlier = new Dictionary<string, QuoteStatus>(market.EarlierQuotes, StringComparer.Ordinal);
+        foreach (var (symbol, quote) in manual)
+        {
+            earlier.Remove(symbol);
+            combined[symbol] = quote;
+        }
+        return market with
+        {
+            Quotes = new ReadOnlyDictionary<string, QuoteStatus>(combined),
+            EarlierQuotes = new ReadOnlyDictionary<string, QuoteStatus>(earlier),
+            ManualOnlySymbols = manual.Keys.ToImmutableHashSet(StringComparer.Ordinal)
+        };
     }
 }
 

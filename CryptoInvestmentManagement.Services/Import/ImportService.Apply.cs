@@ -1,0 +1,102 @@
+using System.Collections.Immutable;
+using CryptoInvestmentManagement.Infra.Features;
+using CryptoInvestmentManagement.Infra.Storage;
+using CryptoInvestmentManagement.Services.CoinModule;
+using CryptoInvestmentManagement.Services.Portfolio;
+using Microsoft.Data.Sqlite;
+
+namespace CryptoInvestmentManagement.Services.Import;
+
+public enum ImportCommitStatus { Applied, AlreadyApplied, Rejected, Cancelled, FailedBeforeCommit, CommittedReloadFailed }
+
+public sealed record ImportCommitResult(ImportCommitStatus Status, CommittedImportBatch? Batch = null,
+    string? BackupPath = null, PortfolioSnapshot? Portfolio = null, ImportApprovalStatus? Rejection = null,
+    Exception? Cause = null);
+
+public sealed partial class ImportService
+{
+    public ImmutableArray<CommittedImportBatch> ReadBatches(CancellationToken cancellationToken = default) =>
+        wallet.Read(cancellationToken).Batches;
+
+    public ImportCommitResult Apply(ImportApproval approval, PositionReconstructionEvidence currentEvidence,
+        IReadOnlyDictionary<int, BinanceMovementReference>? currentReferences = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        var plan = approval.Plan;
+        var consent = CheckConfirmation(plan, approval.Confirmation);
+        if (consent != ImportApprovalStatus.Approved)
+            return new(ImportCommitStatus.Rejected, Rejection: consent);
+
+        WalletImportWrite written;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var changes = plan.Assets.Where(asset => asset.Selected).Select(Translate).ToImmutableArray();
+            var origin = plan.Source;
+            var batch = new CommittedImportBatch(0, plan.Id, origin.Sha256, origin.AccountScope, origin.IntervalStart,
+                origin.IntervalEnd, plan.RulesVersion, DateTimeOffset.UtcNow, plan.CorrectsBatch, []);
+            written = new WalletImportStore(wallet).Apply(batch, changes, snapshot =>
+            {
+                var status = CheckCurrent(plan, currentEvidence, currentReferences, cancellationToken, snapshot);
+                if (status != ImportApprovalStatus.Approved)
+                    throw new RejectedApproval(status);
+            }, cancellationToken);
+        }
+        catch (RejectedApproval rejected)
+        {
+            return new(ImportCommitStatus.Rejected, Rejection: rejected.Status);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new(ImportCommitStatus.Cancelled);
+        }
+        catch (Exception error) when (IsStorageFailure(error))
+        {
+            return new(ImportCommitStatus.FailedBeforeCommit, Cause: error);
+        }
+
+        return ReloadAfterCommit(written, cancellationToken);
+    }
+
+    private ImportCommitResult ReloadAfterCommit(WalletImportWrite write, CancellationToken token)
+    {
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var portfolio = new PortfolioService(new CoinAppService(new CoinORM(wallet.Database)), quotes);
+            var snapshot = portfolio.Load(recordHistory: false);
+            return new(write.Replay ? ImportCommitStatus.AlreadyApplied : ImportCommitStatus.Applied,
+                write.Batch, write.Backup, snapshot);
+        }
+        catch (Exception error) when (IsStorageFailure(error) || error is OperationCanceledException or PortfolioSnapshotOutdatedException)
+        {
+            return new(ImportCommitStatus.CommittedReloadFailed, write.Batch, write.Backup, Cause: error);
+        }
+    }
+
+    private static bool IsStorageFailure(Exception error) =>
+        error is IOException or UnauthorizedAccessException or InvalidDataException or SqliteException or InvalidOperationException;
+
+    private static WalletImportChange Translate(ImportAssetPlan item)
+    {
+        var action = item.Action switch
+        {
+            ImportAction.Add => CommittedImportAction.Add,
+            ImportAction.Replace => CommittedImportAction.Replace,
+            ImportAction.Consolidate => CommittedImportAction.Consolidate,
+            ImportAction.Remove => CommittedImportAction.Remove,
+            _ => throw new InvalidOperationException("The approval contains an inapplicable change.")
+        };
+        var moves = item.GoalImpacts.Where(goal => goal.Kind == ImportGoalImpactKind.MoveToSurvivor)
+            .Select(goal => new ImportGoalMove(goal.Goal.Id, goal.Goal.Definition.PositionId!.Value, goal.ProposedPositionId!.Value))
+            .ToImmutableArray();
+        return new(item.Asset, action, item.SurvivingPositionId, item.RemovedPositionIds, item.After.Quantity,
+            item.After.CapitalUsd, item.QuoteMode == ImportQuoteMode.ManualOnly, moves);
+    }
+
+    private sealed class RejectedApproval(ImportApprovalStatus status) : Exception
+    {
+        public ImportApprovalStatus Status { get; } = status;
+    }
+}

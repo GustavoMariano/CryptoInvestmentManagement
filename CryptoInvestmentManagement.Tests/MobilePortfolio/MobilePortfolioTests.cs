@@ -564,7 +564,7 @@ public sealed class MobilePortfolioTests
         using (var outgoing = await service.CreateBackupAsync())
         {
             File.Copy(outgoing.Path, before);
-            Assert.Equal(new WalletBackupInfo(4, 2, 1, 0), service.Wallet.InspectBackup(before));
+            Assert.Equal(new WalletBackupInfo(5, 2, 1, 0), service.Wallet.InspectBackup(before));
         }
         await keepWal.CloseAsync();
         fixture.Insert("ETH", 1m, 60m);

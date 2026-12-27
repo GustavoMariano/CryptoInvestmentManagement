@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Goals;
 using CryptoInvestmentManagement.Infra.Features;
+using Microsoft.Data.Sqlite;
 
 namespace CryptoInvestmentManagement.Infra.Storage;
 
@@ -12,46 +14,58 @@ public sealed record ImportWalletPosition(int Id, string Symbol, decimal Quantit
 public readonly record struct ImportWalletRevision(string Digest);
 
 public sealed record WalletImportSnapshot(ImmutableArray<ImportWalletPosition> Positions,
-    ImmutableArray<FinancialGoal> Goals, ImportWalletRevision Revision);
+    ImmutableArray<FinancialGoal> Goals, ImportWalletRevision Revision, ImmutableArray<AssetQuoteSettings> QuoteSettings,
+    ImmutableArray<CommittedImportBatch> Batches);
 
 public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
 {
+    internal WalletDatabase Database => wallet;
+
     public WalletImportSnapshot Read(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return wallet.WithFeatures(write: false, (connection, transaction, layout) =>
-        {
-            var stored = WalletSchema.ReadPositions(connection, transaction, layout);
-            var sequence = WalletSchema.ReadPositionSequence(connection, transaction, stored);
-            var goals = GoalStore.Read(connection, transaction).ToImmutableArray();
-            var history = new Dictionary<int, long>();
-            using (var command = WalletSchema.Command(connection, transaction, """
-                SELECT PositionId, COUNT(*) FROM TB_PORTFOLIO_HISTORY_POSITIONS GROUP BY PositionId
-                """))
-            using (var reader = command.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    history.Add(reader.GetInt32(0), reader.GetInt64(1));
-                }
-            }
+            Read(connection, transaction, layout, cancellationToken), allowPrevious: true);
+    }
 
-            var positions = ImmutableArray.CreateBuilder<ImportWalletPosition>(stored.Count);
-            foreach (var position in stored)
+    internal WalletImportSnapshot Read(SqliteConnection connection, SqliteTransaction transaction,
+        WalletLayout layout, CancellationToken cancellationToken)
+    {
+        if (layout.Version < 4)
+            throw new InvalidDataException("The import preview requires wallet schema v4 or later.");
+        var stored = WalletSchema.ReadPositions(connection, transaction, layout);
+        var sequence = WalletSchema.ReadPositionSequence(connection, transaction, stored);
+        var goals = GoalStore.Read(connection, transaction).ToImmutableArray();
+        var history = new Dictionary<int, long>();
+        using (var command = WalletSchema.Command(connection, transaction, """
+            SELECT PositionId, COUNT(*) FROM TB_PORTFOLIO_HISTORY_POSITIONS GROUP BY PositionId
+            """))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                positions.Add(new(position.Id, position.Symbol, position.Quantity, position.AmountInvested,
-                    position.TargetProfitPrice, position.HistoricalAssetId, history.GetValueOrDefault(position.Id)));
+                history.Add(reader.GetInt32(0), reader.GetInt64(1));
             }
-            var frozen = positions.MoveToImmutable();
-            var digest = Digest(layout.Version, sequence, frozen, goals, cancellationToken);
-            return new WalletImportSnapshot(frozen, goals, new ImportWalletRevision(digest));
-        });
+        }
+
+        var positions = ImmutableArray.CreateBuilder<ImportWalletPosition>(stored.Count);
+        foreach (var position in stored)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            positions.Add(new(position.Id, position.Symbol, position.Quantity, position.AmountInvested,
+                position.TargetProfitPrice, position.HistoricalAssetId, history.GetValueOrDefault(position.Id)));
+        }
+        var frozen = positions.MoveToImmutable();
+        var quotes = layout.Version >= 5 ? WalletImportSchema.ReadQuotes(connection, transaction) : [];
+        var batches = layout.Version >= 5 ? WalletImportSchema.ReadBatches(connection, transaction, cancellationToken) : [];
+        var digest = Digest(layout.Version, sequence, frozen, goals, quotes, batches, cancellationToken);
+        return new WalletImportSnapshot(frozen, goals, new ImportWalletRevision(digest), quotes, batches);
     }
 
     private string Digest(int schema, int sequence, ImmutableArray<ImportWalletPosition> positions,
-        ImmutableArray<FinancialGoal> goals, CancellationToken token)
+        ImmutableArray<FinancialGoal> goals, ImmutableArray<AssetQuoteSettings> quotes,
+        ImmutableArray<CommittedImportBatch> batches, CancellationToken token)
     {
         using var hash = SHA256.Create();
         using var stream = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
@@ -89,6 +103,27 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
                 writer.Write(name);
             writer.Write(goal.CreatedAtUtc.UtcTicks);
             writer.Write(goal.IsLegacy);
+        }
+        writer.Write(quotes.Length);
+        foreach (var quote in quotes)
+        {
+            token.ThrowIfCancellationRequested();
+            writer.Write(quote.Symbol);
+            writer.Write((int)quote.Mode);
+            writer.Write(quote.ManualQuote is not null);
+            if (quote.ManualQuote is { } manual)
+            {
+                writer.Write(manual.PriceUsd);
+                writer.Write(manual.QuotedAtUtc.UtcTicks);
+                writer.Write(manual.Source);
+            }
+        }
+        writer.Write(batches.Length);
+        foreach (var batch in batches)
+        {
+            token.ThrowIfCancellationRequested();
+            writer.Write(batch.Id.ToByteArray());
+            writer.Write(batch.Sequence);
         }
         writer.Flush();
         stream.FlushFinalBlock();

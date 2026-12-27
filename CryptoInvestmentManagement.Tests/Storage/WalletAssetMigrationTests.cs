@@ -50,7 +50,7 @@ public sealed class WalletAssetMigrationTests
         Assert.Equal(layoutBefore, Layout(files));
         using (var connection = TemporaryWallet.Open(files.DatabasePath, SqliteOpenMode.ReadOnly))
         {
-            Assert.Equal(4L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
+            Assert.Equal(5L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
             if (version == 2)
                 Assert.Equal("48543", TemporaryWallet.Scalar(connection, "SELECT MarketAssetId FROM TB_CRYPTO_COINS WHERE Id = 7"));
         }

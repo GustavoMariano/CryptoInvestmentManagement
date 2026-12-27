@@ -17,7 +17,8 @@ public sealed record HistoricalPosition(int PositionId, string Symbol, string? M
     decimal InvestedUsd, decimal? AveragePriceUsd, decimal? QuoteUsd, decimal? ValueUsd, decimal? ProfitUsd,
     decimal? ReturnPercentage, HistoryQuoteState QuoteState, DateTimeOffset? QuoteAtUtc, bool IsAmbiguous)
 {
-    public string? Source => QuoteUsd.HasValue ? "Binance" : null;
+    public string? ManualQuoteSource { get; init; }
+    public string? Source => QuoteUsd.HasValue ? ManualQuoteSource is not null ? "Manual" : "Binance" : null;
 }
 
 public sealed record HistorySnapshot(HistorySummary Summary, IReadOnlyList<HistoricalPosition> Positions);

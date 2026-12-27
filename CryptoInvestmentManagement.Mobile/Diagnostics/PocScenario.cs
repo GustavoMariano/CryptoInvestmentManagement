@@ -47,7 +47,7 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
         _wallet.InitializeNew();
         _wallet.ValidateOrUpgrade();
         using var database = Open(paths.Wallet);
-        Require((long?)Scalar(database, "PRAGMA user_version") == 4, "The wallet schema is not v4.");
+        Require((long?)Scalar(database, "PRAGMA user_version") == 5, "The wallet schema is not v5.");
         Require(Equals(Scalar(database, "PRAGMA integrity_check"), "ok"), "SQLite integrity check failed.");
         return $"SQLite {Scalar(database, "SELECT sqlite_version()")} · SQLitePCLRaw {SQLitePCL.raw.GetNativeLibraryName()}";
     }
@@ -392,7 +392,7 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
     private static string[] ReadWallet(string path)
     {
         using var database = Open(path, SqliteOpenMode.ReadOnly);
-        Require((long?)Scalar(database, "PRAGMA user_version") == 4 &&
+        Require((long?)Scalar(database, "PRAGMA user_version") == 5 &&
             Equals(Scalar(database, "PRAGMA integrity_check"), "ok"), "Wallet integrity or version differs.");
         var rows = new List<string>();
         foreach (var table in new[] { "TB_CRYPTO_COINS", "sqlite_sequence", "TB_FINANCIAL_GOALS",

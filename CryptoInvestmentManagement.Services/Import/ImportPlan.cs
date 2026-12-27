@@ -15,7 +15,8 @@ public enum ImportPlanIssue
 {
     None = 0, AbsentFromSource = 1, ReconstructionPending = 2, AmbiguousSymbol = 4, UnsupportedPositionValues = 8,
     ScopeMatchRequired = 16, MultiplePositions = 32, SurvivorRequired = 64, GoalReviewRequired = 128,
-    IncompatibleGoalReview = 256, ValuesUnchanged = 512, NoLocalPositionToRemove = 1024
+    IncompatibleGoalReview = 256, ValuesUnchanged = 512, NoLocalPositionToRemove = 1024,
+    AlreadyImported = 2048, OverlappingImport = 4096, InvalidCorrection = 8192
 }
 
 public sealed record ImportAssetSelection(bool Selected = true, bool ConfirmScopeMatch = false, int? SurvivorId = null,
@@ -61,7 +62,7 @@ public sealed class PreparedImport
 public sealed class ImportPlan
 {
     internal ImportPlan(PreparedImport prepared, ImportWalletRevision revision, ImmutableArray<ImportAssetPlan> assets,
-        ImmutableArray<FinancialGoal> portfolioGoals, ImmutableArray<BinanceCsvRecord> diagnostics)
+        ImmutableArray<FinancialGoal> portfolioGoals, ImmutableArray<BinanceCsvRecord> diagnostics, Guid? correctsBatch)
     {
         Source = prepared.Source;
         EvidenceDigest = prepared.EvidenceDigest;
@@ -70,6 +71,7 @@ public sealed class ImportPlan
         Assets = assets;
         PortfolioGoals = portfolioGoals;
         BatchDiagnostics = diagnostics;
+        CorrectsBatch = correctsBatch;
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -81,6 +83,7 @@ public sealed class ImportPlan
     public ImmutableArray<ImportAssetPlan> Assets { get; }
     public ImmutableArray<FinancialGoal> PortfolioGoals { get; }
     public ImmutableArray<BinanceCsvRecord> BatchDiagnostics { get; }
+    public Guid? CorrectsBatch { get; }
 }
 
 public sealed record ImportConfirmation(Guid PlanId, bool ConfirmSelectedChanges, ImmutableArray<int> ConfirmedRemovals);
@@ -93,8 +96,13 @@ public enum ImportApprovalStatus
 
 public sealed class ImportApproval
 {
-    internal ImportApproval(ImportPlan plan) => Plan = plan;
+    internal ImportApproval(ImportPlan plan, ImportConfirmation confirmation)
+    {
+        Plan = plan;
+        Confirmation = confirmation;
+    }
     public ImportPlan Plan { get; }
+    internal ImportConfirmation Confirmation { get; }
 }
 
 public sealed record ImportApprovalResult(ImportApprovalStatus Status, ImportApproval? Approval = null);

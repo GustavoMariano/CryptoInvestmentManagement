@@ -11,7 +11,7 @@ using static CryptoInvestmentManagement.Services.Import.ImportPlanIssue;
 
 namespace CryptoInvestmentManagement.Services.Import;
 
-public sealed class ImportService(WalletImportSnapshotReader wallet, MarketQuoteService quotes)
+public sealed partial class ImportService(WalletImportSnapshotReader wallet, MarketQuoteService quotes)
 {
     public async Task<PreparedImport> PrepareAsync(Stream source, BinanceCsvContext interval,
         PositionReconstructionEvidence evidence, IReadOnlyDictionary<int, BinanceMovementReference>? references = null,
@@ -48,7 +48,7 @@ public sealed class ImportService(WalletImportSnapshotReader wallet, MarketQuote
     }
 
     public ImportPlan Preview(PreparedImport prepared, IReadOnlyDictionary<string, ImportAssetSelection>? choices = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Guid? correctsBatch = null)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         var snapshot = wallet.Read(cancellationToken);
@@ -72,17 +72,41 @@ public sealed class ImportService(WalletImportSnapshotReader wallet, MarketQuote
         }
         cancellationToken.ThrowIfCancellationRequested();
         var support = quotes.ReadLocalSupport(symbols);
+        var prior = WalletImportSchema.ByAsset(snapshot.Batches);
+        var savedModes = snapshot.QuoteSettings.ToDictionary(quote => quote.Symbol, quote => quote.Mode, StringComparer.Ordinal);
         var assets = ImmutableArray.CreateBuilder<ImportAssetPlan>(symbols.Count);
         foreach (var symbol in symbols.Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            assets.Add(BuildAsset(symbol, imported[symbol], positions[symbol].ToImmutableArray(),
+            var item = BuildAsset(symbol, imported[symbol], positions[symbol].ToImmutableArray(),
                 positionGoals, assetGoals[symbol], selection.GetValueOrDefault(symbol), support.GetValueOrDefault(symbol),
-                prepared.ObservedSpotAssets));
+                prepared.ObservedSpotAssets);
+            if (savedModes.GetValueOrDefault(symbol) == AssetQuoteMode.ManualOnly)
+                item = item with { QuoteMode = ImportQuoteMode.ManualOnly };
+            if (imported.Contains(symbol))
+            {
+                var issue = WalletImportSchema.Conflict(prior[symbol], prepared.Source.Sha256, prepared.Source.AccountScope,
+                    prepared.Source.IntervalStart, prepared.Source.IntervalEnd, correctsBatch) switch
+                {
+                    ImportConflict.SameFile => AlreadyImported,
+                    ImportConflict.Overlap => OverlappingImport,
+                    ImportConflict.InvalidCorrection => InvalidCorrection,
+                    _ => None
+                };
+                if (issue != None)
+                {
+                    item = item with { Issues = item.Issues | issue, Action = ImportAction.Preserve, After = item.Before,
+                        SurvivingPositionId = null, RemovedPositionIds = [],
+                        GoalImpacts = item.GoalImpacts.Select(impact =>
+                            new ImportGoalImpact(impact.Goal, ImportGoalImpactKind.KeepAssociation, impact.Goal.Definition.PositionId))
+                            .ToImmutableArray() };
+                }
+            }
+            assets.Add(item);
         }
         var portfolioGoals = snapshot.Goals.Where(goal => goal.Definition.Scope == GoalScope.Portfolio).ToImmutableArray();
         return new ImportPlan(prepared, snapshot.Revision, assets.MoveToImmutable(), portfolioGoals,
-            prepared.Reconstruction.BatchDiagnostics.ToImmutableArray());
+            prepared.Reconstruction.BatchDiagnostics.ToImmutableArray(), correctsBatch);
     }
 
     public ImportApprovalResult Confirm(ImportPlan plan, ImportConfirmation confirmation,
@@ -92,21 +116,28 @@ public sealed class ImportService(WalletImportSnapshotReader wallet, MarketQuote
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(confirmation);
         cancellationToken.ThrowIfCancellationRequested();
+        var consent = CheckConfirmation(plan, confirmation);
+        if (consent != ImportApprovalStatus.Approved)
+            return new(consent);
+        var status = CheckCurrent(plan, currentEvidence, currentReferences, cancellationToken);
+        return new(status, status == ImportApprovalStatus.Approved ? new ImportApproval(plan, confirmation) : null);
+    }
+
+    private static ImportApprovalStatus CheckConfirmation(ImportPlan plan, ImportConfirmation confirmation)
+    {
         if (confirmation.PlanId != plan.Id || !confirmation.ConfirmSelectedChanges)
-            return new(ImportApprovalStatus.ConfirmationRequired);
+            return ImportApprovalStatus.ConfirmationRequired;
         var selected = plan.Assets.Where(asset => asset.Selected).ToArray();
         if (selected.Length == 0)
-            return new(ImportApprovalStatus.NoSelectedChanges);
+            return ImportApprovalStatus.NoSelectedChanges;
         if (selected.Any(asset => asset.Action == ImportAction.Preserve))
-            return new(ImportApprovalStatus.BlockedSelection);
+            return ImportApprovalStatus.BlockedSelection;
         var requiredRemovals = selected.Where(asset => asset.RequiresSeparateRemovalConfirmation)
             .SelectMany(asset => asset.RemovedPositionIds).ToHashSet();
         var confirmed = confirmation.ConfirmedRemovals.IsDefault ? ImmutableArray<int>.Empty : confirmation.ConfirmedRemovals;
         if (confirmed.Length != requiredRemovals.Count || !requiredRemovals.SetEquals(confirmed))
-            return new(ImportApprovalStatus.RemovalConfirmationRequired);
-
-        var status = CheckCurrent(plan, currentEvidence, currentReferences, cancellationToken);
-        return new(status, status == ImportApprovalStatus.Approved ? new ImportApproval(plan) : null);
+            return ImportApprovalStatus.RemovalConfirmationRequired;
+        return ImportApprovalStatus.Approved;
     }
 
     public ImportApprovalStatus ValidateApproval(ImportApproval approval, PositionReconstructionEvidence currentEvidence,
@@ -117,12 +148,13 @@ public sealed class ImportService(WalletImportSnapshotReader wallet, MarketQuote
     }
 
     private ImportApprovalStatus CheckCurrent(ImportPlan plan, PositionReconstructionEvidence evidence,
-        IReadOnlyDictionary<int, BinanceMovementReference>? references, CancellationToken token)
+        IReadOnlyDictionary<int, BinanceMovementReference>? references, CancellationToken token,
+        WalletImportSnapshot? lockedSnapshot = null)
     {
         token.ThrowIfCancellationRequested();
         if (plan.EvidenceDigest != Freeze(evidence, references, token).Digest)
             return ImportApprovalStatus.EvidenceChanged;
-        if (plan.WalletRevision != wallet.Read(token).Revision)
+        if (plan.WalletRevision != (lockedSnapshot ?? wallet.Read(token)).Revision)
             return ImportApprovalStatus.WalletChanged;
 
         var selected = plan.Assets.Where(asset => asset.Selected && asset.Action != ImportAction.Remove).ToArray();

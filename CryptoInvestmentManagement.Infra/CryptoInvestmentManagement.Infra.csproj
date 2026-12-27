@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />
+    <InternalsVisibleTo Include="CryptoInvestmentManagement.Services" />
   </ItemGroup>
 
   <ItemGroup>

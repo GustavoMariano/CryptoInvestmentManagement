@@ -1,4 +1,5 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Infra.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,6 +34,18 @@ public sealed class CoinORM(WalletDatabase wallet)
         using var access = wallet.AcquireAccess();
         using var context = wallet.CreateContext();
         return (context.Coins.AsNoTracking().OrderBy(position => position.Id).ToList(), wallet.ReadRevision(access));
+    }
+
+    internal (IReadOnlyList<Coin> Positions, WalletRevision Revision, IReadOnlyList<AssetQuoteSettings> Quotes) ReadPortfolioState()
+    {
+        using var access = wallet.AcquireAccess();
+        return wallet.WithFeatures(write: false, (connection, transaction, layout) =>
+        {
+            var positions = WalletSchema.ReadPositions(connection, transaction, layout)
+                .Select(row => new Coin(row.Id, row.Symbol, row.Quantity, row.AmountInvested, row.TargetProfitPrice)).ToList();
+            return ((IReadOnlyList<Coin>)positions.AsReadOnly(), wallet.ReadRevision(access),
+                (IReadOnlyList<AssetQuoteSettings>)WalletImportSchema.ReadQuotes(connection, transaction));
+        });
     }
 
     public bool IsCurrent(WalletRevision revision)

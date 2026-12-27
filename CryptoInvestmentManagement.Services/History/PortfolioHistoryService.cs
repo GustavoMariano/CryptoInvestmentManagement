@@ -56,7 +56,7 @@ public sealed class PortfolioHistoryService(HistoryStore store, LocalSettingsSto
         var positions = summary.Positions.Select(position =>
         {
             var quote = portfolio.Market.ForSymbol(position.Symbol);
-            var price = position.UnitPriceUsd.HasValue ? quote.Price : null;
+            var price = position.UnitPriceUsd.HasValue ? quote.PriceUsd : null;
             var ambiguous = quote.Error == MarketError.Ambiguous;
             var state = price is null ? (ambiguous ? HistoryQuoteState.Ambiguous : HistoryQuoteState.Unavailable)
                 : quote.Availability switch
@@ -65,9 +65,10 @@ public sealed class PortfolioHistoryService(HistoryStore store, LocalSettingsSto
                     QuoteAvailability.Stale => HistoryQuoteState.Stale,
                     _ => HistoryQuoteState.Cached
                 };
-            return new HistoricalPosition(position.Id, position.Symbol!, price?.Pair, position.Quantity, position.AmountInvested,
-                position.AveragePurchaseValue, price?.Price, position.CurrentValue, position.UnrealizedProfit,
-                position.ReturnPercentage, state, price?.RetrievedAtUtc, ambiguous);
+            return new HistoricalPosition(position.Id, position.Symbol!, price.HasValue ? quote.Price?.Pair : null,
+                position.Quantity, position.AmountInvested, position.AveragePurchaseValue, price, position.CurrentValue,
+                position.UnrealizedProfit, position.ReturnPercentage, state, price.HasValue ? quote.QuotedAtUtc : null, ambiguous)
+            { ManualQuoteSource = price.HasValue ? quote.ManualQuote?.Source : null };
         }).ToArray();
         var capture = new HistorySnapshot(new HistorySummary(DateOnly.FromDateTime(local.DateTime), evaluated, (int)local.Offset.TotalMinutes,
             summary.TotalInvested, summary.CurrentValue, summary.TotalProfit, summary.ReturnPercentage, summary.ValuedSubtotal,
