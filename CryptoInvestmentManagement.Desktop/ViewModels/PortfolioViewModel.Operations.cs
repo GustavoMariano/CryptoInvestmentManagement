@@ -84,12 +84,15 @@ public sealed partial class PortfolioViewModel
 
         if (_snapshot is null || !HasPositions)
         {
+            var localOnly = _importReloadPending;
             SetLoading(true);
             try
             {
                 await ReloadLocalAsync();
                 if (!_stop.IsCancellationRequested)
                     ShowNotice(null);
+                if (localOnly)
+                    return;
             }
             catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
             catch (Exception error)
@@ -178,7 +181,7 @@ public sealed partial class PortfolioViewModel
     private static QuoteStatus CachedQuote(MarketSnapshot market, IReadOnlyDictionary<string, QuoteStatus> catalog, string? symbol)
     {
         var current = market.ForSymbol(symbol);
-        if (current.Availability == QuoteAvailability.Fresh || current.Error == MarketError.Ambiguous)
+        if (!market.CanUseApiFeatures(symbol) || current.Availability == QuoteAvailability.Fresh || current.Error == MarketError.Ambiguous)
             return current;
         return MarketPrice.NormalizeSymbol(symbol) is { } key && catalog.TryGetValue(key, out var quote) ? quote : current;
     }
@@ -190,5 +193,7 @@ public sealed partial class PortfolioViewModel
         DeletePositionCommand.NotifyCanExecuteChanged();
         ExportCommand.NotifyCanExecuteChanged();
         RefreshCommand.NotifyCanExecuteChanged();
+        ImportBinanceCommand.NotifyCanExecuteChanged();
+        EditManualQuoteCommand.NotifyCanExecuteChanged();
     }
 }

@@ -6,7 +6,8 @@ using CryptoInvestmentManagement.Services.MarketData;
 
 namespace CryptoInvestmentManagement.Desktop.ViewModels;
 
-public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote, LocalizationSource localization) : ObservableObject
+public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote, LocalizationSource localization,
+    bool isManualOnly = false) : ObservableObject
 {
     public int Id => valuation.Id;
     public string Symbol => valuation.Symbol ?? string.Empty;
@@ -21,12 +22,16 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
     public decimal? AssetWeightPercentage => valuation.AssetWeightPercentage;
     public decimal? TargetProfitPrice => valuation.TargetProfitPrice == 0m ? null : valuation.TargetProfitPrice;
     public QuoteAvailability QuoteAvailability => quote.Availability;
-    public DateTimeOffset? QuoteTime => quote.Price?.RetrievedAtUtc;
+    public bool IsManualOnly => isManualOnly;
+    public DateTimeOffset? QuoteTime => quote.QuotedAtUtc;
 
     public string QuoteText
     {
         get
         {
+            if (IsManualOnly)
+                return quote.ManualQuote is not null ? localization["ImportModeManualOnly"]
+                    : $"{localization["ImportModeManualOnly"]} · {localization["PortfolioQuoteUnavailable"]}";
             var availability = quote.Availability switch
             {
                 QuoteAvailability.Fresh => "PortfolioQuoteFresh",
@@ -47,7 +52,8 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
     }
 
     public string QuoteTooltip => QuoteTime is DateTimeOffset time
-        ? $"{QuoteText} · {LatestQuote(localization, time)}"
+        ? $"{QuoteText} · {LatestQuote(localization, time)}" +
+          (quote.ManualQuote is { } manual ? $" · {manual.Source}" : "")
         : QuoteText;
 
     internal static string LatestQuote(LocalizationSource localization, DateTimeOffset time) =>

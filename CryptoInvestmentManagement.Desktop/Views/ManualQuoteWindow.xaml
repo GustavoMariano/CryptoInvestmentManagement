@@ -1,0 +1,43 @@
+<Window x:Class="CryptoInvestmentManagement.Desktop.Views.ManualQuoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
+        xmlns:controls="clr-namespace:CryptoInvestmentManagement.Desktop.Controls"
+        Title="{Binding [ManualTitle], Source={x:Static loc:LocalizationSource.Shared}}"
+        Width="650" MaxHeight="640" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource ApplicationFontFamily}" Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.AutomationId="ManualQuoteDialog">
+    <Window.Resources><BooleanToVisibilityConverter x:Key="Visible"/></Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24" IsEnabled="{Binding IsIdle}">
+            <TextBlock Style="{StaticResource LabelText}" FontSize="23" Text="{Binding Symbol}" AutomationProperties.HeadingLevel="Level1"/>
+            <TextBlock Style="{StaticResource SecondaryText}" Margin="0,4,0,10"><Run Text="{Binding CurrentMode, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Support, Mode=OneWay}"/></TextBlock>
+            <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding ManualAvailability}" Margin="0,0,0,8"/>
+            <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap">
+                <Run Text="{Binding [ManualAffected], Mode=OneWay, Source={x:Static loc:LocalizationSource.Shared}}"/>
+                <Run Text="{Binding PositionIds, Mode=OneWay}"/>
+            </TextBlock>
+            <TextBlock Style="{StaticResource LabelText}" Margin="0,13,0,3" Text="{Binding [ManualPrice], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBox Style="{StaticResource TextInput}" controls:DecimalField.Normalize="True" Text="{Binding Price, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="{Binding [ManualPrice], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBlock Style="{StaticResource LabelText}" Margin="0,9,0,3" Text="{Binding [ManualDate], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBox Style="{StaticResource TextInput}" Text="{Binding QuotedAt, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="{Binding [ManualDate], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBlock Style="{StaticResource LabelText}" Margin="0,9,0,3" Text="{Binding [ImportSource], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBox Style="{StaticResource TextInput}" MaxLength="512" Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="{Binding [ImportSource], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <CheckBox Margin="0,14,0,5" IsChecked="{Binding Authorized}" Content="{Binding [ManualAuthorize], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel Margin="0,12,0,0" HorizontalAlignment="Right">
+                <Button Margin="0,0,8,0" Style="{StaticResource SecondaryButton}" Command="{Binding ReactivateCommand}"
+                        Visibility="{Binding CanReactivate, Converter={StaticResource Visible}}" Content="{Binding [ManualReactivate], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                <Button Margin="0,0,8,0" Style="{StaticResource SecondaryButton}" Command="{Binding ClearCommand}"
+                        Visibility="{Binding CanClear, Converter={StaticResource Visible}}"
+                        Content="{Binding [ManualClear], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                <Button Margin="0,0,8,0" Style="{StaticResource SecondaryButton}" IsCancel="True"
+                        Content="{Binding [Close], Source={x:Static loc:LocalizationSource.Shared}}"/>
+                <Button Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}"
+                        Content="{Binding [ManualSave], Source={x:Static loc:LocalizationSource.Shared}}"/>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

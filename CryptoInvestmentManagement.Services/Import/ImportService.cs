@@ -43,8 +43,18 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
                     spot.Add(movement.Asset);
             }
         }
+        var evidenceRows = ImmutableArray.CreateBuilder<ImportEvidenceRecord>(grouping.Records.Count);
+        foreach (var group in grouping.Groups)
+        {
+            foreach (var record in group.Records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                evidenceRows.Add(new(record.Source.RecordNumber, record.Source.StartLine, group.Records[0].Source.RecordNumber,
+                    record.Source.Movement?.Asset, record.Operation, group.Status, group.Issues));
+            }
+        }
         return new PreparedImport(new(sha256, "Spot", interval.TimeZone.Id, interval.IntervalStart, interval.IntervalEnd, interval.Coverage),
-            frozen.Digest, reconstructed, observed.ToImmutable(), spot.ToImmutable());
+            frozen.Digest, reconstructed, observed.ToImmutable(), spot.ToImmutable(), evidenceRows.ToImmutable());
     }
 
     public ImportPlan Preview(PreparedImport prepared, IReadOnlyDictionary<string, ImportAssetSelection>? choices = null,

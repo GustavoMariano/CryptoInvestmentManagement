@@ -40,20 +40,26 @@ public sealed record ImportAssetPlan(string Asset, ImportAction Action, bool Sel
 public sealed record ImportSourceIdentity(string Sha256, string AccountScope, string TimeZoneId,
     DateTimeOffset IntervalStart, DateTimeOffset IntervalEnd, BinanceCsvCoverage Coverage);
 
+public sealed record ImportEvidenceRecord(int Record, int Line, int GroupRecord, string? Asset,
+    BinanceOperation Operation, BinanceGroupStatus GroupStatus, BinanceGroupIssue GroupIssues);
+
 public sealed class PreparedImport
 {
     internal PreparedImport(ImportSourceIdentity source, string evidenceDigest, PositionReconstructionResult reconstruction,
-        ImmutableHashSet<string> observedAssets, ImmutableHashSet<string> observedSpotAssets)
+        ImmutableHashSet<string> observedAssets, ImmutableHashSet<string> observedSpotAssets,
+        ImmutableArray<ImportEvidenceRecord> evidenceRecords)
     {
         Source = source;
         EvidenceDigest = evidenceDigest;
         Reconstruction = reconstruction;
         ObservedAssets = observedAssets;
         ObservedSpotAssets = observedSpotAssets;
+        EvidenceRecords = evidenceRecords;
     }
 
     public ImportSourceIdentity Source { get; }
     public string EvidenceDigest { get; }
+    public ImmutableArray<ImportEvidenceRecord> EvidenceRecords { get; }
     internal PositionReconstructionResult Reconstruction { get; }
     internal ImmutableHashSet<string> ObservedAssets { get; }
     internal ImmutableHashSet<string> ObservedSpotAssets { get; }

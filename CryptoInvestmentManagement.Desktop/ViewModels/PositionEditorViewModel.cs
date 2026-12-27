@@ -34,7 +34,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
     private string? _targetError;
     private PositionEntryMode _mode;
     private QuoteStatus _quote = QuoteStatus.Unavailable;
-    private MarketPrice? _usableQuote;
+    private decimal? _usableQuote;
     private EntryAmounts? _lastValidAmounts;
     private Coin? _draft;
     private bool _symbolEdited;
@@ -153,7 +153,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
                 return _localization["UnavailableValue"];
 
             var space = _culture.Name == LocalSettings.BrazilianPortugueseLanguage ? " " : "";
-            return _localization["UsdSymbol"] + space + Format(price.Price);
+            return _localization["UsdSymbol"] + space + Format(price);
         }
     }
 
@@ -161,16 +161,17 @@ public sealed partial class PositionEditorViewModel : ObservableObject
     {
         get
         {
-            if (_usableQuote is not { } price)
+            if (_usableQuote is null || _quote.QuotedAtUtc is not { } date)
                 return _localization[_quote.Error == MarketError.Ambiguous ? "PositionEditorQuoteAmbiguous" : "PositionEditorQuoteMissing"];
 
             var status = _localization[_quote.Availability switch
             {
                 QuoteAvailability.Fresh => "PositionEditorQuoteFresh",
                 QuoteAvailability.Stale => "PositionEditorQuoteStale",
+                QuoteAvailability.Manual => "ImportModeManualOnly",
                 _ => "PositionEditorQuoteCached"
             }];
-            return string.Format(_culture, _localization["PositionEditorQuoteTime"], status, price.RetrievedAtUtc.ToLocalTime());
+            return string.Format(_culture, _localization["PositionEditorQuoteTime"], status, date.ToLocalTime());
         }
     }
 
@@ -180,7 +181,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
     private void UseQuote()
     {
         if (CanUseQuote && _usableQuote is { } price)
-            AverageText = Format(price.Price);
+            AverageText = Format(price);
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
@@ -207,8 +208,8 @@ public sealed partial class PositionEditorViewModel : ObservableObject
     {
         var normalized = MarketPrice.NormalizeSymbol(SymbolText);
         _quote = normalized is null ? QuoteStatus.Unavailable : _quoteForSymbol(normalized);
-        _usableQuote = _quote is { Error: not MarketError.Ambiguous, Availability: not QuoteAvailability.Unavailable, Price.Price: > 0m }
-            ? _quote.Price : null;
+        _usableQuote = _quote is { Error: not MarketError.Ambiguous, Availability: not QuoteAvailability.Unavailable, PriceUsd: > 0m }
+            ? _quote.PriceUsd : null;
         OnPropertyChanged(nameof(QuoteValue));
         OnPropertyChanged(nameof(QuoteDetails));
         OnPropertyChanged(nameof(CanUseQuote));
