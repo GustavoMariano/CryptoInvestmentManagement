@@ -1,0 +1,28 @@
+using CryptoInvestmentManagement.Domain.Finance;
+
+namespace CryptoInvestmentManagement.Domain.Import;
+
+public static class InventoryArithmetic
+{
+    public static decimal? AddExact(decimal left, decimal right) =>
+        DecimalPrecision.SubtractExact(left, -right);
+
+    public static decimal? RemainingCapital(decimal capital, decimal before, decimal remaining)
+    {
+        if (capital < 0m || before <= 0m || remaining < 0m || remaining > before)
+            return null;
+        if (remaining == 0m || capital == 0m)
+            return 0m;
+        if (remaining == before)
+            return capital;
+        var result = DecimalPrecision.MultiplyDivide(capital, remaining, before);
+        // Both parts of a positive basis must be representable after a partial debit.
+        return result is > 0m && result < capital && AddExact(capital, -result.Value) is > 0m ? result : null;
+    }
+
+    public static decimal? Proportion(decimal value, decimal part, decimal total) =>
+        value >= 0m && total > 0m && part >= 0m && part <= total ? DecimalPrecision.MultiplyDivide(value, part, total) : null;
+
+    public static decimal? Average(decimal capital, decimal quantity) =>
+        quantity > 0m && capital == 0m ? 0m : FinancialArithmetic.DividePositive(capital, quantity);
+}
