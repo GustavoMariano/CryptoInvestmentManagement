@@ -32,9 +32,9 @@ internal sealed class PocRunner(string runsRoot)
 {
     public static readonly IReadOnlyList<string> CheckNames =
     [
-        "SQLite native and wallet v7", "SQLite rollback, locks and atomic files", "EF Core CRUD and exact decimals",
+        "SQLite native and wallet v8", "SQLite rollback, locks and atomic files", "EF Core CRUD and exact decimals",
         "Settings, concurrency and JSON log", "Binance Spot and offline cache", "Portfolio and seven simulators",
-        "Nine goal types and history gaps", "XLSX and CSV", "WAL backup and SQLite v7 restore",
+        "Nine goal types and history gaps", "XLSX and CSV", "WAL backup and SQLite v8 restore",
         "Binance import, manual quotes and portable v5 backup"
     ];
 

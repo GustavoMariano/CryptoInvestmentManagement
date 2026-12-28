@@ -6,7 +6,7 @@ namespace CryptoInvestmentManagement.Services.Import;
 public sealed partial class PositionReconstructor
 {
     private static void Apply(GroupWork item, PositionReconstructionEvidence evidence,
-        Dictionary<InventoryKey, Ledger> ledgers, bool export, CancellationToken token)
+        Dictionary<InventoryKey, Ledger> ledgers, Dictionary<InventoryKey, Ledger> earn, bool export, CancellationToken token)
     {
         var historical = evidence.Operations?.GetValueOrDefault(item.RecordNumbers[0]);
         WalletMovement? received = null;
@@ -36,9 +36,30 @@ public sealed partial class PositionReconstructor
         bool carry = transfer || migration;
         bool accountPending = item.Group.Issues.HasFlag(BinanceGroupIssue.AccountPending) ||
             item.Keys.Any(key => key.Account != "Spot");
-        if ((accountPending && !transfer) || operation is BinanceOperation.EarnPrincipal or BinanceOperation.EarnYield)
+        if (export && operation == BinanceOperation.EarnPrincipal && (received ?? spent) is { Account: "Spot" } earnLeg)
+        {
+            ApplyEarnPrincipal(item, earnLeg, ledgers[Key(earnLeg)], earn);
+            return;
+        }
+        bool earnYield = export && operation == BinanceOperation.EarnYield && received?.Account == "Spot";
+        if ((accountPending && !transfer && !earnYield) ||
+            operation == BinanceOperation.EarnPrincipal || operation == BinanceOperation.EarnYield && !earnYield)
         {
             Block(item, ledgers, AccountPending, token);
+            return;
+        }
+        if (export && operation == BinanceOperation.InvalidRecord && fees.Count == 1 &&
+            fees[0].Source.Movement is { Change: < 0m } loneFee)
+        {
+            if (ledgers.TryGetValue(Key(loneFee), out var ledger))
+            {
+                var after = Debit(ledger, -loneFee.Change, export);
+                TrackDebit(ledger, ledger.Quantity, -loneFee.Change);
+                ledger.Quantity = after.Quantity;
+                ledger.Capital = after.Capital;
+                ledger.Issues |= after.Issues;
+                ledger.Sources.Add(item.CreateSource());
+            }
             return;
         }
         if (operation is BinanceOperation.Unknown or BinanceOperation.InvalidRecord or BinanceOperation.Fee or BinanceOperation.Futures)
@@ -46,48 +67,66 @@ public sealed partial class PositionReconstructor
             Block(item, ledgers, UnsupportedOperation, token);
             return;
         }
-        if (operation == BinanceOperation.AssetRecovery)
+        if (operation == BinanceOperation.AssetRecovery && (!export || received is not null))
         {
             Block(item, ledgers, HistoricalCostUnknown, token);
             return;
         }
 
-        var issues = accountPending ? AccountPending : None;
+        var issues = accountPending && !earnYield ? AccountPending : None;
         bool sale = operation is BinanceOperation.Sold or BinanceOperation.Revenue;
         bool external = false;
         if (operation is (BinanceOperation.P2P or BinanceOperation.FiatPurchase) && (received is null || spent is null))
         {
-            if (!Proven(historical?.ExternalSettlement) || operation == BinanceOperation.FiatPurchase && received is null)
+            if (!(export && received is not null && historical?.Principal is not null) &&
+                (!Proven(historical?.ExternalSettlement) || operation == BinanceOperation.FiatPurchase && received is null))
                 issues |= SettlementUnproven;
-            else
-                item.LocalSources.Add(historical!.ExternalSettlement!);
+            else if (historical?.ExternalSettlement is { } settlement)
+                item.LocalSources.Add(settlement);
             external = true;
         }
         if (operation == BinanceOperation.P2P)
         {
             var side = external ? received is null ? HistoricalTradeSide.Sale : HistoricalTradeSide.Purchase
                 : spent?.Asset == "USD" ? HistoricalTradeSide.Purchase
-                : received?.Asset == "USD" ? HistoricalTradeSide.Sale : historical?.P2PSide;
+                : received?.Asset == "USD" ? HistoricalTradeSide.Sale
+                : export && spent?.Asset == "BRL" ? HistoricalTradeSide.Purchase
+                : export && received?.Asset == "BRL" ? HistoricalTradeSide.Sale : historical?.P2PSide;
             if (side is not (HistoricalTradeSide.Purchase or HistoricalTradeSide.Sale) ||
                 historical?.P2PSide is { } declaredSide && declaredSide != side)
                 issues |= SettlementUnproven;
             sale = side == HistoricalTradeSide.Sale;
+            if (export && sale && !issues.HasFlag(SettlementUnproven) && spent is { Account: "Spot" })
+            {
+                var seller = ledgers[Key(spent)];
+                seller.P2PSoldQuantity = seller.P2PSoldQuantity is decimal previous
+                    ? InventoryArithmetic.AddExact(previous, -spent.Change) : null;
+            }
         }
 
         bool purchase = !sale && operation is (BinanceOperation.Buy or BinanceOperation.Spend or
             BinanceOperation.Convert or BinanceOperation.FiatPurchase or BinanceOperation.P2P);
         decimal? creditBasis = null;
+        (decimal? Known, decimal? Unpriced) transferred = (null, null);
+        bool estimated = historical?.Principal?.Estimated == true;
         if (carry)
         {
             bool continuity = Proven(historical?.Continuity);
             if (continuity)
                 item.LocalSources.Add(historical!.Continuity!);
             if (received is null || spent is null ||
-                (transfer ? !continuity && item.Group.Evidence != BinanceGroupEvidence.VerifiedReference
+                (transfer ? !continuity && item.Group.Evidence != BinanceGroupEvidence.VerifiedReference &&
+                    !(export && item.Group.Evidence == BinanceGroupEvidence.CompatibleLegs)
                     : !continuity || item.Group.Evidence != BinanceGroupEvidence.VerifiedReference))
                 issues |= ContinuityUnproven;
         }
-        else if (!issues.HasFlag(SettlementUnproven) &&
+        else if (earnYield || export && operation == BinanceOperation.Reward)
+        {
+            // A named remuneration has no new cash contributed to the wallet's invested capital.
+            creditBasis = 0m;
+            item.LocalSources.Add(new("Exchange remuneration without an acquisition payment"));
+        }
+        else if (received is not null && !issues.HasFlag(SettlementUnproven) &&
             (purchase || sale || operation is BinanceOperation.Deposit or BinanceOperation.Reward or BinanceOperation.FiatWithdrawal))
         {
             decimal? directUsd = operation is BinanceOperation.Deposit or BinanceOperation.Reward
@@ -132,11 +171,13 @@ public sealed partial class PositionReconstructor
             }
             if (purchase && !issues.HasFlag(SettlementUnproven))
             {
-                var usd = HistoricalValue(evidence.Fees?.GetValueOrDefault(fee.Source.RecordNumber),
+                var feeEvidence = evidence.Fees?.GetValueOrDefault(fee.Source.RecordNumber);
+                estimated |= feeEvidence?.Estimated == true;
+                var usd = HistoricalValue(feeEvidence,
                     leg.Asset == "USD" ? quantity : null, allowZero: false, item, FeeValueUnknown, ref issues);
                 if (creditBasis is decimal basis && usd is decimal feeUsd)
                 {
-                    creditBasis = InventoryArithmetic.AddExact(basis, feeUsd);
+                    creditBasis = AddBasis(basis, feeUsd, export);
                     if (creditBasis is null)
                         issues |= PrecisionLimit;
                 }
@@ -148,10 +189,14 @@ public sealed partial class PositionReconstructor
         if (carry && received is not null && spent is not null && !issues.HasFlag(ContinuityUnproven))
         {
             var origin = ledgers[Key(spent)];
-            if (origin.Capital is decimal before && origin.Quantity is decimal quantity && quantity >= debits[Key(spent)])
+            estimated |= origin.Estimated;
+            if (export)
+                transferred = MovedBasis(origin, -spent.Change);
+            if (origin.Capital is decimal before && origin.Quantity is decimal quantity &&
+                debits.TryGetValue(Key(spent), out var debit) && quantity >= debit)
             {
-                var moved = Debit(origin, -spent.Change);
-                creditBasis = moved.Capital is decimal remainder ? InventoryArithmetic.AddExact(before, -remainder) : null;
+                var moved = Debit(origin, -spent.Change, export);
+                creditBasis = moved.Capital is decimal remainder ? AddBasis(before, -remainder, export) : null;
                 if (creditBasis is null)
                     issues |= PrecisionLimit;
             }
@@ -171,9 +216,13 @@ public sealed partial class PositionReconstructor
             token.ThrowIfCancellationRequested();
             var ledger = ledgers[key];
             debitInventoryPending |= (ledger.Issues & ~AccountPending) != None;
-            var updated = Debit(ledger, debit);
+            var updated = Debit(ledger, debit, export);
+            if (export)
+                TrackDebit(ledger, ledger.Quantity, debit);
             ledger.Quantity = updated.Quantity;
             ledger.Capital = updated.Capital;
+            if (updated.Quantity == 0m)
+                ledger.Estimated = false;
             ledger.Issues |= updated.Issues;
             debitInventoryPending |= updated.Quantity is null || updated.Capital is null;
         }
@@ -187,12 +236,23 @@ public sealed partial class PositionReconstructor
             decimal? capital = null;
             if (qty.HasValue && ledger.Capital is decimal previousCapital && creditBasis is decimal incoming)
             {
-                capital = InventoryArithmetic.AddExact(previousCapital, incoming);
+                capital = AddBasis(previousCapital, incoming, export);
                 if (capital is null)
                     ledger.Issues |= PrecisionLimit;
             }
             ledger.Quantity = qty;
             ledger.Capital = capital;
+            if (export)
+                TrackCredit(ledger, creditBasis ?? transferred.Known ?? 0m,
+                    creditBasis is not null ? 0m : transferred.Unpriced ?? netReceived);
+            ledger.Estimated |= estimated;
+            if (purchase && !issues.HasFlag(SettlementUnproven))
+            {
+                ledger.AcquiredQuantity = ledger.AcquiredQuantity is decimal acquired
+                    ? InventoryArithmetic.AddExact(acquired, netReceived) : null;
+                ledger.HistoricalOutlayUsd = ledger.HistoricalOutlayUsd is decimal outlay && creditBasis is decimal paid
+                    ? AddBasis(outlay, paid, export) : null;
+            }
             creditInventoryPending = qty is null || capital is null;
         }
 
@@ -201,13 +261,85 @@ public sealed partial class PositionReconstructor
         // Missing USD valuation of a proved credit does not change a calculable debit from an existing position.
         var creditIssues = export && !carry && received is not null
             ? issues & (HistoricalCostUnknown | FeeValueUnknown) : None;
-        var source = item.CreateSource();
+        var source = item.CreateSource(issues);
         foreach (var key in item.Keys)
         {
             token.ThrowIfCancellationRequested();
             ledgers[key].Issues |= received is not null && key == Key(received) ? issues : issues & ~creditIssues;
             ledgers[key].Sources.Add(source);
         }
+    }
+
+    private static void ApplyEarnPrincipal(GroupWork item, WalletMovement leg, Ledger spot,
+        Dictionary<InventoryKey, Ledger> earn)
+    {
+        var key = new InventoryKey(leg.Operation.Contains("Flexible", StringComparison.Ordinal)
+            ? "Earn Flexible" : "Earn Locked", leg.Asset);
+        if (!earn.TryGetValue(key, out var pool))
+            earn.Add(key, pool = new Ledger(key) { Quantity = 0m, Capital = 0m, KnownCapital = 0m, Unpriced = 0m });
+
+        var from = leg.Change < 0m ? spot : pool;
+        var to = leg.Change < 0m ? pool : spot;
+        decimal quantity = Math.Abs(leg.Change);
+        // The export can start after an Earn subscription. Only the portion observed in the pool can carry a known basis.
+        var evidencedQuantity = leg.Change > 0m && from.Quantity is decimal available ? Math.Min(available, quantity) : quantity;
+        var leaving = evidencedQuantity == 0m ? (Quantity: (decimal?)0m, Capital: (decimal?)0m, Issues: None)
+            : Debit(from, evidencedQuantity, export: true);
+        var tracked = evidencedQuantity == 0m ? (Known: (decimal?)0m, Unpriced: (decimal?)0m)
+            : MovedBasis(from, evidencedQuantity);
+        if (evidencedQuantity > 0m)
+            TrackDebit(from, from.Quantity, evidencedQuantity);
+        decimal missing = quantity - evidencedQuantity;
+        TrackCredit(to, tracked.Known ?? 0m,
+            InventoryArithmetic.AddCapital(tracked.Unpriced ?? evidencedQuantity, missing) ?? quantity);
+        decimal? basis = missing == 0m && from.Capital is decimal before && leaving.Capital is decimal after
+            ? InventoryArithmetic.AddCapital(before, -after) : null;
+        to.Quantity = to.Quantity is decimal previous ? InventoryArithmetic.AddExact(previous, quantity) : null;
+        to.Capital = to.Capital is decimal saved && basis is decimal moved
+            ? InventoryArithmetic.AddCapital(saved, moved) : null;
+        to.Estimated |= from.Estimated;
+        from.Quantity = leaving.Quantity;
+        from.Capital = leaving.Capital;
+        if (from.Quantity == 0m)
+            from.Estimated = false;
+        spot.Issues |= leaving.Issues;
+        if (spot.Capital is null)
+            spot.Issues |= HistoricalCostUnknown;
+        spot.Sources.Add(item.CreateSource(leaving.Issues | (basis is null ? HistoricalCostUnknown : None)));
+    }
+
+    private static (decimal? Known, decimal? Unpriced) MovedBasis(Ledger ledger, decimal amount)
+    {
+        if (ledger.Quantity is not decimal quantity || quantity <= 0m || amount > quantity)
+            return (null, null);
+        return (ledger.KnownCapital is decimal known ? InventoryArithmetic.Proportion(known, amount, quantity) : null,
+            ledger.Unpriced is decimal unknown ? InventoryArithmetic.Proportion(unknown, amount, quantity) : null);
+    }
+
+    private static void TrackDebit(Ledger ledger, decimal? before, decimal amount)
+    {
+        if (before is not decimal quantity || quantity <= 0m || amount > quantity)
+        {
+            ledger.KnownCapital = null;
+            ledger.Unpriced = null;
+            return;
+        }
+        if (before == amount)
+        {
+            ledger.KnownCapital = 0m;
+            ledger.Unpriced = 0m;
+            return;
+        }
+        ledger.KnownCapital = ledger.KnownCapital is decimal known
+            ? InventoryArithmetic.Proportion(known, quantity - amount, quantity) : null;
+        ledger.Unpriced = ledger.Unpriced is decimal unknown
+            ? InventoryArithmetic.Proportion(unknown, quantity - amount, quantity) : null;
+    }
+
+    private static void TrackCredit(Ledger ledger, decimal basis, decimal unpriced)
+    {
+        ledger.KnownCapital = ledger.KnownCapital is decimal known ? InventoryArithmetic.AddCapital(known, basis) : null;
+        ledger.Unpriced = ledger.Unpriced is decimal quantity ? InventoryArithmetic.AddCapital(quantity, unpriced) : null;
     }
 
     private static decimal? HistoricalValue(HistoricUsdAmount? evidence, decimal? directUsd, bool allowZero,
@@ -230,7 +362,10 @@ public sealed partial class PositionReconstructor
         return directUsd;
     }
 
-    private static (decimal? Quantity, decimal? Capital, ReconstructionIssue Issues) Debit(Ledger ledger, decimal amount)
+    private static decimal? AddBasis(decimal left, decimal right, bool export) =>
+        export ? InventoryArithmetic.AddCapital(left, right) : InventoryArithmetic.AddExact(left, right);
+
+    private static (decimal? Quantity, decimal? Capital, ReconstructionIssue Issues) Debit(Ledger ledger, decimal amount, bool export)
     {
         if (ledger.Quantity is not decimal before)
             return (null, null, None);
@@ -243,7 +378,7 @@ public sealed partial class PositionReconstructor
             return (0m, 0m, None);
         if (ledger.Capital is not decimal capital)
             return (remaining, null, None);
-        var basis = InventoryArithmetic.RemainingCapital(capital, before, remaining.Value);
+        var basis = InventoryArithmetic.RemainingCapital(capital, before, remaining.Value, roundCapital: export);
         return (remaining, basis, basis is null ? PrecisionLimit : None);
     }
 }

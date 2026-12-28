@@ -9,7 +9,7 @@ public static class PortfolioCalculator
     public static PortfolioSummary Calculate(IEnumerable<(Coin Position, decimal? UnitPriceUsd)> inputs) =>
         Consolidate(inputs.Select(input => ValuePosition(input.Position.Id, input.Position.Symbol,
             input.Position.Quantity, input.Position.AmountInvested, input.Position.TargetProfitPrice, input.UnitPriceUsd,
-            input.Position.AveragePurchaseValue, hypothetical: false)));
+            input.Position.AveragePurchaseValue, hypothetical: false) with { Acquisition = input.Position.Acquisition }));
 
     internal static PositionValuation ValueScenario(int id, string? symbol, decimal quantity, decimal? investedUsd, decimal? unitPriceUsd) =>
         ValuePosition(id, symbol, quantity, investedUsd, 0m, unitPriceUsd,

@@ -428,6 +428,11 @@
                             </DataTemplate>
                          </DataGridTemplateColumn.CellTemplate>
                      </DataGridTemplateColumn>
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionAcquired], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="AcquiredQuantity" Width="112" NumberKind="Quantity" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionSold], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="SoldQuantity" Width="112" NumberKind="Quantity" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionOutlay], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="HistoricalOutlay" Width="124" NumberKind="Usd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionKnownCostSubtotal], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="KnownRemainingUsd" Width="150" NumberKind="Usd" />
+                      <DataGridTextColumn Header="{Binding [PositionCostQuality], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding CostStatus}" Width="120" ElementStyle="{StaticResource TableText}" />
                  </DataGrid.Columns>
             </DataGrid>
 

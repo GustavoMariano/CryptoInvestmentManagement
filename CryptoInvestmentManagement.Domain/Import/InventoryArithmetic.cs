@@ -9,7 +9,12 @@ public static class InventoryArithmetic
 
     public static decimal? SumExact(IEnumerable<decimal> amounts) => DecimalPrecision.Sum(amounts, requireExact: true);
 
-    public static decimal? RemainingCapital(decimal capital, decimal before, decimal remaining)
+    public static decimal? Value(decimal quantity, decimal unitPrice) =>
+        FinancialArithmetic.MultiplyPositive(quantity, unitPrice);
+
+    public static decimal? AddCapital(decimal left, decimal right) => DecimalPrecision.Sum([left, right]);
+
+    public static decimal? RemainingCapital(decimal capital, decimal before, decimal remaining, bool roundCapital = false)
     {
         if (capital < 0m || before <= 0m || remaining < 0m || remaining > before)
             return null;
@@ -19,7 +24,8 @@ public static class InventoryArithmetic
             return capital;
         var result = DecimalPrecision.MultiplyDivide(capital, remaining, before);
         // Both parts of a positive basis must be representable after a partial debit.
-        return result is > 0m && result < capital && AddExact(capital, -result.Value) is > 0m ? result : null;
+        return result is > 0m && result < capital &&
+            (roundCapital ? AddCapital(capital, -result.Value) : AddExact(capital, -result.Value)) is > 0m ? result : null;
     }
 
     public static decimal? Proportion(decimal value, decimal part, decimal total) =>

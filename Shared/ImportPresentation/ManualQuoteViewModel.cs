@@ -14,6 +14,7 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
     private readonly int[] _ids;
     private readonly CancellationToken _stop;
     private readonly AssetQuoteMode _mode;
+    private readonly bool _hasManualQuote;
     private readonly LocalMarketSupport _support;
 
     private readonly Func<Func<AssetQuoteSettings>, Task<AssetQuoteSettings>> _run;
@@ -26,7 +27,9 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
         _texts = texts;
         Symbol = symbol;
         _ids = ids.Order().ToArray();
-        _mode = settings?.Mode ?? AssetQuoteMode.Automatic;
+        _hasManualQuote = settings is { Mode: AssetQuoteMode.ManualOnly, ManualQuote: not null };
+        _mode = _hasManualQuote || support.Availability == MarketSupport.Unsupported
+            ? AssetQuoteMode.ManualOnly : AssetQuoteMode.Automatic;
         _support = support;
         _stop = stop;
         _run = run ?? (change => Task.Run(change, _stop));
@@ -46,8 +49,8 @@ public sealed partial class ManualQuoteViewModel : ObservableObject
     public string CurrentMode => _texts[_mode == AssetQuoteMode.ManualOnly ? "ImportModeManualOnly" : "ImportModeAutomaticAllowed"];
     public string Support => _texts[$"ImportSupport{_support.Availability}"];
     public string ManualAvailability { get; }
-    public bool CanReactivate => _mode == AssetQuoteMode.ManualOnly && _support.Availability == MarketSupport.Supported;
-    public bool CanClear => _mode == AssetQuoteMode.ManualOnly;
+    public bool CanReactivate => _hasManualQuote && _support.Availability == MarketSupport.Supported;
+    public bool CanClear => _hasManualQuote;
     public bool IsIdle => !IsBusy;
 
     [ObservableProperty] public partial string Price { get; set; } = "";

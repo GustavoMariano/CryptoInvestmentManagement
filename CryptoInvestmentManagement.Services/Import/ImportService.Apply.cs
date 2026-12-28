@@ -10,7 +10,7 @@ namespace CryptoInvestmentManagement.Services.Import;
 public enum ImportCommitStatus { Applied, Rejected, Cancelled, FailedBeforeCommit, CommittedReloadFailed, NoChanges }
 
 public sealed record ImportOutcomeCounts(int Added, int Updated, int Removed, int Consolidated, int Preserved,
-    int UnknownCost, int UnknownQuantity);
+    int UnknownCost, int UnknownQuantity, int EstimatedCost = 0);
 
 public sealed record ImportCommitResult(ImportCommitStatus Status, ImmutableArray<AppliedImportAsset> Assets = default,
     string? BackupPath = null, PortfolioSnapshot? Portfolio = null, ImportApprovalStatus? Rejection = null,
@@ -62,7 +62,8 @@ public sealed partial class ImportService
             plan.Assets.Count(asset => observed.Contains(asset.Asset) &&
                 asset.Reconstructed.Quantity is > 0m && asset.Reconstructed.CapitalUsd is null),
             plan.Assets.Count(asset => observed.Contains(asset.Asset) &&
-                (asset.Reconstructed.Quantity is null || asset.Issues.HasFlag(ImportPlanIssue.ReconstructionPending))));
+                (asset.Reconstructed.Quantity is null || asset.Issues.HasFlag(ImportPlanIssue.ReconstructionPending))),
+            prepared.Reconstruction.Assets.Count(asset => asset.Quantity is > 0m && asset.CapitalUsd is > 0m && asset.HasEstimatedCost));
     }
 
     public ImportCommitResult Apply(ImportApproval approval, CancellationToken cancellationToken = default) =>
@@ -139,7 +140,7 @@ public sealed partial class ImportService
             .Select(goal => new ImportGoalMove(goal.Goal.Id, goal.Goal.Definition.PositionId!.Value, goal.ProposedPositionId!.Value))
             .ToImmutableArray();
         return new(item.Asset, action, item.SurvivingPositionId, item.RemovedPositionIds, item.After.Quantity,
-            item.After.CapitalUsd, item.QuoteMode == ImportQuoteMode.ManualOnly, moves);
+            item.After.CapitalUsd, moves, item.Acquisition);
     }
 
     private sealed class RejectedApproval(ImportApprovalStatus status) : Exception

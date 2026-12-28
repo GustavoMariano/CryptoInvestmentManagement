@@ -110,6 +110,7 @@
                                                 Style="{StaticResource ChoiceButton}" AutomationId="ToggleAllocation" />
                                     </Grid>
                                     <VerticalStackLayout IsVisible="{Binding Expanded}" Spacing="4">
+                                        <Label Text="{Binding Subtotal}" IsVisible="{Binding IsPartial}" Style="{StaticResource Caption}" />
                                         <Grid x:Name="AllocationLayout" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4" SizeChanged="AllocationSizeChanged">
                                             <charts:PieChart x:Name="AllocationChart" HeightRequest="150" WidthRequest="160"
                                                              HorizontalOptions="Center" LegendPosition="Hidden" TooltipPosition="Hidden"

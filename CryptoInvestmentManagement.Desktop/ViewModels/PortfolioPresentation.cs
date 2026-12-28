@@ -15,6 +15,14 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
     public decimal? UnitPriceUsd => valuation.UnitPriceUsd;
     public decimal? AveragePurchaseValue => valuation.AveragePurchaseValue;
     public decimal? AmountInvested => valuation.AmountInvested;
+    public decimal? AcquiredQuantity => valuation.Acquisition?.AcquiredQuantity;
+    public decimal? SoldQuantity => valuation.Acquisition?.SoldQuantity;
+    public decimal? HistoricalOutlay => valuation.Acquisition?.OutlayUsd;
+    public decimal? KnownRemainingUsd => valuation.Acquisition?.KnownRemainingUsd;
+    public string CostStatus => valuation.Acquisition is null ? string.Empty :
+        localization[!AmountInvested.HasValue ? valuation.Acquisition is { Estimated: true, KnownRemainingUsd: not null }
+                ? "PositionCostPartialEstimated" : "PositionCostUnknown"
+            : valuation.Acquisition.Estimated ? "PositionCostEstimated" : "PositionCostCalculated"];
     public decimal? CurrentValue => valuation.CurrentValue;
     public decimal? UnrealizedProfit => valuation.UnrealizedProfit;
     public decimal? ReturnPercentage => valuation.ReturnPercentage;
@@ -67,6 +75,7 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
     {
         OnPropertyChanged(nameof(QuoteText));
         OnPropertyChanged(nameof(QuoteTooltip));
+        OnPropertyChanged(nameof(CostStatus));
     }
 }
 

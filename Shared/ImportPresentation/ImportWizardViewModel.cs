@@ -63,7 +63,10 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             Line("ImportSummaryAdded", counts.Added), Line("ImportSummaryUpdated", counts.Updated),
             Line("ImportSummaryRemoved", counts.Removed), Line("ImportSummaryConsolidated", counts.Consolidated),
             Line("ImportSummaryPreserved", counts.Preserved), Line("ImportSummaryUnknownCost", counts.UnknownCost),
-            Line("ImportSummaryUnknownQuantity", counts.UnknownQuantity)
+            Line("ImportSummaryUnknownQuantity", counts.UnknownQuantity),
+            .. counts.EstimatedCost > 0
+                ? new[] { Line("ImportSummaryEstimatedCost", counts.EstimatedCost) }
+                : Array.Empty<string>()
         ] : [];
 
     private string Line(string key, int count) => string.Format(_texts.Culture, _texts[key], count);
@@ -88,7 +91,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         {
             PreparedImport source;
             await using (var input = await open().ConfigureAwait(false))
-                source = await _service.PrepareAsync(input, token).ConfigureAwait(false);
+                source = await _service.PrepareMarketExportAsync(input, name, token).ConfigureAwait(false);
             return await _apply(source, token).ConfigureAwait(false);
         }, token);
         if (result.Committed)

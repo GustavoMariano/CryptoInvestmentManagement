@@ -25,8 +25,13 @@ internal sealed partial class MobileServices
     public Task<ImportCommitResult> ApplyImportAsync(ImportApproval approval, CancellationToken token) =>
         RunImportAsync(active => Import.Apply(approval, active), token);
 
-    public Task<ImportCommitResult> ApplyAutomaticImportAsync(PreparedImport source, CancellationToken token) =>
-        RunImportAsync(active => Import.ApplyAutomatically(source, active), token);
+    public async Task<ImportCommitResult> ApplyAutomaticImportAsync(PreparedImport source, CancellationToken token)
+    {
+        var result = await RunImportAsync(active => Import.ApplyAutomatically(source, active), token).ConfigureAwait(false);
+        if (!token.IsCancellationRequested && result.Status is ImportCommitStatus.Applied or ImportCommitStatus.NoChanges)
+            await RefreshAsync(automatic: false, recordHistory: false, caller: token).ConfigureAwait(false);
+        return result;
+    }
 
     private Task<ImportCommitResult> RunImportAsync(Func<CancellationToken, ImportCommitResult> import, CancellationToken token)
     {

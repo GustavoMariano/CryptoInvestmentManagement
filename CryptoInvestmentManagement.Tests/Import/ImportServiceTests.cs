@@ -53,6 +53,111 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
+    public async Task ExportCountsAnIdentifiableP2PSaleWithoutChangingTheRemainingAverage()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("TOKEN", "3", 1, operation: "Transaction Buy"), Row("USD", "-30", 1, operation: "Transaction Spend"),
+            Row("TOKEN", "-1", 2, operation: "P2P Trading"), Row("BRL", "50", 2, operation: "P2P Trading"));
+        var asset = Assert.Single(prepared.Reconstruction.Assets, row => row.Asset == "TOKEN");
+        Assert.Equal(2m, asset.Quantity);
+        Assert.Equal(1m, asset.SoldQuantity);
+        Assert.Equal(30m, asset.HistoricalOutlayUsd);
+        Assert.Equal(20m, asset.CapitalUsd);
+        Assert.Equal(10m, asset.AverageUsd);
+    }
+
+    [Fact]
+    public async Task ExportSeparatesPartialUnknownBasisFromOutlayAndRecoversAfterLiquidation()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("PART", "2", 1, operation: "Transaction Buy"), Row("USD", "-20", 1, operation: "Transaction Spend"),
+            Row("PART", "2", 2), Row("PART", "-1", 3, operation: "Transaction Sold"),
+            Row("USD", "15", 3, operation: "Transaction Revenue"),
+            Row("RESET", "1", 4), Row("RESET", "-1", 5, operation: "Transaction Sold"),
+            Row("USD", "10", 5, operation: "Transaction Revenue"),
+            Row("RESET", "3", 6, operation: "Transaction Buy"), Row("USD", "-30", 6, operation: "Transaction Spend"));
+        var part = Assert.Single(prepared.Reconstruction.Assets, row => row.Asset == "PART");
+        Assert.Equal(3m, part.Quantity);
+        Assert.Equal(2m, part.AcquiredQuantity);
+        Assert.Equal(1m, part.SoldQuantity);
+        Assert.Equal(20m, part.HistoricalOutlayUsd);
+        Assert.Null(part.CapitalUsd);
+        Assert.Equal(15m, part.KnownRemainingUsd);
+        Assert.Equal(1.5m, part.UnpricedQuantity);
+        var reset = Assert.Single(prepared.Reconstruction.Assets, row => row.Asset == "RESET");
+        Assert.Equal(30m, reset.CapitalUsd);
+        Assert.Equal(10m, reset.AverageUsd);
+    }
+
+    [Fact]
+    public async Task ExportPairsUniqueFiatSettlementAcrossSecondsAndDoesNotPairRepeatedNotes()
+    {
+        using var local = new Fixture();
+        const string reference = "Synthetic payment 91000000000000000000000001";
+        const string ambiguous = "Synthetic payment 91000000000000000000000002";
+        var prepared = await PrepareExport(local.Service,
+            Row("USD", "-20", 1, operation: "Buy Crypto With Fiat") + reference,
+            Row("BTC", "2", 7, operation: "Buy Crypto With Fiat") + reference,
+            Row("USD", "-100", 10, operation: "Buy Crypto With Fiat") + ambiguous,
+            Row("ETH", "2", 15, operation: "Buy Crypto With Fiat") + ambiguous,
+            Row("SOL", "2", 17, operation: "Buy Crypto With Fiat") + ambiguous);
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(2m, 20m, 10m), Asset(plan, "BTC").Reconstructed);
+        Assert.Null(Asset(plan, "ETH").Reconstructed.CapitalUsd);
+        Assert.Null(Asset(plan, "SOL").Reconstructed.CapitalUsd);
+    }
+
+    [Fact]
+    public async Task HistoricalEstimateUsesExportClockAndSurvivesBackupAndManualEditing()
+    {
+        using var local = new Fixture();
+        long hour = Start.AddHours(3).ToUnixTimeMilliseconds();
+        var market = local.Network.Service(uri =>
+        {
+            Assert.Equal("/api/v3/klines", uri.AbsolutePath);
+            long window = (hour / 1209600000L) * 1209600000L;
+            Assert.Contains($"startTime={window}", uri.Query);
+            Assert.Contains("symbol=USDTUSD", uri.Query);
+            return Json($"[[{hour},\"1.01\",\"1.01\",\"1.01\",\"1.01\",\"1\",{hour + 3599999}]]");
+        }, out var handler);
+        var service = local.WithMarket(market);
+        using var csv = new MemoryStream(Encoding.UTF8.GetBytes(string.Join('\n', Header,
+            Row("BTC", "2", 1, operation: "Transaction Buy"),
+            Row("USDT", "-20", 1, operation: "Transaction Spend"),
+            Row("BTC", "1", 2, operation: "Transaction Buy"),
+            Row("USDT", "-10", 2, operation: "Transaction Spend"),
+            Row("BTC", "-1", 3, operation: "Transaction Sold"),
+            Row("USD", "15", 3, operation: "Transaction Revenue"))));
+        var prepared = await service.PrepareMarketExportAsync(csv,
+            "Binance-Transaction-History-204501050000(UTC--3)-part1-of1.csv", Token);
+        var asset = Assert.Single(prepared.Reconstruction.Assets, a => a.Asset == "BTC");
+        Assert.True(asset.HasEstimatedCost);
+        Assert.Equal(3m, asset.AcquiredQuantity);
+        Assert.Equal(30.3m, asset.HistoricalOutlayUsd);
+        Assert.Equal(20.2m, asset.CapitalUsd);
+        Assert.Equal(10.1m, asset.AverageUsd);
+        Assert.Single(handler.Requests);
+        Assert.Equal(ImportCommitStatus.Applied, service.ApplyAutomatically(prepared, Token).Status);
+        var saved = Assert.Single(new WalletImportSnapshotReader(local.Wallet.Database).Read(Token).Positions);
+        Assert.Equal(20.2m, saved.CapitalUsd);
+        Assert.True(saved.Acquisition!.Estimated);
+        Assert.Equal(3m, saved.Acquisition.AcquiredQuantity);
+        Assert.Equal(30.3m, saved.Acquisition.OutlayUsd);
+        Assert.Equal(1m, saved.Acquisition.SoldQuantity);
+        Assert.Equal(ImportCommitStatus.NoChanges, service.ApplyAutomatically(prepared, Token).Status);
+        var backup = local.Wallet.PathFor("acquisition-v8.db");
+        local.Wallet.Database.CreateBackup(backup);
+        using var restored = new TemporaryWallet();
+        restored.Database.RestoreBackupToNewWallet(backup);
+        Assert.Equal(saved, Assert.Single(new WalletImportSnapshotReader(restored.Database).Read(Token).Positions));
+        Assert.True(local.Wallet.Service.UpdateCoin(saved.Id, new Coin(saved.Id, "BTC", 2, 21, 0)));
+        Assert.Null(Assert.Single(new WalletImportSnapshotReader(local.Wallet.Database).Read(Token).Positions).Acquisition);
+        Assert.Equal(ImportCommitStatus.Applied, service.ApplyAutomatically(prepared, Token).Status);
+    }
+
+    [Fact]
     public async Task ExportLimitsPendingInventoryToAffectedAssetsAndDoesNotUseUsdtAsUsd()
     {
         using var local = new Fixture();
@@ -156,7 +261,7 @@ public sealed class ImportServiceTests
             Row("ASSET", "-0.4", 3, account: "Earn", operation: "Simple Earn Flexible Redemption"),
             Row("SHORT", "-2", 1, operation: "Withdraw"), Row("SHORT", "3", 4));
         var plan = local.Service.Preview(prepared, cancellationToken: Token);
-        Assert.Equal(new ImportPositionValues(1.4m, null, null), Asset(plan, "ASSET").Reconstructed);
+        Assert.Equal(new ImportPositionValues(1.4m, 14m, 10m), Asset(plan, "ASSET").Reconstructed);
         Assert.Null(Asset(plan, "SHORT").Reconstructed.Quantity);
         Assert.True(Asset(plan, "SHORT").ReconstructionIssues.HasFlag(ReconstructionIssue.NegativeInventory));
     }
@@ -259,7 +364,7 @@ public sealed class ImportServiceTests
         var expired = Asset(service.Preview(prepared, cancellationToken: Token), "ODD");
         Assert.Equal(MarketSupport.Unknown, expired.MarketSupport.Availability);
         Assert.Equal(ImportAction.Add, expired.Action);
-        Assert.Equal(ImportQuoteMode.ManualOnly, expired.QuoteMode);
+        Assert.Equal(ImportQuoteMode.AutomaticAllowed, expired.QuoteMode);
         Assert.Equal(requestCount, handler.Requests.Length);
         Assert.False(File.Exists(local.Network.Path));
     }
@@ -279,7 +384,7 @@ public sealed class ImportServiceTests
         var prepared = await Prepare(service, Evidence([("ORPHAN", 1, 5)]), [Row("ORPHAN", "1")]);
         var asset = Asset(service.Preview(prepared, cancellationToken: Token), "ORPHAN");
         Assert.Equal(MarketSupport.Unknown, asset.MarketSupport.Availability);
-        Assert.Equal(ImportQuoteMode.ManualOnly, asset.QuoteMode);
+        Assert.Equal(ImportQuoteMode.AutomaticAllowed, asset.QuoteMode);
         Assert.Equal(requests, handler.Requests.Length);
     }
 

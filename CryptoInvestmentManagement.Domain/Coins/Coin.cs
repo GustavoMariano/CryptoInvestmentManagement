@@ -9,6 +9,8 @@ public class Coin : BaseEntity
     public decimal Quantity { get; set; }
     public decimal? AmountInvested { get; set; }
     public decimal TargetProfitPrice { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public PositionAcquisition? Acquisition { get; init; }
 
     public decimal? AveragePurchaseValue => CalculateAveragePurchaseValue(Quantity, AmountInvested);
 

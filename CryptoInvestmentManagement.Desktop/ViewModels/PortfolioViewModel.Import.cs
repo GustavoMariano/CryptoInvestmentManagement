@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Desktop.Services;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Infra.Diagnostics;
+using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.Portfolio;
 
 namespace CryptoInvestmentManagement.Desktop.ViewModels;
@@ -23,6 +24,8 @@ public sealed partial class PortfolioViewModel
         dialogs.ShowImport(workflow);
         if (workflow.Committed)
             await ReloadImportLocallyAsync(workflow.ReloadedSnapshot, "ImportResultApplied");
+        if (!_importReloadPending && workflow.CommitResult is { Status: ImportCommitStatus.Applied or ImportCommitStatus.NoChanges })
+            await RefreshMarketAsync(afterImport: true);
     });
 
     [RelayCommand(CanExecute = nameof(CanEditQuote))]

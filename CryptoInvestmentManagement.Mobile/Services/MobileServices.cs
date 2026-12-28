@@ -152,7 +152,7 @@ internal sealed partial class MobileServices : IDisposable
 
     public Task<bool> RefreshAsync() => RefreshAsync(automatic: false);
 
-    private async Task<bool> RefreshAsync(bool automatic)
+    private async Task<bool> RefreshAsync(bool automatic, bool recordHistory = true, CancellationToken caller = default)
     {
         var session = _session;
         if (session is null || session.Token.IsCancellationRequested)
@@ -168,7 +168,7 @@ internal sealed partial class MobileServices : IDisposable
                 return true;
 
             baseline = current;
-            cancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+            cancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Token, caller);
             _refresh = cancellation;
             _refreshFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _automaticRefresh = automatic;
@@ -177,7 +177,7 @@ internal sealed partial class MobileServices : IDisposable
 
         try
         {
-            var result = await Portfolio.RefreshAsync(baseline, cancellation.Token).ConfigureAwait(false);
+            var result = await Portfolio.RefreshAsync(baseline, cancellation.Token, recordHistory).ConfigureAwait(false);
             await _local.WaitAsync().ConfigureAwait(false);
             try
             {

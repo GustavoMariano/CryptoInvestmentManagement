@@ -49,7 +49,7 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
         _wallet.InitializeNew();
         _wallet.ValidateOrUpgrade();
         using var database = Open(paths.Wallet);
-        Require((long?)Scalar(database, "PRAGMA user_version") == 7, "The wallet schema is not v7.");
+        Require((long?)Scalar(database, "PRAGMA user_version") == 8, "The wallet schema is not v8.");
         Require(Equals(Scalar(database, "PRAGMA integrity_check"), "ok"), "SQLite integrity check failed.");
         return $"SQLite {Scalar(database, "SELECT sqlite_version()")} · SQLitePCLRaw {SQLitePCL.raw.GetNativeLibraryName()}";
     }
@@ -67,11 +67,7 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
             "synthetic,2048-01-01 10:00:00,Spot,Transaction Buy,SYN,2,\n" +
             "synthetic,2048-01-01 10:00:00,Spot,Transaction Spend,USD,-12.5,"));
         var prepared = await importer.PrepareAsync(csv, token);
-        var choices = new Dictionary<string, ImportAssetSelection> { ["SYN"] = new() };
-        var plan = importer.Preview(prepared, choices, token);
-        var approval = importer.Confirm(plan, new(plan.Id, true, []), token).Approval
-            ?? throw new InvalidOperationException("Synthetic import approval failed.");
-        var applied = importer.Apply(approval, token);
+        var applied = importer.ApplyAutomatically(prepared, token);
         Require(applied.Status == ImportCommitStatus.Applied && applied.Portfolio?.HistoryRecording is null,
             "Atomic synthetic import or local refresh failed.");
         Require(importer.ApplyAutomatically(prepared, token).Status == ImportCommitStatus.NoChanges,
@@ -85,8 +81,8 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
         restored.RestoreBackupToNewWallet(backup);
         var snapshot = new WalletImportSnapshotReader(restored).Read(token);
         Require(snapshot.Positions.Single().Quantity == 2m && snapshot.QuoteSettings.Single().ManualQuote == manual,
-            "Portable v7 backup lost import data.");
-        return "Non-seekable import, replacement, manual quote and v7 backup/restore verified.";
+            "Portable v8 backup lost import data.");
+        return "Non-seekable import, replacement, manual quote and v8 backup/restore verified.";
     }
 
     private sealed class ImportDiagnosticStream(byte[] bytes) : MemoryStream(bytes)
@@ -435,7 +431,7 @@ internal sealed class PocScenario(PocPaths paths) : IDisposable
     private static string[] ReadWallet(string path)
     {
         using var database = Open(path, SqliteOpenMode.ReadOnly);
-        Require((long?)Scalar(database, "PRAGMA user_version") is >= 4 and <= 7 &&
+        Require((long?)Scalar(database, "PRAGMA user_version") is >= 4 and <= 8 &&
             Equals(Scalar(database, "PRAGMA integrity_check"), "ok"), "Wallet integrity or version differs.");
         var rows = new List<string>();
         foreach (var table in new[] { "TB_CRYPTO_COINS", "sqlite_sequence", "TB_FINANCIAL_GOALS",

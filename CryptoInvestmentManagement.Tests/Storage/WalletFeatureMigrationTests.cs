@@ -69,7 +69,7 @@ public sealed class WalletFeatureMigrationTests
         Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(oldPath));
 
         using var current = TemporaryWallet.Open(files.DatabasePath, SqliteOpenMode.ReadOnly);
-        Assert.Equal(7L, TemporaryWallet.Scalar(current, "PRAGMA user_version"));
+        Assert.Equal(8L, TemporaryWallet.Scalar(current, "PRAGMA user_version"));
         Assert.Equal(0L, TemporaryWallet.Scalar(current, "SELECT COUNT(*) FROM pragma_foreign_key_check"));
     }
 

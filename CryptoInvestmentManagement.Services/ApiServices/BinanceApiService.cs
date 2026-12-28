@@ -52,7 +52,7 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
         if (tickers is null || tickers.RootElement.ValueKind != JsonValueKind.Array || tickers.RootElement.GetArrayLength() == 0)
             return output with { Failure = fetched.Failure ?? new MarketFailure(MarketError.InvalidResponse) };
 
-        var relevant = requested.SelectMany(pair => new[] { pair.Usd.Code, pair.Usdt.Code })
+        var relevant = requested.SelectMany(pair => new[] { pair.Usd.Code, pair.Usdt.Code, pair.InverseUsdt.Code })
             .Append(catalog.Find("USDT", "USD").Code).Append(stablecoinInverse.Code)
             .OfType<string>().ToHashSet(StringComparer.Ordinal);
         var prices = ReadTickers(tickers.RootElement, relevant, out var hasTickerSymbol);
@@ -65,6 +65,12 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
                 continue;
             var usd = GetPrice(asset.Usd, prices);
             var usdt = GetPrice(asset.Usdt, prices);
+            if (usdt.Error == MarketError.NotFound && asset.InverseUsdt.Exists)
+            {
+                var inverse = GetPrice(asset.InverseUsdt, prices);
+                usdt = inverse.Value is decimal perUsdt && UsdQuote.InvertUsdtPerUsd(perUsdt) is decimal inUsdt
+                    ? new PriceResult(inUsdt, inverse.Pair, null) : inverse with { Value = null };
+            }
             var selected = usd;
             string? conversionPair = null;
             decimal? rate = null;
@@ -136,7 +142,7 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
         var collisions = markets.GroupBy(market => market.Code).Where(group => group.Count() > 1)
             .Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
         var pairs = new Dictionary<(string, string), Pair>();
-        foreach (var group in markets.Where(market => market.Quote is "USD" or "USDT")
+        foreach (var group in markets.Where(market => market.Quote is "USD" or "USDT" || market.Asset == "USDT")
                      .GroupBy(market => (market.Asset, market.Quote)))
         {
             var first = group.First();
@@ -206,16 +212,16 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
     }
 
     private readonly record struct PriceResult(decimal? Value, string? Pair, MarketError? Error);
-    private readonly record struct AssetPairs(string Symbol, Pair Usd, Pair Usdt);
+    private readonly record struct AssetPairs(string Symbol, Pair Usd, Pair Usdt, Pair InverseUsdt);
 
     private static bool HasProviderPair(AssetPairs asset, Pair inverse) =>
-        asset.Usd.Exists || asset.Usdt.Exists || asset.Symbol == "USDT" && inverse.Exists;
+        asset.Usd.Exists || asset.Usdt.Exists || asset.InverseUsdt.Exists || asset.Symbol == "USDT" && inverse.Exists;
 
     private sealed record Catalog(Dictionary<(string Asset, string Quote), Pair> Pairs, DateTimeOffset ObservedUtc, bool Complete)
     {
         internal Pair Find(string asset, string quote) => Pairs.GetValueOrDefault((asset, quote));
 
-        internal AssetPairs FindAsset(string symbol) => new(symbol, Find(symbol, "USD"), Find(symbol, "USDT"));
+        internal AssetPairs FindAsset(string symbol) => new(symbol, Find(symbol, "USD"), Find(symbol, "USDT"), Find("USDT", symbol));
 
         internal LocalMarketSupport Support(string symbol)
         {
@@ -230,7 +236,8 @@ internal sealed class BinanceApiService(MarketHttpClient http, TimeProvider cloc
 
             var direct = Find("USDT", "USD");
             var anchor = direct.Exists ? direct : inverse;
-            if (anchor.Ambiguous || symbol != "USDT" && asset.Usdt.Ambiguous)
+            if (anchor.Ambiguous || symbol != "USDT" && (asset.Usdt.Ambiguous ||
+                !asset.Usdt.Exists && asset.InverseUsdt.Ambiguous))
                 return new(MarketSupport.Unknown, MarketSupportEvidence.AmbiguousCatalog);
             return anchor.Code is not null
                 ? new(MarketSupport.Supported, MarketSupportEvidence.ProviderCatalog)

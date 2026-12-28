@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using CryptoInvestmentManagement.Domain.Finance;
+using CryptoInvestmentManagement.Domain.Coins;
 using Microsoft.Data.Sqlite;
 using static CryptoInvestmentManagement.Infra.Storage.WalletSchema;
 
@@ -12,7 +12,8 @@ public sealed record AppliedImportAsset(string Symbol, ImportWriteAction Action,
 
 internal sealed record ImportGoalMove(Guid Goal, int PreviousPosition, int NewPosition);
 internal sealed record WalletImportChange(string Symbol, ImportWriteAction Action, int? Survivor,
-    ImmutableArray<int> Remove, decimal? Quantity, decimal? CapitalUsd, bool ManualOnly, ImmutableArray<ImportGoalMove> GoalMoves);
+    ImmutableArray<int> Remove, decimal? Quantity, decimal? CapitalUsd, ImmutableArray<ImportGoalMove> GoalMoves,
+    PositionAcquisition? Acquisition);
 internal sealed record WalletImportWrite(ImmutableArray<AppliedImportAsset> Assets, string Backup);
 
 internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
@@ -32,7 +33,6 @@ internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
         validate(snapshot);
         var backup = wallet.BackupForMutation("pre-import", Read(connection, transaction));
         token.ThrowIfCancellationRequested();
-        var settings = snapshot.QuoteSettings.ToDictionary(item => item.Symbol, StringComparer.Ordinal);
         var applied = ImmutableArray.CreateBuilder<AppliedImportAsset>(changes.Length);
         foreach (var change in changes)
         {
@@ -42,6 +42,8 @@ internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
                 survivor = Add(connection, transaction, change);
             else if (survivor is int target)
                 Update(connection, transaction, change, target);
+            if (survivor is int id && change.Acquisition is { } acquisition)
+                WalletAcquisitionSchema.Write(connection, transaction, id, acquisition);
 
             foreach (var move in change.GoalMoves)
             {
@@ -54,18 +56,12 @@ internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
                 goal.Parameters.AddWithValue("$new", move.NewPosition);
                 RequireSingle(goal);
             }
-            foreach (int id in change.Remove)
+            foreach (int removed in change.Remove)
             {
                 token.ThrowIfCancellationRequested();
                 using var delete = Command(connection, transaction, "DELETE FROM TB_CRYPTO_COINS WHERE Id = $id");
-                delete.Parameters.AddWithValue("$id", id);
+                delete.Parameters.AddWithValue("$id", removed);
                 RequireSingle(delete);
-            }
-            if (survivor.HasValue && change.ManualOnly)
-            {
-                var saved = settings.GetValueOrDefault(change.Symbol);
-                if (saved?.Mode != AssetQuoteMode.ManualOnly)
-                    WalletImportSchema.WriteQuote(connection, transaction, new(change.Symbol, AssetQuoteMode.ManualOnly, saved?.ManualQuote));
             }
 
             var ids = survivor is int idSurviving ? change.Remove.Add(idSurviving) : change.Remove;

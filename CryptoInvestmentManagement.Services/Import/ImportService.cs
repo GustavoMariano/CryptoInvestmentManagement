@@ -18,6 +18,10 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
     public Task<PreparedImport> PrepareAsync(Stream source, CancellationToken cancellationToken = default) =>
         PrepareCoreAsync(source, null, CsvEvidence, null, cancellationToken);
 
+    public Task<PreparedImport> PrepareMarketExportAsync(Stream source, string exportName,
+        CancellationToken cancellationToken = default) =>
+        PrepareCoreAsync(source, null, CsvEvidence, null, cancellationToken, quotes, ExportClock(exportName));
+
     public Task<PreparedImport> PrepareAsync(Stream source, BinanceCsvContext interval,
         PositionReconstructionEvidence evidence, IReadOnlyDictionary<int, BinanceMovementReference>? references = null,
         CancellationToken cancellationToken = default)
@@ -31,7 +35,7 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
 
     private static async Task<PreparedImport> PrepareCoreAsync(Stream source, BinanceCsvContext? interval,
         PositionReconstructionEvidence evidence, IReadOnlyDictionary<int, BinanceMovementReference>? references,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MarketQuoteService? market = null, TimeZoneInfo? exportZone = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
@@ -40,8 +44,11 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         using var boundedSource = new ImportSourceStream(source);
         var reader = new BinanceCsvReader();
         var grouper = new BinanceMovementGrouping();
+        var clock = exportZone is null ? null : new BinanceCsvContext(exportZone,
+            DateTimeOffset.MinValue, DateTimeOffset.MaxValue, BinanceCsvCoverage.Unknown);
         var grouping = export
-            ? await grouper.GroupExportAsync(reader.ReadAsync(boundedSource, cancellationToken), cancellationToken).ConfigureAwait(false)
+            ? await grouper.GroupExportAsync(clock is null ? reader.ReadAsync(boundedSource, cancellationToken)
+                : reader.ReadAsync(boundedSource, clock, cancellationToken), cancellationToken).ConfigureAwait(false)
             : await grouper.GroupAsync(reader.ReadAsync(boundedSource, interval, cancellationToken), frozen.References, cancellationToken).ConfigureAwait(false);
         await boundedSource.FinishAsync(cancellationToken).ConfigureAwait(false);
         var observed = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
@@ -80,9 +87,12 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         }
         interval ??= new BinanceCsvContext(TimeZoneInfo.Utc, first ?? DateTimeOffset.MinValue,
             last ?? DateTimeOffset.MinValue, BinanceCsvCoverage.Unknown);
+        var financialEvidence = export && market is not null
+            ? await ReadExportEvidenceAsync(grouping, market, cancellationToken).ConfigureAwait(false)
+            : frozen.Evidence;
         var reconstructor = new PositionReconstructor();
         var reconstructed = export
-            ? reconstructor.ReconstructExport(grouping, interval, frozen.Evidence, cancellationToken)
+            ? reconstructor.ReconstructExport(grouping, interval, financialEvidence, cancellationToken)
             : reconstructor.Reconstruct(grouping, interval, frozen.Evidence, cancellationToken);
         return new PreparedImport(new("Spot", wallClock ? "CSV" : interval.TimeZone.Id,
             interval.IntervalStart, interval.IntervalEnd, interval.Coverage), frozen.Digest, reconstructed,
@@ -118,7 +128,9 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         }
         cancellationToken.ThrowIfCancellationRequested();
         var support = quotes.ReadLocalSupport(symbols);
-        var savedModes = snapshot.QuoteSettings.ToDictionary(quote => quote.Symbol, quote => quote.Mode, StringComparer.Ordinal);
+        var manualOverrides = snapshot.QuoteSettings.Where(quote =>
+            quote is { Mode: AssetQuoteMode.ManualOnly, ManualQuote: not null })
+            .Select(quote => quote.Symbol).ToHashSet(StringComparer.Ordinal);
         var assets = ImmutableArray.CreateBuilder<ImportAssetPlan>(symbols.Count);
         foreach (var symbol in symbols.Order(StringComparer.Ordinal))
         {
@@ -126,7 +138,7 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
             var item = BuildAsset(symbol, imported[symbol], positions[symbol].ToImmutableArray(),
                 positionGoals, assetGoals[symbol], selection.GetValueOrDefault(symbol), support.GetValueOrDefault(symbol),
                 prepared.ObservedSpotAssets, prepared.IsExport, automatic);
-            if (savedModes.GetValueOrDefault(symbol) == AssetQuoteMode.ManualOnly)
+            if (manualOverrides.Contains(symbol))
                 item = item with { QuoteMode = ImportQuoteMode.ManualOnly };
             assets.Add(item);
         }
@@ -225,13 +237,27 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         {
             if (!zero && balances.Quantity == 0m)
                 issues |= ReconstructionPending;
-            else if (!zero && (reconstructed.Status != ReconstructionStatus.Eligible ||
-                balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
+            else if (!zero && (balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
                 balances = balances with { CapitalUsd = null, AverageUsd = null };
         }
         else if (reconstructed is { Status: ReconstructionStatus.Eligible } &&
             !zero && (balances.Quantity is not > 0m || balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
             issues |= UnsupportedPositionValues;
+
+        PositionAcquisition? acquisition = null;
+        if (automatic && reconstructed is not null && balances.Quantity is > 0m)
+        {
+            var observations = reconstructed.Accounts.Where(account => account.Key.Account == "Spot")
+                .SelectMany(account => account.Sources).SelectMany(source => source.LocalEvidence)
+                .Select(evidence => evidence.Reference).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+            var quality = balances.CapitalUsd is null ? "CSV: " + reconstructed.Issues
+                : reconstructed.HasEstimatedCost ? "CSV and estimated settlements" : "CSV settlement and reconciled movements";
+            var description = string.Join("; ", observations.Prepend(quality));
+            var provenance = description[..Math.Min(512, description.Length)];
+            acquisition = new(reconstructed.AcquiredQuantity, reconstructed.SoldQuantity,
+                reconstructed.HistoricalOutlayUsd, reconstructed.HasEstimatedCost, provenance,
+                balances.CapitalUsd is null ? reconstructed.KnownRemainingUsd : null, reconstructed.UnpricedQuantity);
+        }
 
         if (issues == None)
         {
@@ -244,7 +270,8 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
             }
             else if (automatic && zero)
                 action = ImportAction.Remove;
-            else if (current.Length == 1 && before[0].Values == balances)
+            else if (current.Length == 1 && before[0].Values == balances &&
+                (!automatic || current[0].Acquisition == acquisition))
                 issues |= ValuesUnchanged;
             else if (current.Length == 1)
             {
@@ -306,11 +333,12 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
             ImportAction.Consolidate => current.Where(position => position.Id != survivor).Select(position => position.Id).ToImmutableArray(),
             _ => ImmutableArray<int>.Empty
         };
-        var mode = market.Availability == MarketSupport.Supported ? ImportQuoteMode.AutomaticAllowed : ImportQuoteMode.ManualOnly;
+        var mode = market.Availability == MarketSupport.Unsupported ? ImportQuoteMode.ManualOnly : ImportQuoteMode.AutomaticAllowed;
         return new ImportAssetPlan(symbol, action, automatic ? action != ImportAction.Preserve : choice?.Selected == true, eligible, issues,
             candidates.Aggregate(ReconstructionIssue.None, (reasons, asset) => reasons | asset.Issues),
             market, mode, before, totals, balances, action == ImportAction.Preserve ? totals : balances,
-            action == ImportAction.Preserve ? null : survivor, removals, impacts.ToImmutable());
+            action == ImportAction.Preserve ? null : survivor, removals, impacts.ToImmutable())
+            { Acquisition = acquisition };
     }
 
     private static ImportPlanIssue ReviewConsolidation(FinancialGoal[] goals, int survivor,

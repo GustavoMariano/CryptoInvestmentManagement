@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Goals;
 using CryptoInvestmentManagement.Infra.Features;
@@ -9,7 +10,10 @@ using Microsoft.Data.Sqlite;
 namespace CryptoInvestmentManagement.Infra.Storage;
 
 public sealed record ImportWalletPosition(int Id, string Symbol, decimal Quantity, decimal? CapitalUsd,
-    decimal TargetProfitPrice, string? HistoricalMarketAssetId, long HistoricalEntries);
+    decimal TargetProfitPrice, string? HistoricalMarketAssetId, long HistoricalEntries)
+{
+    public PositionAcquisition? Acquisition { get; init; }
+}
 
 public readonly record struct ImportWalletRevision(string Digest);
 
@@ -49,11 +53,13 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
         }
 
         var positions = ImmutableArray.CreateBuilder<ImportWalletPosition>(stored.Count);
+        var acquisition = layout.Version >= 8 ? WalletAcquisitionSchema.Read(connection, transaction) : [];
         foreach (var position in stored)
         {
             cancellationToken.ThrowIfCancellationRequested();
             positions.Add(new(position.Id, position.Symbol, position.Quantity, position.AmountInvested,
-                position.TargetProfitPrice, position.HistoricalAssetId, history.GetValueOrDefault(position.Id)));
+                position.TargetProfitPrice, position.HistoricalAssetId, history.GetValueOrDefault(position.Id))
+                { Acquisition = acquisition.GetValueOrDefault(position.Id) });
         }
         var frozen = positions.MoveToImmutable();
         var quotes = layout.Version >= 5 ? WalletImportSchema.ReadQuotes(connection, transaction) : [];
@@ -85,6 +91,19 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
             if (position.HistoricalMarketAssetId is { } identity)
                 writer.Write(identity);
             writer.Write(position.HistoricalEntries);
+            writer.Write(position.Acquisition is not null);
+            if (position.Acquisition is { } acquisition)
+            {
+                foreach (var amount in new[] { acquisition.AcquiredQuantity, acquisition.SoldQuantity, acquisition.OutlayUsd,
+                    acquisition.KnownRemainingUsd, acquisition.UnpricedQuantity })
+                {
+                    writer.Write(amount.HasValue);
+                    if (amount.HasValue)
+                        writer.Write(amount.Value);
+                }
+                writer.Write(acquisition.Estimated);
+                writer.Write(acquisition.Source);
+            }
         }
         writer.Write(goals.Length);
         foreach (var goal in goals)

@@ -131,7 +131,7 @@ public sealed class MobilePortfolioTests
         Assert.Null(published.HistoryRecording);
         Assert.Equal(2m, Assert.Single(published.Summary.Positions).Quantity);
         Assert.Equal(history, services.History.GetSeries());
-        Assert.False(MobileServices.NeedsRefresh(published));
+        Assert.True(MobileServices.NeedsRefresh(published));
         Assert.Equal(ImportCommitStatus.Rejected,
             (await services.ApplyImportAsync(approval, TestToken)).Status);
     }
@@ -613,7 +613,7 @@ public sealed class MobilePortfolioTests
         using (var outgoing = await service.CreateBackupAsync())
         {
             File.Copy(outgoing.Path, before);
-            Assert.Equal(new WalletBackupInfo(7, 2, 1, 0), service.Wallet.InspectBackup(before));
+            Assert.Equal(new WalletBackupInfo(8, 2, 1, 0), service.Wallet.InspectBackup(before));
         }
         await keepWal.CloseAsync();
         fixture.Insert("ETH", 1m, 60m);

@@ -31,7 +31,8 @@ public sealed class PortfolioSnapshot
 
     internal IReadOnlyList<Coin> Positions { get; }
     internal WalletRevision Revision { get; }
-    internal IEnumerable<string?> Symbols => Positions.Select(position => position.Symbol).Where(Market.CanUseApiFeatures);
+    internal IEnumerable<string?> Symbols => Positions.Select(position => position.Symbol)
+        .Where(symbol => Market.ForSymbol(symbol).Availability != QuoteAvailability.Manual);
 
     public PortfolioSummary Summary { get; }
     public MarketSnapshot Market { get; }
@@ -59,30 +60,42 @@ public sealed class PortfolioService(CoinAppService coins, MarketQuoteService ma
     {
         var start = recordHistory ? history?.BeginEvaluation() : null;
         var (positions, revision, settings) = coins.ReadPortfolioState();
-        var manual = settings.Where(item => item.Mode == AssetQuoteMode.ManualOnly).ToDictionary(
-            item => item.Symbol, item => item.ManualQuote is { } price
-                ? new QuoteStatus(null, QuoteAvailability.Manual) { ManualQuote = price } : QuoteStatus.Unavailable,
+        var manual = settings.Where(item => item is { Mode: AssetQuoteMode.ManualOnly, ManualQuote: not null }).ToDictionary(
+            item => item.Symbol, item => new QuoteStatus(null, QuoteAvailability.Manual) { ManualQuote = item.ManualQuote },
             StringComparer.Ordinal);
-        var api = market.ReadCached(positions.Select(position => MarketPrice.NormalizeSymbol(position.Symbol))
-            .Where(symbol => symbol is not null && !manual.ContainsKey(symbol)));
+        var candidates = positions.Select(position => MarketPrice.NormalizeSymbol(position.Symbol))
+            .Where(symbol => symbol is not null && !manual.ContainsKey(symbol)).ToArray();
+        var api = market.ReadCached(candidates);
+        IncludeUnsupported(candidates, manual);
         var snapshot = new PortfolioSnapshot(positions, IncludeManual(api, manual), revision);
         var recorded = Record(snapshot, start);
         EnsureCurrent(recorded);
         return recorded;
     }
 
-    public async Task<PortfolioSnapshot> RefreshAsync(PortfolioSnapshot snapshot, CancellationToken cancellation = default)
+    public async Task<PortfolioSnapshot> RefreshAsync(PortfolioSnapshot snapshot, CancellationToken cancellation = default,
+        bool recordHistory = true)
     {
         cancellation.ThrowIfCancellationRequested();
         EnsureCurrent(snapshot);
-        var start = history?.BeginEvaluation();
+        var start = recordHistory ? history?.BeginEvaluation() : null;
         var quotes = await market.RefreshAsync(snapshot.Symbols, cancellation).ConfigureAwait(false);
         cancellation.ThrowIfCancellationRequested();
-        var manual = snapshot.Market.ManualOnlySymbols.ToDictionary(key => key, snapshot.Market.ForSymbol, StringComparer.Ordinal);
+        var manual = snapshot.Market.ManualOnlySymbols.Where(key =>
+            snapshot.Market.ForSymbol(key).Availability == QuoteAvailability.Manual)
+            .ToDictionary(key => key, snapshot.Market.ForSymbol, StringComparer.Ordinal);
+        IncludeUnsupported(snapshot.Symbols, manual);
         var updated = new PortfolioSnapshot(snapshot.Positions, IncludeManual(quotes, manual), snapshot.Revision);
         var result = quotes.UpdateState == MarketUpdateState.Busy ? updated : Record(updated, start, cancellation);
         EnsureCurrent(result);
         return result;
+    }
+
+    private void IncludeUnsupported(IEnumerable<string?> candidates, Dictionary<string, QuoteStatus> manual)
+    {
+        foreach (var (symbol, support) in market.ReadLocalSupport(candidates))
+            if (support.Availability == MarketSupport.Unsupported)
+                manual.TryAdd(symbol, QuoteStatus.Unavailable);
     }
 
     public PortfolioSnapshot Reassess(PortfolioSnapshot snapshot)

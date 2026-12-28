@@ -41,8 +41,10 @@ public sealed class CoinORM(WalletDatabase wallet)
         using var access = wallet.AcquireAccess();
         return wallet.WithFeatures(write: false, (connection, transaction, layout) =>
         {
+            var acquisition = layout.Version >= 8 ? WalletAcquisitionSchema.Read(connection, transaction) : [];
             var positions = WalletSchema.ReadPositions(connection, transaction, layout)
-                .Select(row => new Coin(row.Id, row.Symbol, row.Quantity, row.AmountInvested, row.TargetProfitPrice)).ToList();
+                .Select(row => new Coin(row.Id, row.Symbol, row.Quantity, row.AmountInvested, row.TargetProfitPrice)
+                    { Acquisition = acquisition.GetValueOrDefault(row.Id) }).ToList();
             return ((IReadOnlyList<Coin>)positions.AsReadOnly(), wallet.ReadRevision(access),
                 (IReadOnlyList<AssetQuoteSettings>)WalletImportSchema.ReadQuotes(connection, transaction));
         });

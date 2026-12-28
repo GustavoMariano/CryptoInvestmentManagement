@@ -8,9 +8,10 @@ public sealed class AssetQuoteService(WalletDatabase wallet, MarketQuoteService 
     public IReadOnlyList<AssetQuoteSettings> ReadAll() => wallet.WithFeatures(write: false,
         (connection, transaction) => (IReadOnlyList<AssetQuoteSettings>)WalletImportSchema.ReadQuotes(connection, transaction));
 
-    /// <summary>Authorize every current position affected by the per-asset change. Null clears the manual price.</summary>
+    /// <summary>Authorize every affected position. Null releases the manual override.</summary>
     public AssetQuoteSettings SetManual(string symbol, ManualUsdQuote? quote, IReadOnlyCollection<int> authorizedPositions) =>
-        Change(symbol, authorizedPositions, current => new(current.Symbol, AssetQuoteMode.ManualOnly, quote?.Validate()));
+        Change(symbol, authorizedPositions, current => new(current.Symbol,
+            quote is null ? AssetQuoteMode.Automatic : AssetQuoteMode.ManualOnly, quote?.Validate()));
 
     public AssetQuoteSettings ReactivateAutomatic(string symbol, IReadOnlyCollection<int> authorizedPositions, bool confirmed)
     {

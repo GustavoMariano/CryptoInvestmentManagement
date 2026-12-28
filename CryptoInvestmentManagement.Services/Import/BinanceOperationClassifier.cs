@@ -8,7 +8,7 @@ internal static class BinanceOperationClassifier
     {
         null => BinanceOperation.InvalidRecord,
         "Internal Transfer" or "Transfer Between Spot Account and Funding Wallet" or "Transfer Between Spot and Funding" or
-            "Transfer Between Main Account and Futures Account" => BinanceOperation.Transfer,
+            "Transfer Between Main Account and Futures Account" or "Transfer Between Spot and UM Futures" => BinanceOperation.Transfer,
         "Funding Fee" or "Realized Profit and Loss" => BinanceOperation.Futures,
         _ when movement.AccountScope == ImportAccountScope.OutOfScope => BinanceOperation.Futures,
         "Transaction Buy" => BinanceOperation.Buy,

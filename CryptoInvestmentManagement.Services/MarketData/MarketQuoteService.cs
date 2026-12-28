@@ -11,6 +11,7 @@ public sealed class MarketQuoteService
     private readonly MarketQuoteCache _cache;
     private readonly TimeProvider _clock;
     private readonly BinanceApiService _binance;
+    private readonly HttpClient _http;
     private readonly Dictionary<string, MarketPrice> _memory = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambiguous = new(StringComparer.Ordinal);
     private int _refreshing;
@@ -21,12 +22,19 @@ public sealed class MarketQuoteService
         ArgumentNullException.ThrowIfNull(cache);
         Options = options ?? new MarketQuoteOptions();
         Options.Validate();
+        _http = http;
         _cache = cache;
         _clock = clock ?? TimeProvider.System;
         _binance = new BinanceApiService(new MarketHttpClient(http, _clock, Options), _clock, Options.CatalogLifetime);
     }
 
     public MarketQuoteOptions Options { get; }
+
+    internal BinanceHistoricalRates BeginHistoricalLookup() =>
+        new(new MarketHttpClient(_http, _clock, Options with
+        {
+            RequestSpacing = Options.RequestSpacing <= TimeSpan.Zero ? TimeSpan.Zero : TimeSpan.FromMilliseconds(180)
+        }));
 
     public MarketSnapshot ReadCached(IEnumerable<string?> symbols) =>
         BuildSnapshot(Normalize(symbols), new BinanceQuotes(), MarketUpdateState.Local, []);

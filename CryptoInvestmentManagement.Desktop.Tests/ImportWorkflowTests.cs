@@ -152,7 +152,7 @@ public sealed class ImportWorkflowTests
         { Authorized = true };
         Assert.False(cleared.CanReactivate);
         await cleared.ClearCommand.ExecuteAsync(null);
-        Assert.Equal(AssetQuoteMode.ManualOnly, Assert.Single(fixture.Services.AssetQuotes.ReadAll()).Mode);
+        Assert.Equal(AssetQuoteMode.Automatic, Assert.Single(fixture.Services.AssetQuotes.ReadAll()).Mode);
         Assert.Null(fixture.Services.Portfolio.Load(recordHistory: false).Market.ForSymbol("EXIT").PriceUsd);
         Assert.Equal(0, fixture.Transport.Requests);
     }

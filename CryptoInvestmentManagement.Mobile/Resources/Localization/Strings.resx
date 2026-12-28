@@ -483,5 +483,15 @@
   <data name="ImportSummaryConsolidated" xml:space="preserve"><value>Duplicate positions consolidated: {0}</value></data>
   <data name="ImportSummaryPreserved" xml:space="preserve"><value>Positions preserved: {0}</value></data>
   <data name="ImportSummaryUnknownCost" xml:space="preserve"><value>Assets with unknown acquisition cost: {0}</value></data>
+  <data name="ImportSummaryEstimatedCost" xml:space="preserve"><value>Assets with estimated cost: {0}</value></data>
   <data name="ImportSummaryUnknownQuantity" xml:space="preserve"><value>Assets without a confirmed balance: {0}</value></data>
+  <data name="PositionAcquired" xml:space="preserve"><value>Total acquired</value></data>
+  <data name="PositionSold" xml:space="preserve"><value>Total sold</value></data>
+  <data name="PositionOutlay" xml:space="preserve"><value>Historical outlay</value></data>
+  <data name="PositionCostQuality" xml:space="preserve"><value>Cost basis</value></data>
+  <data name="PositionCostEstimated" xml:space="preserve"><value>Estimated</value></data>
+  <data name="PositionCostCalculated" xml:space="preserve"><value>Calculated</value></data>
+  <data name="PositionCostUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="PositionKnownCostSubtotal" xml:space="preserve"><value>Partial cost basis</value></data>
+  <data name="PositionCostPartialEstimated" xml:space="preserve"><value>Partial estimate</value></data>
 </root>

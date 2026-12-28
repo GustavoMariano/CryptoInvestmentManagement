@@ -15,7 +15,7 @@ public sealed record InventoryCoverage(LocalImportEvidence IntervalSource,
     InventoryOpening? Opening = null, LocalImportEvidence? ZeroFromInception = null);
 
 /// <summary>Total historical USD, for the principal operation or for one specific fee leg.</summary>
-public sealed record HistoricUsdAmount(decimal Amount, LocalImportEvidence Source);
+public sealed record HistoricUsdAmount(decimal Amount, LocalImportEvidence Source, bool Estimated = false);
 
 public enum HistoricalTradeSide { Purchase, Sale }
 
@@ -55,7 +55,10 @@ public enum ReconstructionIssue
 }
 
 public sealed record ReconstructionSource(IReadOnlyList<int> RecordNumbers, BinanceGroupEvidence GroupEvidence,
-    BinanceGroupIssue GroupIssues, BinanceMovementReference? GroupReference, IReadOnlyList<LocalImportEvidence> LocalEvidence);
+    BinanceGroupIssue GroupIssues, BinanceMovementReference? GroupReference, IReadOnlyList<LocalImportEvidence> LocalEvidence)
+{
+    public ReconstructionIssue FinancialIssues { get; init; }
+}
 
 public sealed record AccountInventory(InventoryKey Key, decimal? Quantity, decimal? CapitalUsd, decimal? AverageUsd,
     ReconstructionStatus Status, ReconstructionIssue Issues, IReadOnlyList<ReconstructionSource> Sources);
@@ -65,6 +68,12 @@ public sealed record ReconstructedAsset(string Asset, decimal? Quantity, decimal
     ReconstructionStatus Status, ReconstructionIssue Issues, IReadOnlyList<AccountInventory> Accounts)
 {
     public bool HasVerifiedZeroFromExport { get; init; }
+    public bool HasEstimatedCost { get; init; }
+    public decimal? AcquiredQuantity { get; init; }
+    public decimal? SoldQuantity { get; init; }
+    public decimal? HistoricalOutlayUsd { get; init; }
+    public decimal? KnownRemainingUsd { get; init; }
+    public decimal? UnpricedQuantity { get; init; }
 }
 
 public sealed record PositionReconstructionResult(IReadOnlyList<ReconstructedAsset> Assets,

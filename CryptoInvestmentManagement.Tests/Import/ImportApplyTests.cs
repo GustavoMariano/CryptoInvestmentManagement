@@ -61,6 +61,7 @@ public sealed class ImportApplyTests
     [Theory]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
     public async Task UpgradeAndRestoreDiscardLegacyTablesAndPreserveWallet(int priorVersion)
     {
         using var fixture = new HistoryFixture();
@@ -77,23 +78,27 @@ public sealed class ImportApplyTests
         var quote = new ManualUsdQuote(15m, fixture.Clock.GetUtcNow(), "synthetic valuation");
         new AssetQuoteService(fixture.Wallet.Database, market).SetManual("ASSET", quote, [position.Id]);
         fixture.Portfolio(market).Load();
-        var original = new WalletImportSnapshotReader(fixture.Wallet.Database).Read(Token);
         var history = Assert.Single(fixture.Store.GetSnapshots());
         using (var connection = TemporaryWallet.Open(fixture.Wallet.DatabasePath))
         {
-            CreateLegacyImportTables(connection);
-            TemporaryWallet.Execute(connection, """
+            RemoveV8Schema(connection);
+            if (priorVersion < 7)
+            {
+                CreateLegacyImportTables(connection);
+                TemporaryWallet.Execute(connection, """
                 INSERT INTO TB_IMPORT_BATCHES VALUES
                     (1, '00000000000000000000000000000001', printf('%064d', 1), 'Spot', 1, 2, 3, 3, NULL),
                     (2, '00000000000000000000000000000002', printf('%064d', 2), 'Spot', 1, 2, 3, 4, '00000000000000000000000000000001');
                 INSERT INTO TB_IMPORT_ACTIONS SELECT Id, 'ASSET', 1, 1 FROM TB_IMPORT_BATCHES;
                 INSERT INTO TB_IMPORT_POSITION_IDS SELECT Id, 'ASSET', 1 FROM TB_IMPORT_BATCHES;
                 """);
+            }
             if (priorVersion == 5)
                 MarkPreviousVersion(connection, 5);
             else
-                TemporaryWallet.Execute(connection, "PRAGMA user_version = 6");
+                TemporaryWallet.Execute(connection, $"PRAGMA user_version = {priorVersion}");
         }
+        var original = new WalletImportSnapshotReader(fixture.Wallet.Database).Read(Token);
         var old = fixture.Wallet.PathFor("legacy-original.db");
         fixture.Wallet.Database.CreateBackup(old);
         var fingerprint = TemporaryWallet.Fingerprint(old);
@@ -106,12 +111,15 @@ public sealed class ImportApplyTests
         Assert.Equal(goal, Assert.Single(v7.Goals));
         Assert.Equal(quote, Assert.Single(v7.QuoteSettings).ManualQuote);
         Assert.Equal(history.Summary, Assert.Single(fixture.Store.GetSnapshots()).Summary);
-        var migrationBackup = Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory, "pre-v7-*.db"));
+        var migrationBackup = Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory, "pre-v8-*.db"));
         Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(old));
         Assert.Equal(backupInfo, fixture.Wallet.Database.InspectBackup(migrationBackup));
-        using (var preserved = TemporaryWallet.Open(migrationBackup))
+        if (priorVersion < 7)
+        {
+            using var preserved = TemporaryWallet.Open(migrationBackup);
             Assert.Equal(2L, TemporaryWallet.Scalar(preserved, "SELECT COUNT(*) FROM TB_IMPORT_BATCHES"));
-        AssertV7(fixture.Wallet.DatabasePath);
+        }
+        AssertV8(fixture.Wallet.DatabasePath);
 
         using var destination = new TemporaryWallet();
         destination.Database.RestoreBackupToNewWallet(old);
@@ -119,46 +127,52 @@ public sealed class ImportApplyTests
         var restored = new WalletImportSnapshotReader(destination.Database).Read(Token);
         Assert.Equal(original.Positions.ToArray(), restored.Positions.ToArray());
         Assert.Equal(quote, Assert.Single(restored.QuoteSettings).ManualQuote);
-        AssertV7(destination.DatabasePath);
-        var roundTrip = destination.PathFor("v7-roundtrip.db");
+        AssertV8(destination.DatabasePath);
+        var roundTrip = destination.PathFor("v8-roundtrip.db");
         destination.Database.CreateBackup(roundTrip);
         destination.Database.RestoreBackup(roundTrip);
-        AssertV7(destination.DatabasePath);
+        AssertV8(destination.DatabasePath);
 
         AssertApplied(service.ApplyAutomatically(first, Token));
         Assert.Equal(20m, Assert.Single(fixture.Wallet.Service.GetAllCoins()).AmountInvested);
-        AssertV7(fixture.Wallet.DatabasePath);
+        AssertV8(fixture.Wallet.DatabasePath);
     }
 
-    [Fact]
-    public void V6UpgradeRollsBackWhenAReaderPreventsCommit()
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void UpgradeRollsBackWhenAReaderPreventsCommit(int priorVersion)
     {
         using var fixture = new TemporaryWallet();
         fixture.Database.InitializeNew();
         using (var setup = TemporaryWallet.Open(fixture.DatabasePath))
         {
-            TemporaryWallet.Execute(setup, "PRAGMA journal_mode = DELETE; PRAGMA user_version = 6;");
-            CreateLegacyImportTables(setup);
+            TemporaryWallet.Execute(setup, $"PRAGMA journal_mode = DELETE; PRAGMA user_version = {priorVersion};");
+            RemoveV8Schema(setup);
+            if (priorVersion == 6)
+                CreateLegacyImportTables(setup);
         }
         using (var blocker = TemporaryWallet.Open(fixture.DatabasePath))
         using (var transaction = blocker.BeginTransaction(deferred: true))
         {
             using var read = blocker.CreateCommand();
             read.Transaction = transaction;
-            read.CommandText = "SELECT COUNT(*) FROM TB_IMPORT_BATCHES";
+            read.CommandText = "SELECT COUNT(*) FROM TB_CRYPTO_COINS";
             Assert.Equal(0L, read.ExecuteScalar());
             var failure = Assert.Throws<SqliteException>(() => fixture.Database.ValidateOrUpgrade());
             Assert.Equal(5, failure.SqliteErrorCode);
-            var backup = Assert.Single(Directory.GetFiles(fixture.Database.AutomaticBackupDirectory, "pre-v7-*.db"));
-            Assert.Equal(6, fixture.Database.InspectBackup(backup).SchemaVersion);
+            var backup = Assert.Single(Directory.GetFiles(fixture.Database.AutomaticBackupDirectory, "pre-v8-*.db"));
+            Assert.Equal(priorVersion, fixture.Database.InspectBackup(backup).SchemaVersion);
         }
         using (var restored = TemporaryWallet.Open(fixture.DatabasePath))
         {
-            Assert.Equal(6L, TemporaryWallet.Scalar(restored, "PRAGMA user_version"));
-            Assert.Equal(3L, TemporaryWallet.Scalar(restored, "SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE 'TB_IMPORT_%'"));
+            Assert.Equal((long)priorVersion, TemporaryWallet.Scalar(restored, "PRAGMA user_version"));
+            Assert.Equal(0L, TemporaryWallet.Scalar(restored, "SELECT COUNT(*) FROM sqlite_schema WHERE name = 'TB_POSITION_ACQUISITION'"));
+            Assert.Equal(priorVersion == 6 ? 3L : 0L,
+                TemporaryWallet.Scalar(restored, "SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE 'TB_IMPORT_%'"));
         }
         fixture.Database.ValidateOrUpgrade();
-        AssertV7(fixture.DatabasePath);
+        AssertV8(fixture.DatabasePath);
     }
 
     [Fact]
@@ -190,7 +204,7 @@ public sealed class ImportApplyTests
         fixture.Wallet.Database.CreateBackup(backup);
         using var restored = new TemporaryWallet();
         restored.Database.RestoreBackupToNewWallet(backup);
-        Assert.Equal(7, restored.Database.InspectBackup(backup).SchemaVersion);
+        Assert.Equal(8, restored.Database.InspectBackup(backup).SchemaVersion);
         Assert.Null(Assert.Single(restored.Service.GetAllCoins()).AmountInvested);
         var archived = Assert.Single(new HistoryStore(restored.Database).GetPositionSeries(coin.Id));
         Assert.Equal(14m, archived.Position.ValueUsd);
@@ -446,7 +460,7 @@ public sealed class ImportApplyTests
             TemporaryWallet.Execute(connection, "DELETE FROM TB_CRYPTO_COINS;");
         AssertApplied(service.ApplyAutomatically(prepared, Token));
         Assert.Equal(2, fixture.Wallet.Service.GetAllCoins().Count());
-        AssertV7(fixture.Wallet.DatabasePath);
+        AssertV8(fixture.Wallet.DatabasePath);
     }
 
     [Fact]
@@ -466,7 +480,7 @@ public sealed class ImportApplyTests
         settings.SetManual("MAN", null, [first.Id, second.Id]);
         var service = fixture.Portfolio(market);
         var unavailable = service.Load(recordHistory: false);
-        Assert.Null(unavailable.Market.ForSymbol("MAN").PriceUsd);
+        Assert.Equal(99m, unavailable.Market.ForSymbol("MAN").PriceUsd);
         var manual = new ManualUsdQuote(8.123456789012345678m, fixture.Clock.GetUtcNow(), "local synthetic quote");
         settings.SetManual("MAN", manual, [first.Id, second.Id]);
         Assert.False(service.IsCurrent(unavailable));
@@ -524,10 +538,10 @@ public sealed class ImportApplyTests
         Assert.True(File.Exists(committed.BackupPath));
     }
 
-    private static void AssertV7(string path)
+    private static void AssertV8(string path)
     {
         using var connection = TemporaryWallet.Open(path);
-        Assert.Equal(7L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
+        Assert.Equal(8L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
         Assert.Equal("ok", TemporaryWallet.Scalar(connection, "PRAGMA integrity_check"));
         Assert.Null(TemporaryWallet.Scalar(connection, "PRAGMA foreign_key_check"));
         Assert.Equal(0L, TemporaryWallet.Scalar(connection, """
@@ -567,9 +581,13 @@ public sealed class ImportApplyTests
             ) STRICT;
             """);
 
+    private static void RemoveV8Schema(SqliteConnection connection) => TemporaryWallet.Execute(connection,
+        "DROP TRIGGER TR_POSITION_ACQUISITION_EDIT; DROP TABLE TB_POSITION_ACQUISITION;");
+
     private static void MarkV4(TemporaryWallet wallet)
     {
         using var connection = TemporaryWallet.Open(wallet.DatabasePath);
+        RemoveV8Schema(connection);
         TemporaryWallet.Execute(connection, """
             DROP TABLE TB_HISTORY_MANUAL_QUOTES;
             DROP TABLE TB_ASSET_QUOTE_SETTINGS;

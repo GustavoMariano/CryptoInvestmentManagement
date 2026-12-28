@@ -104,7 +104,11 @@ public sealed class BinanceMovementGrouping
         }
 
         if (export)
+        {
+            CombineHomogeneousFills(buckets, cancellationToken);
+            AttachExportFiatSettlement(buckets, cancellationToken);
             AttachExportFees(buckets, cancellationToken);
+        }
         var unlinkedFees = new HashSet<(string Account, DateTimeOffset Time)>();
         foreach (var bucket in buckets)
         {
@@ -170,7 +174,7 @@ public sealed class BinanceMovementGrouping
     private static void AttachExportFees(List<Bucket> buckets, CancellationToken token)
     {
         var trades = new Dictionary<(string, DateTimeOffset, bool), Bucket?>();
-        var fees = new Dictionary<(string, DateTimeOffset, bool), Bucket?>();
+        var fees = new Dictionary<(string, DateTimeOffset, bool), List<Bucket>>();
         foreach (var bucket in buckets)
         {
             token.ThrowIfCancellationRequested();
@@ -185,23 +189,62 @@ public sealed class BinanceMovementGrouping
             }
             else if (first.Operation == BinanceOperation.Fee)
             {
-                if (!fees.TryAdd(key, bucket))
-                    fees[key] = null;
+                if (!fees.TryGetValue(key, out var matches))
+                    fees.Add(key, matches = []);
+                matches.Add(bucket);
             }
         }
         var attached = new HashSet<Bucket>();
-        foreach (var (key, fee) in fees)
+        foreach (var (key, matchingFees) in fees)
         {
             token.ThrowIfCancellationRequested();
-            if (fee?.Records[0].Source.Movement is not { Operation: "Transaction Fee", Change: < 0m } ||
-                !trades.TryGetValue(key, out var trade) || trade?.Records.Count != 2)
+            if (!trades.TryGetValue(key, out var trade) || trade?.Records.Count != 2)
                 continue;
-            trade.Records.Add(fee.Records[0]);
+            var principalAssets = trade.Records.Select(row => row.Source.Movement!.Asset).ToHashSet(StringComparer.Ordinal);
+            if (matchingFees.Any(bucket => bucket.Records[0].Source.Movement is not
+                { Operation: "Transaction Fee", Change: < 0m } fee ||
+                matchingFees.Count > 1 && (!trade.HasHomogeneousFills || !principalAssets.Contains(fee.Asset))))
+                continue;
+            foreach (var fee in matchingFees)
+            {
+                trade.Records.Add(fee.Records[0]);
+                attached.Add(fee);
+            }
             trade.Records.Sort(static (left, right) => left.Source.RecordNumber.CompareTo(right.Source.RecordNumber));
             trade.HasComposedFee = true;
-            attached.Add(fee);
         }
         buckets.RemoveAll(attached.Contains);
+    }
+
+    private static void CombineHomogeneousFills(List<Bucket> buckets, CancellationToken token)
+    {
+        foreach (var bucket in buckets)
+        {
+            token.ThrowIfCancellationRequested();
+            if (bucket.Records.Count <= 2 || bucket.Candidate is not { Family: Family.Buy or Family.Sell })
+                continue;
+            var sides = bucket.Records.GroupBy(row => (row.Operation, row.Source.Movement!.Asset)).ToArray();
+            if (sides.Length != 2 || sides[0].Count() != sides[1].Count() ||
+                sides[0].Key.Asset == sides[1].Key.Asset ||
+                sides.Any(side => side.Any(row => !HasExpectedDirection(row.Operation, row.Source.Movement!))))
+                continue;
+            var combined = new List<ClassifiedBinanceMovement>(2);
+            foreach (var side in sides)
+            {
+                var original = side.First();
+                if (InventoryArithmetic.SumExact(side.Select(row => row.Source.Movement!.Change)) is not decimal amount)
+                    break;
+                combined.Add(original with { Source = original.Source with
+                {
+                    Movement = original.Source.Movement! with { Change = amount }
+                } });
+            }
+            if (combined.Count != 2)
+                continue;
+            bucket.Records.Clear();
+            bucket.Records.AddRange(combined);
+            bucket.HasHomogeneousFills = true;
+        }
     }
 
     private static BinanceMovementGroup Evaluate(Bucket bucket, bool unattributed, HashSet<string> unknownAssets,
@@ -315,6 +358,50 @@ public sealed class BinanceMovementGrouping
         return new BinanceMovementGroup(status, evidence, issues, bucket.Records.AsReadOnly(), assets.AsReadOnly(), bucket.Reference);
     }
 
+    private static void AttachExportFiatSettlement(List<Bucket> buckets, CancellationToken token)
+    {
+        var candidates = new Dictionary<string, List<Bucket>>(StringComparer.Ordinal);
+        foreach (var bucket in buckets)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var row in bucket.Records)
+            {
+                token.ThrowIfCancellationRequested();
+                if (row is not { Operation: BinanceOperation.FiatPurchase, Source.Movement: { Account: "Spot" } leg })
+                    continue;
+                var remark = leg.Remark.AsSpan().Trim();
+                int suffix = remark.Length;
+                while (suffix > 0 && char.IsAsciiDigit(remark[suffix - 1]))
+                    suffix--;
+                if (suffix == 0 || remark.Length - suffix is < 20 or > 32)
+                    continue;
+                var reference = remark.ToString();
+                if (!candidates.TryGetValue(reference, out var rows))
+                    candidates.Add(reference, rows = []);
+                rows.Add(bucket);
+            }
+        }
+        foreach (var rows in candidates.Values)
+        {
+            token.ThrowIfCancellationRequested();
+            if (rows.Count != 2 || rows.Any(bucket => bucket.Records.Count != 1 || bucket.HasReference))
+                continue;
+            var first = rows[0].Records[0].Source;
+            var second = rows[1].Records[0].Source;
+            var left = first.Movement!;
+            var right = second.Movement!;
+            var debit = left.Change < 0m ? left : right;
+            var credit = left.Change > 0m ? left : right;
+            if (first.UsesExportClock != second.UsesExportClock || debit.Change >= 0m || credit.Change <= 0m ||
+                debit.Asset is not ("USD" or "BRL") || credit.Asset is "USD" or "BRL" ||
+                (left.OccurredAt - right.OccurredAt).Duration() > TimeSpan.FromSeconds(30))
+                continue;
+            rows[0].Records.Add(rows[1].Records[0]);
+            rows[1].Records.Clear();
+        }
+        buckets.RemoveAll(static bucket => bucket.Records.Count == 0);
+    }
+
     private static bool AreCompatible(Family family, WalletMovement positive, WalletMovement negative)
     {
         if (family != Family.Transfer)
@@ -329,7 +416,7 @@ public sealed class BinanceMovementGrouping
     {
         "Transfer Between Spot Account and Funding Wallet" or "Transfer Between Spot and Funding" =>
             first == "Spot" && second == "Funding" || first == "Funding" && second == "Spot",
-        "Transfer Between Main Account and Futures Account" =>
+        "Transfer Between Main Account and Futures Account" or "Transfer Between Spot and UM Futures" =>
             first == "Spot" && IsFuturesAccount(second) || second == "Spot" && IsFuturesAccount(first),
         _ => true
     };
@@ -386,6 +473,7 @@ public sealed class BinanceMovementGrouping
         public BinanceMovementReference? Reference { get; } = reference;
         public bool HasReference => Reference is not null;
         public bool HasComposedFee { get; set; }
+        public bool HasHomogeneousFills { get; set; }
         public CandidateKey? Candidate { get; } = candidate;
         public List<ClassifiedBinanceMovement> Records { get; } = [];
         public BinanceMovementGroup? EvaluatedGroup { get; set; }

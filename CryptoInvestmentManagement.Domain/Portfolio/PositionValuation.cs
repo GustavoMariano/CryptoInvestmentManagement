@@ -14,4 +14,5 @@ public sealed record PositionValuation(
 {
     public decimal? AssetWeightPercentage { get; init; }
     public decimal? InvestedWeightPercentage { get; init; }
+    public Coins.PositionAcquisition? Acquisition { get; init; }
 }

@@ -32,6 +32,7 @@ public sealed partial class PositionReconstructor
         var batchIssues = grouping.HasUnattributedInvalidRecord ? UnattributedInvalidRecord : None;
         var ledgers = new Dictionary<InventoryKey, Ledger>();
         var excluded = new Dictionary<InventoryKey, Ledger>();
+        var earn = new Dictionary<InventoryKey, Ledger>();
         if (export)
         {
             foreach (var record in grouping.Records)
@@ -97,7 +98,10 @@ public sealed partial class PositionReconstructor
         work.Sort(static (a, b) =>
         {
             int timeOrder = a.Start.CompareTo(b.Start);
-            return timeOrder == 0 ? a.InputOrder.CompareTo(b.InputOrder) : timeOrder;
+            if (timeOrder != 0)
+                return timeOrder;
+            int economicOrder = a.ExportPriority.CompareTo(b.ExportPriority);
+            return economicOrder == 0 ? a.InputOrder.CompareTo(b.InputOrder) : economicOrder;
         });
         MarkUncertainOrder(work, export, cancellationToken);
 
@@ -107,18 +111,29 @@ public sealed partial class PositionReconstructor
             var reasons = item.Issues | batchIssues;
             if (item.Start < interval.IntervalStart || item.End > interval.IntervalEnd)
                 reasons |= CoverageUnproven;
-            if ((item.Group.Issues & ~(BinanceGroupIssue.OperationPending | BinanceGroupIssue.ReferenceRequired |
-                BinanceGroupIssue.AccountPending)) != 0 ||
-                item.Group.Status is BinanceGroupStatus.Ambiguous or BinanceGroupStatus.Incomplete)
+            var ignored = BinanceGroupIssue.OperationPending | BinanceGroupIssue.ReferenceRequired | BinanceGroupIssue.AccountPending;
+            bool observedSingleLeg = export && item.Group.Records.Count == 1 &&
+                item.Group.Records[0] is { Source.Movement: not null,
+                    Operation: BinanceOperation.Buy or BinanceOperation.FiatPurchase or BinanceOperation.P2P or
+                        BinanceOperation.Convert or BinanceOperation.Sold or BinanceOperation.Spend or BinanceOperation.Revenue };
+            if (observedSingleLeg)
+                ignored |= BinanceGroupIssue.MissingLeg;
+            if (export && item.Group.Records.Count == 1 && item.Group.Records[0].Operation == BinanceOperation.Fee)
+                ignored |= BinanceGroupIssue.UnlinkedFee;
+            if ((item.Group.Issues & ~ignored) != 0 || item.Group.Status == BinanceGroupStatus.Ambiguous ||
+                item.Group.Status == BinanceGroupStatus.Incomplete && !observedSingleLeg)
                 reasons |= UnresolvedGroup;
 
             if (reasons != None)
-                Block(item, ledgers, reasons, cancellationToken);
+                Block(item, ledgers, reasons, cancellationToken, export);
             else
-                Apply(item, evidence, ledgers, export, cancellationToken);
+                Apply(item, evidence, ledgers, earn, export, cancellationToken);
         }
 
         var quantities = export && batchIssues == None ? ReadExportQuantities(grouping.Records, cancellationToken) : null;
+        var sold = export ? grouping.Records.Where(row => row is
+                { Operation: BinanceOperation.Sold, Source.Movement: { Account: "Spot", Change: < 0m } })
+            .ToLookup(row => row.Source.Movement!.Asset, row => -row.Source.Movement!.Change, StringComparer.Ordinal) : null;
         var assets = new Dictionary<string, List<AccountInventory>>(StringComparer.Ordinal);
         foreach (var (key, ledger) in ledgers.Concat(excluded))
         {
@@ -146,11 +161,21 @@ public sealed partial class PositionReconstructor
             var status = spot?.Status ?? (accounts.All(account => account.Status == ReconstructionStatus.OutOfScope)
                 ? ReconstructionStatus.OutOfScope : ReconstructionStatus.Pending);
             var issues = spot?.Issues ?? accounts.Aggregate(None, (current, account) => current | account.Issues);
+            var inventory = ledgers.GetValueOrDefault(new InventoryKey("Spot", asset));
             results.Add(new ReconstructedAsset(asset, spot?.Quantity, spot?.CapitalUsd, spot?.AverageUsd,
                 status, issues, accounts.AsReadOnly())
             {
                 HasVerifiedZeroFromExport = spot?.Quantity == 0m && quantities is not null &&
-                    quantities.TryGetValue(asset, out var quantity) && quantity.Closed
+                    quantities.TryGetValue(asset, out var quantity) && quantity.Closed,
+                HasEstimatedCost = inventory?.Estimated == true && (spot?.CapitalUsd is not null ||
+                    spot?.Quantity == inventory.Quantity && inventory.KnownCapital is > 0m),
+                AcquiredQuantity = inventory?.AcquiredQuantity,
+                SoldQuantity = sold is null || InventoryArithmetic.SumExact(sold[asset]) is not decimal spotSales ||
+                    inventory?.P2PSoldQuantity is not decimal p2pSales ? null : InventoryArithmetic.AddExact(spotSales, p2pSales),
+                HistoricalOutlayUsd = inventory?.HistoricalOutlayUsd,
+                KnownRemainingUsd = spot?.Quantity == inventory?.Quantity && inventory?.KnownCapital is > 0m
+                    ? inventory.KnownCapital : null,
+                UnpricedQuantity = spot?.Quantity == inventory?.Quantity ? inventory?.Unpriced : null
             });
         }
         var diagnostics = new List<BinanceCsvRecord>();
@@ -241,6 +266,10 @@ public sealed partial class PositionReconstructor
             // Start the observed CSV subtotal. An unmatched debit still fails instead of borrowing opening holdings.
             ledger.Quantity = 0m;
             ledger.Capital = 0m;
+            ledger.AcquiredQuantity = 0m;
+            ledger.HistoricalOutlayUsd = 0m;
+            ledger.KnownCapital = 0m;
+            ledger.Unpriced = 0m;
             return ledger;
         }
         if (!Proven(coverage?.IntervalSource))
@@ -316,7 +345,9 @@ public sealed partial class PositionReconstructor
                     hasDebit |= next.DebitedKeys.Contains(key);
                     identicalWithdrawals &= initialWithdrawal == StandaloneWithdrawal(next, key);
                 }
-                if (hasDebit && last - first > 1 && !identicalWithdrawals)
+                bool onlyEarnOverlap = export && entries[first].Start == end &&
+                    entries.GetRange(first, last - first).Count(item => item.ExportPriority == 0) <= 1;
+                if (hasDebit && last - first > 1 && !identicalWithdrawals && !onlyEarnOverlap)
                 {
                     for (int i = first; i < last; i++)
                     {
@@ -335,13 +366,41 @@ public sealed partial class PositionReconstructor
             ? movement.Change : null;
 
     private static void Block(GroupWork item, Dictionary<InventoryKey, Ledger> ledgers,
-        ReconstructionIssue issues, CancellationToken token)
+        ReconstructionIssue issues, CancellationToken token, bool retainBalance = false)
     {
-        var source = item.CreateSource();
+        var source = item.CreateSource(issues);
         foreach (var key in item.Keys)
         {
             token.ThrowIfCancellationRequested();
-            ledgers[key].Invalidate(issues);
+            var ledger = ledgers[key];
+            var available = ledger.Quantity;
+            ledger.Invalidate(issues);
+            if (retainBalance && !issues.HasFlag(UnattributedInvalidRecord) && available is decimal before &&
+                item.Changes.GetValueOrDefault(key) is decimal delta && InventoryArithmetic.AddExact(before, delta) is >= 0m and decimal after)
+            {
+                ledger.Quantity = after;
+                if (after == 0m)
+                {
+                    ledger.Capital = 0m;
+                    ledger.Estimated = false;
+                    ledger.KnownCapital = 0m;
+                    ledger.Unpriced = 0m;
+                }
+                else if (item.AcquisitionKeys.Contains(key) && item.DebitedKeys.Contains(key))
+                {
+                    ledger.KnownCapital = 0m;
+                    ledger.Unpriced = after;
+                }
+                else if (delta < 0m)
+                    TrackDebit(ledger, before, -delta);
+                else if (delta > 0m)
+                    TrackCredit(ledger, 0m, delta);
+            }
+            if (item.AcquisitionKeys.Contains(key))
+            {
+                ledgers[key].AcquiredQuantity = null;
+                ledgers[key].HistoricalOutlayUsd = null;
+            }
             ledgers[key].Sources.Add(source);
         }
     }
@@ -358,6 +417,12 @@ public sealed partial class PositionReconstructor
     {
         public decimal? Quantity { get; set; }
         public decimal? Capital { get; set; }
+        public bool Estimated { get; set; }
+        public decimal? AcquiredQuantity { get; set; }
+        public decimal? HistoricalOutlayUsd { get; set; }
+        public decimal? P2PSoldQuantity { get; set; } = 0m;
+        public decimal? KnownCapital { get; set; }
+        public decimal? Unpriced { get; set; }
         public ReconstructionIssue Issues { get; set; }
         public List<ReconstructionSource> Sources { get; } = [];
 
@@ -389,6 +454,9 @@ public sealed partial class PositionReconstructor
         {
             Group = group;
             InputOrder = inputOrder;
+            ExportPriority = export && group.Records[0] is
+                { Operation: BinanceOperation.EarnPrincipal, Source.Movement: { } principal }
+                    ? principal.Change > 0m ? -1 : 1 : 0;
             UsesExportClock = group.Records[0].Source.UsesExportClock;
             foreach (var record in group.Records)
             {
@@ -400,8 +468,13 @@ public sealed partial class PositionReconstructor
                 if (!export || !IsCashSettlement(key))
                 {
                     Keys.Add(key);
+                    Changes[key] = Changes.GetValueOrDefault(key, 0m) is decimal prior
+                        ? InventoryArithmetic.AddExact(prior, movement.Change) : null;
                     if (movement.Change < 0m)
                         DebitedKeys.Add(key);
+                    if (movement.Change > 0m && record.Operation is BinanceOperation.Buy or BinanceOperation.Convert or
+                        BinanceOperation.FiatPurchase or BinanceOperation.P2P or BinanceOperation.Unknown)
+                        AcquisitionKeys.Add(key);
                 }
                 if (movement.OccurredAt < Start)
                     Start = movement.OccurredAt;
@@ -412,16 +485,20 @@ public sealed partial class PositionReconstructor
 
         public BinanceMovementGroup Group { get; }
         public int InputOrder { get; }
+        public int ExportPriority { get; }
         public bool UsesExportClock { get; }
         public DateTimeOffset Start { get; } = DateTimeOffset.MaxValue;
         public DateTimeOffset End { get; } = DateTimeOffset.MinValue;
         public HashSet<InventoryKey> Keys { get; } = [];
         public HashSet<InventoryKey> DebitedKeys { get; } = [];
+        public HashSet<InventoryKey> AcquisitionKeys { get; } = [];
+        public Dictionary<InventoryKey, decimal?> Changes { get; } = [];
         public List<int> RecordNumbers { get; } = [];
         public List<LocalImportEvidence> LocalSources { get; } = [];
         public ReconstructionIssue Issues { get; set; }
 
-        public ReconstructionSource CreateSource() =>
-            new(RecordNumbers.AsReadOnly(), Group.Evidence, Group.Issues, Group.Reference, LocalSources.AsReadOnly());
+        public ReconstructionSource CreateSource(ReconstructionIssue issues = ReconstructionIssue.None) =>
+            new(RecordNumbers.AsReadOnly(), Group.Evidence, Group.Issues, Group.Reference, LocalSources.AsReadOnly())
+            { FinancialIssues = issues };
     }
 }

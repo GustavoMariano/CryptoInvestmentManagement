@@ -92,6 +92,19 @@ internal sealed class PositionDetailsViewModel : ObservableObject
             Field("PositionQuote", PortfolioPresentation.Unit(row.UnitPriceUsd, culture, exact)),
             Field("PositionAverage", PortfolioPresentation.Unit(row.AveragePurchaseValue, culture, exact)),
             Field("PositionInvested", Money(row.AmountInvested)),
+            .. row.Acquisition is { } acquisition
+                ? new[]
+                {
+                    Field("PositionAcquired", PortfolioPresentation.Quantity(acquisition.AcquiredQuantity, culture, exact)),
+                    Field("PositionSold", PortfolioPresentation.Quantity(acquisition.SoldQuantity, culture, exact)),
+                    Field("PositionOutlay", Money(acquisition.OutlayUsd)),
+                    Field("PositionKnownCostSubtotal", Money(acquisition.KnownRemainingUsd)),
+                    Field("PositionCostQuality", Resources.Localization.MobileText.Get(!row.AmountInvested.HasValue
+                        ? acquisition is { Estimated: true, KnownRemainingUsd: not null }
+                            ? "PositionCostPartialEstimated" : "PositionCostUnknown"
+                        : acquisition.Estimated ? "PositionCostEstimated" : "PositionCostCalculated", culture))
+                }
+                : Array.Empty<PositionDetail>(),
             Field("PositionValue", Money(row.CurrentValue)),
             Field("PositionProfit", Money(row.UnrealizedProfit), row.UnrealizedProfit),
             Field("PositionReturn", Percent(row.ReturnPercentage), row.ReturnPercentage),

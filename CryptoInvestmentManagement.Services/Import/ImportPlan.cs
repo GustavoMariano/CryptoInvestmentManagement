@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Goals;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.MarketData;
@@ -31,6 +32,7 @@ public sealed record ImportAssetPlan(string Asset, ImportAction Action, bool Sel
     ImportPositionValues After, int? SurvivingPositionId, ImmutableArray<int> RemovedPositionIds,
     ImmutableArray<ImportGoalImpact> GoalImpacts)
 {
+    public PositionAcquisition? Acquisition { get; init; }
     public bool AllowsAutomaticQuotes => QuoteMode == ImportQuoteMode.AutomaticAllowed;
     public bool AllowsApiDependentFeatures => AllowsAutomaticQuotes;
     public bool RequiresSeparateRemovalConfirmation => Action == ImportAction.Remove;
@@ -56,7 +58,7 @@ public sealed class PreparedImport
     public ImportSourceIdentity Source { get; }
     public string EvidenceDigest { get; }
     internal bool IsExport { get; }
-    internal PositionReconstructionResult Reconstruction { get; }
+    public PositionReconstructionResult Reconstruction { get; }
     internal ImmutableHashSet<string> ObservedAssets { get; }
     internal ImmutableHashSet<string> ObservedSpotAssets { get; }
 }

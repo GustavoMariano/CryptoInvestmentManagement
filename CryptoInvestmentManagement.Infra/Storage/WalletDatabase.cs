@@ -58,7 +58,7 @@ public sealed class WalletDatabase
         using var transaction = target.BeginTransaction(deferred: false);
         if (WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true).Version != WalletSchema.CurrentVersion)
         {
-            BackupForMutation("pre-v7", WalletSchema.Read(target, transaction, allowPrevious: true));
+            BackupForMutation("pre-v8", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
             AdvanceRevision(access);
         }
@@ -180,7 +180,7 @@ public sealed class WalletDatabase
         var layout = WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true);
         if (layout.Version != WalletSchema.CurrentVersion)
         {
-            BackupForMutation("pre-v7", WalletSchema.Read(target, transaction, allowPrevious: true));
+            BackupForMutation("pre-v8", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
         }
         var previous = WalletSchema.Read(target, transaction);
@@ -346,7 +346,7 @@ public sealed class WalletDatabase
     internal static bool SameContents(WalletSnapshot left, WalletSnapshot right)
     {
         if (left.Sequence != right.Sequence || !left.Positions.SequenceEqual(right.Positions) ||
-            !left.QuoteSettings.SequenceEqual(right.QuoteSettings))
+            !left.QuoteSettings.SequenceEqual(right.QuoteSettings) || !left.Acquisition.SequenceEqual(right.Acquisition))
             return false;
         if (right.Extras is null)
             return left.Extras is null || (left.Extras.History.Count == 0 &&

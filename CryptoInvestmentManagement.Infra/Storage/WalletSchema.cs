@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Finance;
 using Microsoft.Data.Sqlite;
 
@@ -8,7 +9,7 @@ internal static class WalletSchema
 {
     internal const string TableName = "TB_CRYPTO_COINS";
     private const int ApplicationId = 0x43494D32;
-    internal const int CurrentVersion = 7;
+    internal const int CurrentVersion = 8;
 
     private static readonly string TableSql = $"""
         CREATE TABLE TB_CRYPTO_COINS (
@@ -57,6 +58,7 @@ internal static class WalletSchema
         command.ExecuteNonQuery();
         WalletFeatureSchema.Create(connection, transaction);
         WalletImportSchema.Create(connection, transaction);
+        WalletAcquisitionSchema.Create(connection, transaction);
     }
 
     internal static int GetVersion(SqliteConnection connection, SqliteTransaction? transaction)
@@ -72,10 +74,11 @@ internal static class WalletSchema
         if (layout.Version == CurrentVersion)
             return;
 
-        if (layout.Version >= 5)
+        if (layout.Version is 5 or 6)
             WalletImportSchema.DropLegacyTables(connection, transaction);
-        if (layout.Version == 6)
+        if (layout.Version >= 6)
         {
+            WalletAcquisitionSchema.Create(connection, transaction);
             using var setVersion = Command(connection, transaction, $"PRAGMA user_version = {CurrentVersion}");
             setVersion.ExecuteNonQuery();
         }
@@ -133,7 +136,8 @@ internal static class WalletSchema
         var highWaterMark = ReadPositionSequence(connection, transaction, positions);
         var extras = layout.Version >= 4 ? WalletFeatureSchema.Read(connection, transaction, positions) : null;
         var quotes = layout.Version >= 5 ? WalletImportSchema.ReadQuotes(connection, transaction) : [];
-        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn, extras, quotes);
+        var acquisition = layout.Version >= 8 ? WalletAcquisitionSchema.Read(connection, transaction) : [];
+        return new WalletSnapshot(positions, highWaterMark, layout.HasHistoricalColumn, extras, quotes, acquisition);
     }
 
     internal static List<StoredPosition> ReadPositions(SqliteConnection connection, SqliteTransaction transaction,
@@ -231,6 +235,8 @@ internal static class WalletSchema
         if (snapshot.Extras is not null)
             WalletFeatureSchema.Restore(connection, transaction, snapshot.Extras);
         WalletImportSchema.Restore(connection, transaction, snapshot.QuoteSettings);
+        foreach (var (position, acquisition) in snapshot.Acquisition)
+            WalletAcquisitionSchema.Write(connection, transaction, position, acquisition);
     }
 
     private static decimal ReadDecimal(SqliteDataReader reader, int ordinal, bool legacy) =>
@@ -278,6 +284,15 @@ internal static class WalletSchema
                 if (!schemaObjects.Remove(expected.Name, out var found) || found.Type != expected.Type ||
                     found.Sql.ReplaceLineEndings("\n") != expected.Sql.ReplaceLineEndings("\n"))
                     throw new InvalidDataException("The wallet does not contain the expected import and quote settings schema.");
+            }
+        }
+        if (actualVersion >= 8)
+        {
+            foreach (var expected in WalletAcquisitionSchema.Objects)
+            {
+                if (!schemaObjects.Remove(expected.Name, out var found) || found.Type != expected.Type ||
+                    found.Sql.ReplaceLineEndings("\n") != expected.Sql.ReplaceLineEndings("\n"))
+                    throw new InvalidDataException("The wallet does not contain the position acquisition schema.");
             }
         }
         if (schemaObjects.Count != 0)
@@ -347,6 +362,7 @@ internal sealed record StoredPosition(int Id, string Symbol, decimal Quantity, d
     decimal TargetProfitPrice, string? HistoricalAssetId);
 
 internal sealed record WalletSnapshot(IReadOnlyList<StoredPosition> Positions, int Sequence, bool HasHistoricalColumn,
-    WalletExtras? Extras, ImmutableArray<AssetQuoteSettings> QuoteSettings);
+    WalletExtras? Extras, ImmutableArray<AssetQuoteSettings> QuoteSettings,
+    IReadOnlyDictionary<int, PositionAcquisition> Acquisition);
 
 internal readonly record struct WalletLayout(int Version, bool HasHistoricalColumn);

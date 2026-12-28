@@ -105,7 +105,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
 
             if (Rows.Any(UsesStoredQuote))
                 items.Add(_localization["PortfolioMarketCached"]);
-            if (Rows.Any(row => row.IsManualOnly))
+            if (Rows.Count > 0 && Rows.All(row => row.IsManualOnly))
                 items.Add(_localization["ImportModeManualOnly"]);
             if (IsStale)
                 items.Add(_localization["PortfolioMarketStale"]);
