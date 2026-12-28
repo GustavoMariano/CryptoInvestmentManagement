@@ -154,6 +154,17 @@
 
         <ScrollViewer Grid.Row="1" x:Name="SummaryViewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <TextBlock Text="{Binding FinancialCoverage}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FinancialCoverage}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <UniformGrid x:Name="FinancialCards" Columns="4" Margin="-4,0,-4,3">
                     <Border Style="{StaticResource FinancialCard}">
                         <Grid>

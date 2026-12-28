@@ -14,6 +14,16 @@ public static class InventoryArithmetic
 
     public static decimal? AddCapital(decimal left, decimal right) => DecimalPrecision.Sum([left, right]);
 
+    public static decimal? EstimateResidualCapital(decimal quantity, decimal unpriced, decimal knownCapital)
+    {
+        if (quantity <= 0m || unpriced <= 0m || knownCapital <= 0m ||
+            DecimalPrecision.CompareAverageToTarget(quantity, unpriced, 0.001m) > 0)
+            return null;
+        if (DecimalPrecision.MultiplyDivideByDifference(knownCapital, unpriced, quantity, unpriced) is not (> 0m and <= 1m))
+            return null;
+        return DecimalPrecision.MultiplyDivideByDifference(knownCapital, quantity, quantity, unpriced);
+    }
+
     public static decimal? RemainingCapital(decimal capital, decimal before, decimal remaining, bool roundCapital = false)
     {
         if (capital < 0m || before <= 0m || remaining < 0m || remaining > before)

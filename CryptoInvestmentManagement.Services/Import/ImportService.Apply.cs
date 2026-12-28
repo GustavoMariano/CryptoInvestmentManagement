@@ -63,7 +63,8 @@ public sealed partial class ImportService
                 asset.Reconstructed.Quantity is > 0m && asset.Reconstructed.CapitalUsd is null),
             plan.Assets.Count(asset => observed.Contains(asset.Asset) &&
                 (asset.Reconstructed.Quantity is null || asset.Issues.HasFlag(ImportPlanIssue.ReconstructionPending))),
-            prepared.Reconstruction.Assets.Count(asset => asset.Quantity is > 0m && asset.CapitalUsd is > 0m && asset.HasEstimatedCost));
+            plan.Assets.Count(asset => asset.Acquisition?.Estimated == true &&
+                (asset.Selected ? asset.After : asset.Before).CapitalUsd is > 0m));
     }
 
     public ImportCommitResult Apply(ImportApproval approval, CancellationToken cancellationToken = default) =>

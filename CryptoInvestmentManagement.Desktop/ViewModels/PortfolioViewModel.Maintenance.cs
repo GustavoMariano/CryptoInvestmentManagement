@@ -34,7 +34,7 @@ public sealed partial class PortfolioViewModel
         SelectedPosition = null;
         ShowNotice(null);
         foreach (var property in new[] { nameof(Snapshot), nameof(Rows), nameof(Distribution), nameof(TotalInvested),
-            nameof(PortfolioValue), nameof(TotalProfit), nameof(TotalReturn), nameof(DistributionTotal), nameof(HasPositions),
+            nameof(PortfolioValue), nameof(TotalProfit), nameof(TotalReturn), nameof(FinancialCoverage), nameof(DistributionTotal), nameof(HasPositions),
             nameof(HasDistribution), nameof(IsEmpty), nameof(IsPartial), nameof(IsStale), nameof(StatusText) })
             OnPropertyChanged(property);
     }

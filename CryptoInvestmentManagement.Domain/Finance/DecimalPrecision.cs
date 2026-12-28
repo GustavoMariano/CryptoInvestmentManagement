@@ -14,6 +14,9 @@ internal static class DecimalPrecision
     internal static decimal? MultiplyDivide(decimal amount, decimal multiplier, decimal divisor) =>
         Round(Units(amount) * Units(multiplier), Units(divisor) * Unit);
 
+    internal static decimal? MultiplyDivideByDifference(decimal amount, decimal multiplier, decimal total, decimal part) =>
+        Round(Units(amount) * Units(multiplier), (Units(total) - Units(part)) * Unit);
+
     internal static decimal? ApplyPercentage(decimal amount, decimal change) =>
         Round(Units(amount) * (100 * Unit + Units(change)), 100 * Unit * Unit);
 

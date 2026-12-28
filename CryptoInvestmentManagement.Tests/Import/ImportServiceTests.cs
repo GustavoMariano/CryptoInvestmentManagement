@@ -17,6 +17,46 @@ namespace CryptoInvestmentManagement.Tests.Import;
 
 public sealed class ImportServiceTests
 {
+    [Theory]
+    [InlineData("1.000001", "800", false)]
+    [InlineData("1", "999", true)]
+    [InlineData("0.999999", "800", true)]
+    [InlineData("0.5", "10000", false)]
+    public void ForecastsOnlySmallRepresentableResiduals(string unpriced, string basis, bool expected)
+    {
+        var remaining = decimal.Parse(unpriced, System.Globalization.CultureInfo.InvariantCulture);
+        var capital = decimal.Parse(basis, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(expected, CryptoInvestmentManagement.Domain.Import.InventoryArithmetic
+            .EstimateResidualCapital(1000m, remaining, capital).HasValue);
+    }
+
+    [Fact]
+    public void ResidualWithMoreDecimalPlacesThanTheWholeBalanceRemainsEstimable()
+    {
+        const decimal residue = 0.0000000123456789123456789123m;
+        var estimate = CryptoInvestmentManagement.Domain.Import.InventoryArithmetic.EstimateResidualCapital(80m, residue, 500m);
+        Assert.True(estimate > 500m && estimate < 500.000001m);
+    }
+
+    [Fact]
+    public async Task EstimatedResidualSurvivesReopeningAndManualEditClearsProvenance()
+    {
+        using var local = new Fixture();
+        var source = await PrepareExport(local.Service,
+            Row("A", "999", 1, operation: "Transaction Buy"),
+            Row("USD", "-999", 1, operation: "Transaction Spend"),
+            Row("A", "1", 2, operation: "Deposit"));
+        Assert.Equal(ImportCommitStatus.Applied, local.Service.ApplyAutomatically(source, Token).Status);
+        var reader = new WalletImportSnapshotReader(new WalletDatabase(local.Wallet.DatabasePath));
+        var saved = Assert.Single(reader.Read(Token).Positions);
+        Assert.Equal(1000m, saved.CapitalUsd);
+        Assert.True(saved.Acquisition!.Estimated);
+        Assert.Equal(999m, saved.Acquisition.KnownRemainingUsd);
+        Assert.Equal(ImportCommitStatus.NoChanges, local.Service.ApplyAutomatically(source, Token).Status);
+        Assert.True(local.Wallet.Service.UpdateCoin(saved.Id, new Coin(saved.Id, "A", 1000m, 1010m, 0m)));
+        Assert.Null(Assert.Single(reader.Read(Token).Positions).Acquisition);
+    }
+
     private static readonly DateTimeOffset Start = new(2045, 1, 5, 0, 0, 0, TimeSpan.Zero);
     private static readonly BinanceCsvContext Interval = new(TimeZoneInfo.Utc, Start, Start.AddDays(1), BinanceCsvCoverage.Partial);
     private static readonly LocalImportEvidence Proof = new("synthetic-proof");

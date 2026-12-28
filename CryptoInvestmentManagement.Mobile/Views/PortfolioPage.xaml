@@ -48,7 +48,7 @@
                                     <Label Text="{Binding TotalLabel}" Style="{StaticResource Caption}" />
                                     <Label Text="{Binding ValuedTotal}" FontSize="30" FontAttributes="Bold"
                                            LineBreakMode="CharacterWrap" AutomationId="PortfolioTotal" />
-                                    <Label Text="{Binding Subtotal}" IsVisible="{Binding IsPartial}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding FinancialCoverage}" IsVisible="{Binding HasFinancialCoverage}" Style="{StaticResource Caption}" />
                                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="{Binding CapitalLabel}" Style="{StaticResource Caption}" />

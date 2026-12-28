@@ -178,7 +178,6 @@ public class PortfolioCalculatorTests
     }
 
     [Theory]
-    [InlineData("BTC", 1, 0)]
     [InlineData("BTC", 0, 10)]
     [InlineData(" ", 1, 10)]
     public void Calculate_WithInvalidPosition_LeavesValuationUndefined(string symbol, int quantity, int capital)
@@ -192,6 +191,38 @@ public class PortfolioCalculatorTests
         Assert.Equal(50m, row.TargetProfitPrice);
         Assert.Equal(capital == 0 ? null : (decimal?)capital, summary.TotalInvested);
         Assert.Null(summary.CurrentValue);
+    }
+
+    [Fact]
+    public void MixedCoverageUsesSeparateCapitalValueAndMatchedPerformance()
+    {
+        var totals = PortfolioCalculator.Calculate([
+            (new Coin(1, "A", 1m, 100m, 0m), 150m),
+            (new Coin(2, "B", 1m, 200m, 0m), 100m),
+            (new Coin(3, "C", 1m, null, 0m), 50m),
+            (new Coin(4, "D", 1m, 100m, 0m), null)
+        ]);
+        Assert.Equal(400m, totals.Consolidated.Invested);
+        Assert.Equal(300m, totals.Consolidated.Value);
+        Assert.Equal(-50m, totals.Consolidated.Profit);
+        Assert.Equal(-16.6667m, decimal.Round(totals.Consolidated.Return!.Value, 4));
+        Assert.Equal(3, totals.Consolidated.CostCount);
+        Assert.Equal(3, totals.ValuedPositionCount);
+        Assert.Equal(2, totals.Consolidated.MatchedCount);
+        Assert.Null(totals.CurrentValue);
+        Assert.Null(totals.TotalProfit);
+    }
+
+    [Fact]
+    public void ZeroCapitalAndZeroProfitAreDistinctFromUnavailableValues()
+    {
+        var free = PortfolioCalculator.Calculate([(new Coin(1, "FREE", 1m, 0m, 0m), 20m)]).Consolidated;
+        Assert.Equal(new PortfolioConsolidation(0m, 20m, 20m, null, 1, 1, false), free);
+        var even = PortfolioCalculator.Calculate([(new Coin(1, "EVEN", 1m, 20m, 0m), 20m)]).Consolidated;
+        Assert.Equal(0m, even.Profit);
+        Assert.Equal(0m, even.Return);
+        var unknown = PortfolioCalculator.Calculate([(new Coin(1, "UNKNOWN", 1m, null, 0m), null)]).Consolidated;
+        Assert.Equal(new PortfolioConsolidation(null, null, null, null, 0, 0, false), unknown);
     }
 
     [Fact]

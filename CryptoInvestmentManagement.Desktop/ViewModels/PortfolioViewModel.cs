@@ -63,10 +63,15 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         }
     }
 
-    public decimal? TotalInvested => _snapshot?.Summary.TotalInvested;
-    public decimal? PortfolioValue => _snapshot?.Summary.CurrentValue;
-    public decimal? TotalProfit => _snapshot?.Summary.TotalProfit;
-    public decimal? TotalReturn => _snapshot?.Summary.ReturnPercentage;
+    public decimal? TotalInvested => _snapshot?.Summary.Consolidated.Invested;
+    public decimal? PortfolioValue => _snapshot?.Summary.Consolidated.Value;
+    public decimal? TotalProfit => _snapshot?.Summary.Consolidated.Profit;
+    public decimal? TotalReturn => _snapshot?.Summary.Consolidated.Return;
+    public string FinancialCoverage => _snapshot?.Summary is { Positions.Count: > 0 } s &&
+        (s.Consolidated.MatchedCount < s.Positions.Count || s.Consolidated.HasEstimatedCost)
+        ? string.Format(_localization.Culture, _localization["PortfolioFinancialCoverage"],
+            s.Consolidated.CostCount, s.ValuedPositionCount, s.Consolidated.MatchedCount, s.Positions.Count) +
+            (s.Consolidated.HasEstimatedCost ? " · " + _localization["PortfolioFinancialEstimated"] : "") : "";
     public decimal? DistributionTotal => PortfolioValue ?? _snapshot?.Summary.ValuedSubtotal;
     public bool HasPositions => Rows.Count > 0;
     public bool HasDistribution => Distribution.Count > 0;
@@ -206,6 +211,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TotalProfit));
         OnPropertyChanged(nameof(TotalReturn));
         OnPropertyChanged(nameof(DistributionTotal));
+        OnPropertyChanged(nameof(FinancialCoverage));
         OnPropertyChanged(nameof(HasPositions));
         OnPropertyChanged(nameof(HasDistribution));
         OnPropertyChanged(nameof(IsEmpty));

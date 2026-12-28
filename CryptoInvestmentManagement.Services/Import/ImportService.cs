@@ -244,19 +244,33 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
             !zero && (balances.Quantity is not > 0m || balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
             issues |= UnsupportedPositionValues;
 
+        bool residualEstimate = false;
+        if (automatic && issues == None && balances is { Quantity: > 0m, CapitalUsd: null } &&
+            reconstructed is { UnpricedQuantity: > 0m, KnownRemainingUsd: > 0m } residual &&
+            (residual.Issues & (ReconstructionIssue.PrecisionLimit | ReconstructionIssue.UnattributedInvalidRecord |
+                ReconstructionIssue.NegativeInventory)) == 0 &&
+            InventoryArithmetic.EstimateResidualCapital(balances.Quantity.Value, residual.UnpricedQuantity.Value,
+                residual.KnownRemainingUsd.Value) is decimal estimated &&
+            InventoryArithmetic.Average(estimated, balances.Quantity.Value) is decimal average)
+        {
+            balances = balances with { CapitalUsd = estimated, AverageUsd = average };
+            residualEstimate = true;
+        }
+
         PositionAcquisition? acquisition = null;
         if (automatic && reconstructed is not null && balances.Quantity is > 0m)
         {
             var observations = reconstructed.Accounts.Where(account => account.Key.Account == "Spot")
                 .SelectMany(account => account.Sources).SelectMany(source => source.LocalEvidence)
                 .Select(evidence => evidence.Reference).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
-            var quality = balances.CapitalUsd is null ? "CSV: " + reconstructed.Issues
+            var quality = residualEstimate ? "CSV: residual estimated at the known weighted average (99.90% quantity / USD 1 limit)"
+                : balances.CapitalUsd is null ? "CSV: " + reconstructed.Issues
                 : reconstructed.HasEstimatedCost ? "CSV and estimated settlements" : "CSV settlement and reconciled movements";
             var description = string.Join("; ", observations.Prepend(quality));
             var provenance = description[..Math.Min(512, description.Length)];
             acquisition = new(reconstructed.AcquiredQuantity, reconstructed.SoldQuantity,
-                reconstructed.HistoricalOutlayUsd, reconstructed.HasEstimatedCost, provenance,
-                balances.CapitalUsd is null ? reconstructed.KnownRemainingUsd : null, reconstructed.UnpricedQuantity);
+                reconstructed.HistoricalOutlayUsd, residualEstimate || reconstructed.HasEstimatedCost, provenance,
+                balances.CapitalUsd is null || residualEstimate ? reconstructed.KnownRemainingUsd : null, reconstructed.UnpricedQuantity);
         }
 
         if (issues == None)
