@@ -47,10 +47,11 @@ public sealed class WalletAssetMigrationTests
         files.Database.CreateBackup(backup);
         files.Database.ValidateOrUpgrade();
         files.Database.ValidateOrUpgrade();
-        Assert.Equal(layoutBefore, Layout(files));
+        Assert.Equal(((string)layoutBefore!).Replace("AmountInvested TEXT NOT NULL", "AmountInvested TEXT", StringComparison.Ordinal)
+            .ReplaceLineEndings("\n"), ((string)Layout(files)!).ReplaceLineEndings("\n"));
         using (var connection = TemporaryWallet.Open(files.DatabasePath, SqliteOpenMode.ReadOnly))
         {
-            Assert.Equal(5L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
+            Assert.Equal(7L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
             if (version == 2)
                 Assert.Equal("48543", TemporaryWallet.Scalar(connection, "SELECT MarketAssetId FROM TB_CRYPTO_COINS WHERE Id = 7"));
         }
@@ -133,7 +134,7 @@ public sealed class WalletAssetMigrationTests
     private static object? Layout(TemporaryWallet wallet)
     {
         using var connection = TemporaryWallet.Open(wallet.DatabasePath, SqliteOpenMode.ReadOnly);
-        return TemporaryWallet.Scalar(connection, "SELECT rootpage || sql FROM sqlite_schema WHERE name = 'TB_CRYPTO_COINS'");
+        return TemporaryWallet.Scalar(connection, "SELECT sql FROM sqlite_schema WHERE name = 'TB_CRYPTO_COINS'");
     }
 
     internal static void CreatePrevious(string path, int version)

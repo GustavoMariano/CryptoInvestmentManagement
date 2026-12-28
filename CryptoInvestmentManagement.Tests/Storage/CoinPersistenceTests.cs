@@ -204,6 +204,6 @@ public sealed class CoinPersistenceTests
         Assert.Equal("11", TemporaryWallet.Scalar(connection, "SELECT AmountInvested FROM TB_CRYPTO_COINS"));
     }
 
-    private static (int, string?, decimal, decimal, decimal) Values(Coin position) =>
+    private static (int, string?, decimal, decimal?, decimal) Values(Coin position) =>
         (position.Id, position.Symbol, position.Quantity, position.AmountInvested, position.TargetProfitPrice);
 }

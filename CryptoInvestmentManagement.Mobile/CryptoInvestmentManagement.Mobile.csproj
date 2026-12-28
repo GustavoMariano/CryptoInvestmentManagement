@@ -36,7 +36,19 @@
   <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <!-- CoreCLR must be able to load CoreLib from a Debug APK installed without IDE-side deployment files. -->
+    <AndroidEnableFastDeployment Condition="'$(Configuration)' == 'Debug'">false</AndroidEnableFastDeployment>
   </PropertyGroup>
+
+  <Target Name="SkipAndroidSatellitesForNonEmittingDesignTimeBuild"
+          AfterTargets="_GenerateSatelliteAssemblyInputs"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'
+                     and '$(DesignTimeBuild)' == 'true' and '$(SkipCompilerExecution)' == 'true'">
+    <!-- Satellite generation requires the template DLL, which this IDE-only invocation does not emit. -->
+    <ItemGroup>
+      <_SatelliteAssemblyResourceInputs Remove="@(_SatelliteAssemblyResourceInputs)" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <Compile Include="..\Shared\ImportPresentation\*.cs" Link="ImportPresentation\%(Filename)%(Extension)" />

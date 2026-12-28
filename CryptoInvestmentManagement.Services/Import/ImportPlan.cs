@@ -15,8 +15,7 @@ public enum ImportPlanIssue
 {
     None = 0, AbsentFromSource = 1, ReconstructionPending = 2, AmbiguousSymbol = 4, UnsupportedPositionValues = 8,
     ScopeMatchRequired = 16, MultiplePositions = 32, SurvivorRequired = 64, GoalReviewRequired = 128,
-    IncompatibleGoalReview = 256, ValuesUnchanged = 512, NoLocalPositionToRemove = 1024,
-    AlreadyImported = 2048, OverlappingImport = 4096, InvalidCorrection = 8192
+    IncompatibleGoalReview = 256, ValuesUnchanged = 512, NoLocalPositionToRemove = 1024
 }
 
 public sealed record ImportAssetSelection(bool Selected = true, bool ConfirmScopeMatch = false, int? SurvivorId = null,
@@ -37,29 +36,26 @@ public sealed record ImportAssetPlan(string Asset, ImportAction Action, bool Sel
     public bool RequiresSeparateRemovalConfirmation => Action == ImportAction.Remove;
 }
 
-public sealed record ImportSourceIdentity(string Sha256, string AccountScope, string TimeZoneId,
+public sealed record ImportSourceIdentity(string AccountScope, string TimeZoneId,
     DateTimeOffset IntervalStart, DateTimeOffset IntervalEnd, BinanceCsvCoverage Coverage);
-
-public sealed record ImportEvidenceRecord(int Record, int Line, int GroupRecord, string? Asset,
-    BinanceOperation Operation, BinanceGroupStatus GroupStatus, BinanceGroupIssue GroupIssues);
 
 public sealed class PreparedImport
 {
     internal PreparedImport(ImportSourceIdentity source, string evidenceDigest, PositionReconstructionResult reconstruction,
         ImmutableHashSet<string> observedAssets, ImmutableHashSet<string> observedSpotAssets,
-        ImmutableArray<ImportEvidenceRecord> evidenceRecords)
+        bool isExport)
     {
         Source = source;
         EvidenceDigest = evidenceDigest;
         Reconstruction = reconstruction;
         ObservedAssets = observedAssets;
         ObservedSpotAssets = observedSpotAssets;
-        EvidenceRecords = evidenceRecords;
+        IsExport = isExport;
     }
 
     public ImportSourceIdentity Source { get; }
     public string EvidenceDigest { get; }
-    public ImmutableArray<ImportEvidenceRecord> EvidenceRecords { get; }
+    internal bool IsExport { get; }
     internal PositionReconstructionResult Reconstruction { get; }
     internal ImmutableHashSet<string> ObservedAssets { get; }
     internal ImmutableHashSet<string> ObservedSpotAssets { get; }
@@ -68,7 +64,7 @@ public sealed class PreparedImport
 public sealed class ImportPlan
 {
     internal ImportPlan(PreparedImport prepared, ImportWalletRevision revision, ImmutableArray<ImportAssetPlan> assets,
-        ImmutableArray<FinancialGoal> portfolioGoals, ImmutableArray<BinanceCsvRecord> diagnostics, Guid? correctsBatch)
+        ImmutableArray<FinancialGoal> portfolioGoals, ImmutableArray<BinanceCsvRecord> diagnostics)
     {
         Source = prepared.Source;
         EvidenceDigest = prepared.EvidenceDigest;
@@ -77,11 +73,9 @@ public sealed class ImportPlan
         Assets = assets;
         PortfolioGoals = portfolioGoals;
         BatchDiagnostics = diagnostics;
-        CorrectsBatch = correctsBatch;
     }
 
     public Guid Id { get; } = Guid.NewGuid();
-    public int RulesVersion { get; } = 1;
     public ImportSourceIdentity Source { get; }
     public string EvidenceDigest { get; }
     public ImportWalletRevision WalletRevision { get; }
@@ -89,7 +83,6 @@ public sealed class ImportPlan
     public ImmutableArray<ImportAssetPlan> Assets { get; }
     public ImmutableArray<FinancialGoal> PortfolioGoals { get; }
     public ImmutableArray<BinanceCsvRecord> BatchDiagnostics { get; }
-    public Guid? CorrectsBatch { get; }
 }
 
 public sealed record ImportConfirmation(Guid PlanId, bool ConfirmSelectedChanges, ImmutableArray<int> ConfirmedRemovals);

@@ -7,7 +7,7 @@ internal static class BinanceOperationClassifier
     public static BinanceOperation Classify(WalletMovement? movement) => movement?.Operation switch
     {
         null => BinanceOperation.InvalidRecord,
-        "Internal Transfer" or "Transfer Between Spot Account and Funding Wallet" or
+        "Internal Transfer" or "Transfer Between Spot Account and Funding Wallet" or "Transfer Between Spot and Funding" or
             "Transfer Between Main Account and Futures Account" => BinanceOperation.Transfer,
         "Funding Fee" or "Realized Profit and Loss" => BinanceOperation.Futures,
         _ when movement.AccountScope == ImportAccountScope.OutOfScope => BinanceOperation.Futures,
@@ -15,7 +15,7 @@ internal static class BinanceOperationClassifier
         "Transaction Spend" => BinanceOperation.Spend,
         "Transaction Sold" => BinanceOperation.Sold,
         "Transaction Revenue" => BinanceOperation.Revenue,
-        "Binance Convert" => BinanceOperation.Convert,
+        "Binance Convert" or "Small Assets Exchange BNB" => BinanceOperation.Convert,
         "Fee" or "Transaction Fee" => BinanceOperation.Fee,
         "Deposit" => BinanceOperation.Deposit,
         "Withdraw" => BinanceOperation.Withdrawal,
@@ -27,6 +27,7 @@ internal static class BinanceOperationClassifier
         "Simple Earn Flexible Interest" or "Simple Earn Locked Rewards" => BinanceOperation.EarnYield,
         "Airdrop Assets" or "Distribution" or "Staking Rewards" => BinanceOperation.Reward,
         "Token Swap - Distribution" => BinanceOperation.Migration,
+        "Asset Recovery" => BinanceOperation.AssetRecovery,
         _ => BinanceOperation.Unknown
     };
 }

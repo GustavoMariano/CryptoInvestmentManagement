@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
 using System.Text;
 using CryptoInvestmentManagement.Domain.Coins;
 using CryptoInvestmentManagement.Domain.Finance;
@@ -23,6 +22,163 @@ public sealed class ImportServiceTests
     private static readonly LocalImportEvidence Proof = new("synthetic-proof");
     private const string Header = "User ID,Time,Account,Operation,Coin,Change,Remark";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task ExportReconstructsPurchasesSalesConversionAndFeesFromCsvAlone()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("BTC", "2.0000000000000000000000000000", 1, operation: "Transaction Buy"),
+            Row("USD", "-20", 1, operation: "Transaction Spend"),
+            Row("USD", "-2", 1, operation: "Transaction Fee"),
+            Row("BTC", "2.5", 2, operation: "Transaction Buy"),
+            Row("USD", "-38", 2, operation: "Transaction Spend"),
+            Row("BTC", "-0.5", 2, operation: "Transaction Fee"),
+            Row("BTC", "-1", 3, operation: "Transaction Sold"),
+            Row("USD", "18", 3, operation: "Transaction Revenue"),
+            Row("USD", "-1", 3, operation: "Transaction Fee"),
+            Row("BTC", "-0.5", 4, operation: "Withdraw"),
+            Row("USD", "-0.0000000000000000000000000025", 5, operation: "Binance Convert"),
+            Row("ETH", "0.0000000000000000000000000001", 5, operation: "Binance Convert"));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(2, plan.Assets.Length);
+        Assert.Equal(new ImportPositionValues(2.5m, 37.5m, 15m), Asset(plan, "BTC").Reconstructed);
+        Assert.Equal(new ImportPositionValues(0.0000000000000000000000000001m, 0.0000000000000000000000000025m, 25m),
+            Asset(plan, "ETH").Reconstructed);
+        Assert.All(plan.Assets, item => Assert.Equal(ImportAction.Add, item.Action));
+        Assert.Equal(BinanceCsvCoverage.Unknown, prepared.Source.Coverage);
+        Assert.Equal(Start.AddSeconds(1), prepared.Source.IntervalStart);
+        Assert.Equal(Start.AddSeconds(5), prepared.Source.IntervalEnd);
+        Assert.Empty(local.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task ExportLimitsPendingInventoryToAffectedAssetsAndDoesNotUseUsdtAsUsd()
+    {
+        using var local = new Fixture();
+        var old = local.Insert("SHORT", 10, 90);
+        var prepared = await PrepareExport(local.Service,
+            Row("SHORT", "-1", 1, operation: "Withdraw"),
+            Row("DEPOSIT", "3", 2),
+            Row("BTC", "1", 3, operation: "Transaction Buy"),
+            Row("USDT", "-28", 3, operation: "Transaction Spend"),
+            Row("BAD", "1.2.3", 4),
+            Row("NEW", "2", 5, operation: "Transaction Buy"),
+            Row("USD", "-22", 5, operation: "Transaction Spend"));
+        var preview = local.Service.Preview(prepared, new Dictionary<string, ImportAssetSelection> { ["NEW"] = new() }, Token);
+        var shortage = Asset(preview, "SHORT");
+        Assert.Equal(ImportAction.Preserve, shortage.Action);
+        Assert.Equal(old.Id, Assert.Single(shortage.BeforePositions).Position.Id);
+        Assert.True(shortage.ReconstructionIssues.HasFlag(ReconstructionIssue.NegativeInventory));
+        Assert.True(Asset(preview, "DEPOSIT").ReconstructionIssues.HasFlag(ReconstructionIssue.HistoricalCostUnknown));
+        Assert.True(Asset(preview, "BTC").ReconstructionIssues.HasFlag(ReconstructionIssue.HistoricalCostUnknown));
+        Assert.True(Asset(preview, "USDT").ReconstructionIssues.HasFlag(ReconstructionIssue.NegativeInventory));
+        Assert.True(Asset(preview, "BAD").ReconstructionIssues.HasFlag(ReconstructionIssue.UnresolvedGroup));
+        var approved = local.Service.Confirm(preview, new(preview.Id, true, []), Token).Approval!;
+        var applied = local.Service.Apply(approved, Token);
+        Assert.Equal(ImportCommitStatus.Applied, applied.Status);
+        Assert.Equal("NEW", Assert.Single(applied.Assets).Symbol);
+        Assert.True(File.Exists(applied.BackupPath));
+        Assert.Empty(local.Handler.Requests);
+    }
+
+    [Fact]
+    public async Task ExportPreservesEqualRowsAndDoesNotAttachFeesToCompetingTrades()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("BTC", "8", 1, operation: "Transaction Buy"), Row("USD", "-80", 1, operation: "Transaction Spend"),
+            Row("BTC", "-1", 2, operation: "Withdraw"), Row("BTC", "-1", 2, operation: "Withdraw"),
+            Row("ETH", "2", 3, operation: "Transaction Buy"), Row("USD", "-10", 3, operation: "Transaction Spend"),
+            Row("OTHER", "3", 3, operation: "Binance Convert"), Row("USD", "-6", 3, operation: "Binance Convert"),
+            Row("USD", "-0.1", 3, operation: "Transaction Fee"));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(6, 60, 10), Asset(plan, "BTC").Reconstructed);
+        Assert.True(Asset(plan, "ETH").ReconstructionIssues.HasFlag(ReconstructionIssue.UnresolvedGroup));
+        Assert.True(Asset(plan, "OTHER").ReconstructionIssues.HasFlag(ReconstructionIssue.UnresolvedGroup));
+    }
+
+    [Fact]
+    public async Task ProofOfConversionDebitDoesNotInventUsdValuationForTheCredit()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("BTC", "4", 1, operation: "Transaction Buy"), Row("USD", "-80", 1, operation: "Transaction Spend"),
+            Row("BTC", "-1", 2, operation: "Binance Convert"), Row("ETH", "5", 2, operation: "Binance Convert"));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(3, 60, 20), Asset(plan, "BTC").Reconstructed);
+        Assert.Equal(ImportAction.Add, Asset(plan, "BTC").Action);
+        Assert.Equal(new ImportPositionValues(5, null, null), Asset(plan, "ETH").Reconstructed);
+        Assert.True(Asset(plan, "ETH").ReconstructionIssues.HasFlag(ReconstructionIssue.HistoricalCostUnknown));
+    }
+
+    [Fact]
+    public async Task MixedTimestampBasesBlockOnlyAssetsThatDependOnTheirRelativeOrder()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("BTC", "4", 1, operation: "Transaction Buy"), Row("USD", "-80", 1, operation: "Transaction Spend"),
+            "synthetic,2045-01-05T00:00:02Z,Spot,Withdraw,BTC,-1,",
+            "synthetic,2045-01-05T00:00:03Z,Spot,Transaction Buy,ETH,5,",
+            "synthetic,2045-01-05T00:00:03Z,Spot,Transaction Spend,USD,-10,");
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.True(Asset(plan, "BTC").ReconstructionIssues.HasFlag(ReconstructionIssue.UncertainOrder));
+        Assert.Equal(ImportAction.Add, Asset(plan, "ETH").Action);
+    }
+
+    [Fact]
+    public async Task ExportKeepsSignedQuantitiesWhenCompetingLegsAndOrderLeaveCostUnknown()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("GOOD", "2", 1, operation: "Transaction Buy"), Row("USD", "-25", 1, operation: "Transaction Spend"),
+            Row("ORIGIN", "2", 2, operation: "Transaction Buy"), Row("USD", "-20", 2, operation: "Transaction Spend"),
+            Row("ORIGIN", "-0.5", 3, operation: "Binance Convert"), Row("DEST", "4", 3, operation: "Binance Convert"),
+            Row("DEST", "1", 3, operation: "Binance Convert"), Row("ORIGIN", "-0.1", 3, operation: "Transaction Fee"),
+            Row("USD", "1", 4, operation: "Unclassified export event"));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(1.4m, null, null), Asset(plan, "ORIGIN").Reconstructed);
+        Assert.Equal(new ImportPositionValues(5m, null, null), Asset(plan, "DEST").Reconstructed);
+        Assert.True(Asset(plan, "ORIGIN").ReconstructionIssues.HasFlag(ReconstructionIssue.UncertainOrder));
+        Assert.Equal(new ImportPositionValues(2m, 25m, 12.5m), Asset(plan, "GOOD").Reconstructed);
+        Assert.Equal(ImportAction.Add, Asset(plan, "GOOD").Action);
+    }
+
+    [Fact]
+    public async Task ExportSpotMovementsAffectQuantityRegardlessOfCostOrExternalEarnBalances()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("ASSET", "2", 1, operation: "Transaction Buy"), Row("USD", "-20", 1, operation: "Transaction Spend"),
+            Row("ASSET", "-1", 2, operation: "Simple Earn Flexible Subscription"),
+            Row("ASSET", "0.4", 3, operation: "Simple Earn Flexible Redemption"),
+            Row("ASSET", "1", 2, account: "Earn", operation: "Simple Earn Flexible Subscription"),
+            Row("ASSET", "-0.4", 3, account: "Earn", operation: "Simple Earn Flexible Redemption"),
+            Row("SHORT", "-2", 1, operation: "Withdraw"), Row("SHORT", "3", 4));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(1.4m, null, null), Asset(plan, "ASSET").Reconstructed);
+        Assert.Null(Asset(plan, "SHORT").Reconstructed.Quantity);
+        Assert.True(Asset(plan, "SHORT").ReconstructionIssues.HasFlag(ReconstructionIssue.NegativeInventory));
+    }
+
+    [Fact]
+    public async Task ExportSeparatesDustConversionsFromOrdinaryConversionsAtTheSameSecond()
+    {
+        using var local = new Fixture();
+        var prepared = await PrepareExport(local.Service,
+            Row("DUST", "1", 1, operation: "Transaction Buy"), Row("USD", "-10", 1, operation: "Transaction Spend"),
+            Row("DUST", "-0.2", 2, operation: "Small Assets Exchange BNB"),
+            Row("BNB", "0.1", 2, operation: "Small Assets Exchange BNB"),
+            Row("KNOWN", "3", 2, operation: "Binance Convert"), Row("USD", "-12", 2, operation: "Binance Convert"),
+            Row("RECOVERY", "3", 3, operation: "Asset Recovery"),
+            Row("RECOVERY", "-0.1", 4, operation: "Transfer Between Spot and Funding"),
+            Row("RECOVERY", "0.1", 4, account: "Funding", operation: "Transfer Between Spot and Funding"));
+        var plan = local.Service.Preview(prepared, cancellationToken: Token);
+        Assert.Equal(new ImportPositionValues(3m, 12m, 4m), Asset(plan, "KNOWN").Reconstructed);
+        Assert.Equal(new ImportPositionValues(0.1m, null, null), Asset(plan, "BNB").Reconstructed);
+        Assert.Equal(new ImportPositionValues(2.9m, null, null), Asset(plan, "RECOVERY").Reconstructed);
+        Assert.False(Asset(plan, "RECOVERY").ReconstructionIssues.HasFlag(ReconstructionIssue.UnsupportedOperation));
+    }
 
     [Fact]
     public async Task PreviewsBeforeAndAfterWithoutChangingWalletCacheGoalsOrHistory()
@@ -225,7 +381,6 @@ public sealed class ImportServiceTests
         var revised = Evidence([("MATCH", 2, 13), ("EXTRA", 1, 9)]);
         Assert.Equal(ImportApprovalStatus.EvidenceChanged, local.Service.ValidateApproval(approved, revised, cancellationToken: Token));
         var revisedPrepared = await Prepare(local.Service, revised, [Row("MATCH", "2"), Row("EXTRA", "1")]);
-        Assert.Equal(prepared.Source.Sha256, revisedPrepared.Source.Sha256);
         Assert.NotEqual(prepared.EvidenceDigest, revisedPrepared.EvidenceDigest);
         Assert.Equal(13, Asset(local.Service.Preview(revisedPrepared, cancellationToken: Token), "MATCH").Reconstructed.CapitalUsd);
         local.Goals.Update(goal.Id, goal.Definition with { Desired = 24 });
@@ -254,7 +409,7 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
-    public async Task DigestCoversEveryByteEvenWhenTheParserStopsAndDoesNotCloseTheInput()
+    public async Task InvalidHeaderDoesNotCloseTheInput()
     {
         using var local = new Fixture();
         var evidence = Evidence([("NEW", 1, 5)]);
@@ -262,7 +417,6 @@ public sealed class ImportServiceTests
         using var input = new NonSeekableMemory(bytes);
         var prepared = await local.Service.PrepareAsync(input, Interval, evidence, cancellationToken: Token);
         var plan = local.Service.Preview(prepared, cancellationToken: Token);
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), plan.Source.Sha256);
         Assert.Equal("Spot", plan.Source.AccountScope);
         Assert.Equal(Interval.IntervalStart, plan.Source.IntervalStart);
         Assert.True(input.CanRead);
@@ -312,6 +466,12 @@ public sealed class ImportServiceTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Header + "\n" + string.Join('\n', rows)));
         return await service.PrepareAsync(stream, Interval, evidence, cancellationToken: Token);
+    }
+
+    private static async Task<PreparedImport> PrepareExport(ImportService service, params string[] rows)
+    {
+        using var stream = new NonSeekableMemory(Encoding.UTF8.GetBytes(Header + "\n" + string.Join('\n', rows)));
+        return await service.PrepareAsync(stream, Token);
     }
 
     private static PositionReconstructionEvidence Evidence((string Symbol, decimal Quantity, decimal Capital)[] values) =>

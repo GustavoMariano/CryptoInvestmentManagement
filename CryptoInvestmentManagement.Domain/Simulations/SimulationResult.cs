@@ -29,10 +29,11 @@ public sealed class SimulationResult<T> where T : class
         new(SimulationStatus.PrecisionLimit, null, "One or more results exceed the supported decimal precision or range.", null);
 }
 
-public readonly record struct PositionAmounts(decimal Quantity, decimal InvestedUsd)
+public readonly record struct PositionAmounts(decimal Quantity, decimal? InvestedUsd)
 {
     internal bool IsPositive => Quantity > 0m && InvestedUsd > 0m;
-    internal decimal? AverageUsd => IsPositive ? FinancialArithmetic.DividePositive(InvestedUsd, Quantity) : null;
+    internal bool CanValue => Quantity > 0m && InvestedUsd is not <= 0m;
+    internal decimal? AverageUsd => InvestedUsd is decimal amount ? FinancialArithmetic.DividePositive(amount, Quantity) : null;
 
     internal SimulationResult<T> Invalid<T>() where T : class =>
         Quantity <= 0m

@@ -181,10 +181,10 @@ public sealed partial class MainViewModel : ObservableObject
             ChangePreferences(settings => settings with { PortfolioHistoryEnabled = enabled }, applySessionOnFailure: false);
     }
 
-    internal void NotifyWalletRestored()
+    internal async Task NotifyWalletRestoredAsync()
     {
         Goals.ResetEditor();
-        Goals.ReloadCommand.Execute(null);
+        await Goals.ReloadCommand.ExecuteAsync(null);
         NotifyHistoryChanged();
     }
 

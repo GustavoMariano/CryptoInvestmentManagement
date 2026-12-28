@@ -106,8 +106,10 @@ internal sealed partial class MobileServices : IDisposable
                     Wallet.InitializeNew();
 
                 var local = Portfolio.Load(recordHistory: !_loadImportLocally);
+                token.ThrowIfCancellationRequested();
                 _loadImportLocally = false;
                 _session = session;
+                SignalImportForeground(token);
                 SetLatest(session, local);
                 return true;
             }, token).ConfigureAwait(false);

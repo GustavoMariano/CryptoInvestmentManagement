@@ -21,14 +21,21 @@ public sealed class BinanceCsvReader
     /// Enumerates movements and diagnostics in source order. Stop using the results if a fatal
     /// diagnostic occurs. The caller owns the stream, which may be read ahead by one buffer.
     /// </summary>
-    public async IAsyncEnumerable<BinanceCsvRecord> ReadAsync(
-        Stream source, BinanceCsvContext? context, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    public IAsyncEnumerable<BinanceCsvRecord> ReadAsync(Stream source, CancellationToken cancellationToken = default) =>
+        ReadCoreAsync(source, null, useExportClock: true, cancellationToken);
+
+    public IAsyncEnumerable<BinanceCsvRecord> ReadAsync(Stream source, BinanceCsvContext? context,
+        CancellationToken cancellationToken = default) => ReadCoreAsync(source, context, useExportClock: false, cancellationToken);
+
+    private async IAsyncEnumerable<BinanceCsvRecord> ReadCoreAsync(
+        Stream source, BinanceCsvContext? context, bool useExportClock,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        if (context?.TimeZone is null || context.IntervalStart > context.IntervalEnd ||
+        if (!useExportClock && (context?.TimeZone is null || context.IntervalStart > context.IntervalEnd ||
             context.Coverage is not (BinanceCsvCoverage.Partial or BinanceCsvCoverage.Unknown or
-                BinanceCsvCoverage.CompleteForDeclaredScope))
+                BinanceCsvCoverage.CompleteForDeclaredScope)))
         {
             yield return new BinanceCsvRecord(0, 0, null, ConfirmationRequired, IsFatal: true);
             yield break;
@@ -124,9 +131,21 @@ public sealed class BinanceCsvReader
         catch (IOException) { return (null, StreamReadFailed); }
     }
 
-    private static BinanceCsvRecord ParseMovement(string[] fields, BinanceCsvContext context, int recordNumber, int line)
+    private static BinanceCsvRecord ParseMovement(string[] fields, BinanceCsvContext? context, int recordNumber, int line)
     {
-        BinanceCsvRecord Error(BinanceCsvIssue issue, BinanceCsvField field) => new(recordNumber, line, null, issue, field);
+        string account = fields[(int)BinanceCsvField.Account];
+        string asset = fields[(int)BinanceCsvField.Coin];
+        string time = fields[(int)BinanceCsvField.Time];
+        bool wallClock = context is null && time.Length == 19;
+        // For an export without offsets the numeric timestamp is a key in the export's clock, independent of host zone.
+        var timeIssue = ParseTime(time, context?.TimeZone ?? TimeZoneInfo.Utc, out var occurredAt);
+        BinanceCsvRecord Error(BinanceCsvIssue issue, BinanceCsvField field) => new(recordNumber, line, null, issue, field)
+        {
+            AccountHint = account,
+            AssetHint = asset,
+            TimeHint = timeIssue is null ? occurredAt : null,
+            UsesExportClock = wallClock
+        };
 
         for (int i = 0; i < RemarkIndex; i++)
         {
@@ -134,17 +153,15 @@ public sealed class BinanceCsvReader
                 return Error(RequiredValueMissing, (BinanceCsvField)i);
         }
 
-        var timeIssue = ParseTime(fields[(int)BinanceCsvField.Time], context.TimeZone, out var occurredAt);
         if (timeIssue is { } issue)
             return Error(issue, BinanceCsvField.Time);
-        if (occurredAt < context.IntervalStart || occurredAt > context.IntervalEnd)
+        if (context is not null && (occurredAt < context.IntervalStart || occurredAt > context.IntervalEnd))
             return Error(TimestampOutsideInterval, BinanceCsvField.Time);
 
         string changeText = fields[(int)BinanceCsvField.Change];
         if (!HasDecimalSyntax(changeText) || !DecimalInput.TryParse(changeText, CultureInfo.InvariantCulture, out var change))
             return Error(InvalidDecimal, BinanceCsvField.Change);
 
-        string account = fields[(int)BinanceCsvField.Account];
         string operation = fields[(int)BinanceCsvField.Operation];
         var scope = account switch
         {
@@ -153,8 +170,8 @@ public sealed class BinanceCsvReader
             _ => ImportAccountScope.PendingReview
         };
         var movement = new WalletMovement(occurredAt, account, scope, operation,
-            fields[(int)BinanceCsvField.Coin], change, changeText, fields[RemarkIndex]);
-        return new BinanceCsvRecord(recordNumber, line, movement);
+            asset, change, changeText, fields[RemarkIndex]);
+        return new BinanceCsvRecord(recordNumber, line, movement) { UsesExportClock = wallClock };
     }
 
     private static BinanceCsvIssue? ParseTime(string text, TimeZoneInfo zone, out DateTimeOffset time)

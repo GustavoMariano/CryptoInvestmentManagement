@@ -8,14 +8,13 @@ using Microsoft.Data.Sqlite;
 
 namespace CryptoInvestmentManagement.Infra.Storage;
 
-public sealed record ImportWalletPosition(int Id, string Symbol, decimal Quantity, decimal CapitalUsd,
+public sealed record ImportWalletPosition(int Id, string Symbol, decimal Quantity, decimal? CapitalUsd,
     decimal TargetProfitPrice, string? HistoricalMarketAssetId, long HistoricalEntries);
 
 public readonly record struct ImportWalletRevision(string Digest);
 
 public sealed record WalletImportSnapshot(ImmutableArray<ImportWalletPosition> Positions,
-    ImmutableArray<FinancialGoal> Goals, ImportWalletRevision Revision, ImmutableArray<AssetQuoteSettings> QuoteSettings,
-    ImmutableArray<CommittedImportBatch> Batches);
+    ImmutableArray<FinancialGoal> Goals, ImportWalletRevision Revision, ImmutableArray<AssetQuoteSettings> QuoteSettings);
 
 public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
 {
@@ -58,14 +57,12 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
         }
         var frozen = positions.MoveToImmutable();
         var quotes = layout.Version >= 5 ? WalletImportSchema.ReadQuotes(connection, transaction) : [];
-        var batches = layout.Version >= 5 ? WalletImportSchema.ReadBatches(connection, transaction, cancellationToken) : [];
-        var digest = Digest(layout.Version, sequence, frozen, goals, quotes, batches, cancellationToken);
-        return new WalletImportSnapshot(frozen, goals, new ImportWalletRevision(digest), quotes, batches);
+        var digest = Digest(layout.Version, sequence, frozen, goals, quotes, cancellationToken);
+        return new WalletImportSnapshot(frozen, goals, new ImportWalletRevision(digest), quotes);
     }
 
     private string Digest(int schema, int sequence, ImmutableArray<ImportWalletPosition> positions,
-        ImmutableArray<FinancialGoal> goals, ImmutableArray<AssetQuoteSettings> quotes,
-        ImmutableArray<CommittedImportBatch> batches, CancellationToken token)
+        ImmutableArray<FinancialGoal> goals, ImmutableArray<AssetQuoteSettings> quotes, CancellationToken token)
     {
         using var hash = SHA256.Create();
         using var stream = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
@@ -80,7 +77,9 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
             writer.Write(position.Id);
             writer.Write(position.Symbol);
             writer.Write(position.Quantity);
-            writer.Write(position.CapitalUsd);
+            writer.Write(position.CapitalUsd.HasValue);
+            if (position.CapitalUsd is decimal capital)
+                writer.Write(capital);
             writer.Write(position.TargetProfitPrice);
             writer.Write(position.HistoricalMarketAssetId is not null);
             if (position.HistoricalMarketAssetId is { } identity)
@@ -117,13 +116,6 @@ public sealed class WalletImportSnapshotReader(WalletDatabase wallet)
                 writer.Write(manual.QuotedAtUtc.UtcTicks);
                 writer.Write(manual.Source);
             }
-        }
-        writer.Write(batches.Length);
-        foreach (var batch in batches)
-        {
-            token.ThrowIfCancellationRequested();
-            writer.Write(batch.Id.ToByteArray());
-            writer.Write(batch.Sequence);
         }
         writer.Flush();
         stream.FlushFinalBlock();

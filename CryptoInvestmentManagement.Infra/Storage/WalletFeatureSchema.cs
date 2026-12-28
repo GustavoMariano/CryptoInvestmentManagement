@@ -95,11 +95,14 @@ internal static class WalletFeatureSchema
             """)
     ];
 
+    internal static string SqlForVersion(SchemaObject schema, int version) => version >= 6 && schema.Name == "TB_PORTFOLIO_HISTORY_POSITIONS"
+        ? schema.Sql.Replace("Invested TEXT NOT NULL", "Invested TEXT", StringComparison.Ordinal) : schema.Sql;
+
     internal static void Create(SqliteConnection connection, SqliteTransaction transaction)
     {
         foreach (var schema in Objects)
         {
-            using var command = WalletSchema.Command(connection, transaction, schema.Sql);
+            using var command = WalletSchema.Command(connection, transaction, SqlForVersion(schema, WalletSchema.CurrentVersion));
             command.ExecuteNonQuery();
         }
     }

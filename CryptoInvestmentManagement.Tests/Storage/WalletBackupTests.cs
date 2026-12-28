@@ -214,6 +214,6 @@ public sealed class WalletBackupTests
         Assert.False(File.Exists(files.PathFor("blocked.db")));
     }
 
-    private static (int, string?, decimal, decimal, decimal) Values(Coin position) =>
+    private static (int, string?, decimal, decimal?, decimal) Values(Coin position) =>
         (position.Id, position.Symbol, position.Quantity, position.AmountInvested, position.TargetProfitPrice);
 }

@@ -6,15 +6,36 @@ namespace CryptoInvestmentManagement.Mobile.Services;
 
 internal sealed partial class MobileServices
 {
-    public Task<ImportCommitResult> ApplyImportAsync(ImportApproval approval, PositionReconstructionEvidence evidence,
-        IReadOnlyDictionary<int, BinanceMovementReference>? references, CancellationToken token)
+    private TaskCompletionSource<CancellationToken> _importForegroundReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal Task<CancellationToken> WaitForImportForegroundAsync(CancellationToken token)
+    {
+        // Android can deliver a document before the resumed session finishes opening the local wallet.
+        var ready = Volatile.Read(ref _importForegroundReady);
+        var foreground = ImportForeground;
+        return foreground.IsCancellationRequested ? ready.Task.WaitAsync(token) : Task.FromResult(foreground);
+    }
+
+    private void SignalImportForeground(CancellationToken token)
+    {
+        var ready = Interlocked.Exchange(ref _importForegroundReady, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        ready.TrySetResult(token);
+    }
+
+    public Task<ImportCommitResult> ApplyImportAsync(ImportApproval approval, CancellationToken token) =>
+        RunImportAsync(active => Import.Apply(approval, active), token);
+
+    public Task<ImportCommitResult> ApplyAutomaticImportAsync(PreparedImport source, CancellationToken token) =>
+        RunImportAsync(active => Import.ApplyAutomatically(source, active), token);
+
+    private Task<ImportCommitResult> RunImportAsync(Func<CancellationToken, ImportCommitResult> import, CancellationToken token)
     {
         var foreground = ImportForeground;
         return RunMaintenanceAsync(() =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, foreground);
-            var result = Import.Apply(approval, evidence, references, linked.Token);
-            if (result.Batch is not null)
+            var result = import(linked.Token);
+            if (result.Committed)
             {
                 _loadImportLocally = result.Portfolio is null || foreground.IsCancellationRequested;
                 PublishCurrent(result.Portfolio);

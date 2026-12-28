@@ -22,6 +22,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
     private readonly int _positionId;
     private readonly string? _originalSymbol;
     private readonly decimal? _originalTarget;
+    private readonly bool _originalCostUnknown;
     private string _symbolText = "";
     private string _quantityText = "";
     private string _investedText = "";
@@ -50,6 +51,7 @@ public sealed partial class PositionEditorViewModel : ObservableObject
         _positionId = existing?.Id ?? 0;
         _originalSymbol = existing?.Symbol;
         _originalTarget = existing?.TargetProfitPrice;
+        _originalCostUnknown = existing is { AmountInvested: null };
         Title = localization[existing is null ? "PositionAddTitle" : "PositionEditTitle"];
         Modes = Array.AsReadOnly(new PositionEntryModeOption[]
         {
@@ -265,6 +267,12 @@ public sealed partial class PositionEditorViewModel : ObservableObject
 
         var wasValid = CanSave;
         _draft = null;
+        if (_originalCostUnknown && IsAverageCalculated && string.IsNullOrWhiteSpace(InvestedText) &&
+            quantity is decimal knownQuantity && symbol is not null && target is decimal knownTarget)
+        {
+            investedError = null;
+            _draft = new Coin(_positionId, symbol, knownQuantity, null, knownTarget);
+        }
         if (quantity is decimal finalQuantity && invested is decimal finalInvested && average is decimal finalAverage)
         {
             // The persisted quantity and capital must still have a representable average after any rounding.

@@ -163,6 +163,7 @@ public sealed class ManagementPageTests
         Assert.Equal(2, services.Coins.GetAllCoins().Count);
         dialogs.Approve = true;
         await shell.Settings.RestoreBackupCommand.ExecuteAsync(null);
+        Assert.False(shell.Goals.IsBusy);
         await network.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.False(services.Portfolio.IsCurrent(prior));
         Assert.Single(portfolio.Rows);

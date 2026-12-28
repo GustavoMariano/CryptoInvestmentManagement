@@ -56,6 +56,13 @@ internal sealed record PositionDraft(Coin? Coin, PositionAmounts? Amounts, decim
 
         PositionAmounts? amounts = null;
         Coin? coin = null;
+        if (original is { AmountInvested: null } && mode == PositionEntryMode.CalculateAverage &&
+            string.IsNullOrWhiteSpace(investedText) && quantity is decimal knownQuantity)
+        {
+            investedError = null;
+            if (symbol is not null && targetError is null)
+                coin = new Coin(original.Id, symbol, knownQuantity, null, target);
+        }
         if (quantity is decimal finalQuantity && invested is decimal finalInvested && average is decimal finalAverage)
         {
             if (mode != PositionEntryMode.CalculateAverage && Coin.CalculateAveragePurchaseValue(finalQuantity, finalInvested) is null)

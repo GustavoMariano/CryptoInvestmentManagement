@@ -50,6 +50,207 @@ public sealed class ImportApplyTests
         Assert.Equal(position.Id, Assert.Single(fixture.Wallet.Service.GetAllCoins()).Id);
         Assert.Equal(preferences, TemporaryWallet.Fingerprint(fixture.Wallet.PathFor("settings.json")));
         fixture.Wallet.Database.ValidateCurrent();
+        using var restored = new TemporaryWallet();
+        restored.Database.RestoreBackupToNewWallet(backup);
+        restored.Database.ValidateCurrent();
+        Assert.Equal(position.Id, Assert.Single(restored.Service.GetAllCoins()).Id);
+        Assert.Equal(goals, new GoalStore(restored.Database).GetAll().ToArray());
+        Assert.Equal(history.Summary, Assert.Single(new HistoryStore(restored.Database).GetSummaries()));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task UpgradeAndRestoreDiscardLegacyTablesAndPreserveWallet(int priorVersion)
+    {
+        using var fixture = new HistoryFixture();
+        fixture.Toggle(true);
+        var (service, market) = Services(fixture);
+        var first = await PrepareCsv(service, "\nsynthetic,2047-02-03 01:00:00,Spot,Transaction Buy,ASSET,2,\n" +
+            "synthetic,2047-02-03 01:00:00,Spot,Transaction Spend,USD,-20,");
+        AssertApplied(service.ApplyAutomatically(first, Token));
+        var corrected = await PrepareCsv(service, "\nsynthetic,2047-02-03 01:00:00,Spot,Transaction Buy,ASSET,2,\n" +
+            "synthetic,2047-02-03 01:00:00,Spot,Transaction Spend,USD,-24,");
+        AssertApplied(service.ApplyAutomatically(corrected, Token));
+        var position = Assert.Single(fixture.Wallet.Service.GetAllCoins());
+        var goal = new GoalStore(fixture.Wallet.Database).Create(new(GoalType.PositionValue, 40, PositionId: position.Id));
+        var quote = new ManualUsdQuote(15m, fixture.Clock.GetUtcNow(), "synthetic valuation");
+        new AssetQuoteService(fixture.Wallet.Database, market).SetManual("ASSET", quote, [position.Id]);
+        fixture.Portfolio(market).Load();
+        var original = new WalletImportSnapshotReader(fixture.Wallet.Database).Read(Token);
+        var history = Assert.Single(fixture.Store.GetSnapshots());
+        using (var connection = TemporaryWallet.Open(fixture.Wallet.DatabasePath))
+        {
+            CreateLegacyImportTables(connection);
+            TemporaryWallet.Execute(connection, """
+                INSERT INTO TB_IMPORT_BATCHES VALUES
+                    (1, '00000000000000000000000000000001', printf('%064d', 1), 'Spot', 1, 2, 3, 3, NULL),
+                    (2, '00000000000000000000000000000002', printf('%064d', 2), 'Spot', 1, 2, 3, 4, '00000000000000000000000000000001');
+                INSERT INTO TB_IMPORT_ACTIONS SELECT Id, 'ASSET', 1, 1 FROM TB_IMPORT_BATCHES;
+                INSERT INTO TB_IMPORT_POSITION_IDS SELECT Id, 'ASSET', 1 FROM TB_IMPORT_BATCHES;
+                """);
+            if (priorVersion == 5)
+                MarkPreviousVersion(connection, 5);
+            else
+                TemporaryWallet.Execute(connection, "PRAGMA user_version = 6");
+        }
+        var old = fixture.Wallet.PathFor("legacy-original.db");
+        fixture.Wallet.Database.CreateBackup(old);
+        var fingerprint = TemporaryWallet.Fingerprint(old);
+        var backupInfo = fixture.Wallet.Database.InspectBackup(old);
+        Assert.Equal(priorVersion, backupInfo.SchemaVersion);
+
+        fixture.Wallet.Database.ValidateOrUpgrade();
+        var v7 = new WalletImportSnapshotReader(fixture.Wallet.Database).Read(Token);
+        Assert.Equal(original.Positions.ToArray(), v7.Positions.ToArray());
+        Assert.Equal(goal, Assert.Single(v7.Goals));
+        Assert.Equal(quote, Assert.Single(v7.QuoteSettings).ManualQuote);
+        Assert.Equal(history.Summary, Assert.Single(fixture.Store.GetSnapshots()).Summary);
+        var migrationBackup = Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory, "pre-v7-*.db"));
+        Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(old));
+        Assert.Equal(backupInfo, fixture.Wallet.Database.InspectBackup(migrationBackup));
+        using (var preserved = TemporaryWallet.Open(migrationBackup))
+            Assert.Equal(2L, TemporaryWallet.Scalar(preserved, "SELECT COUNT(*) FROM TB_IMPORT_BATCHES"));
+        AssertV7(fixture.Wallet.DatabasePath);
+
+        using var destination = new TemporaryWallet();
+        destination.Database.RestoreBackupToNewWallet(old);
+        destination.Database.ValidateCurrent();
+        var restored = new WalletImportSnapshotReader(destination.Database).Read(Token);
+        Assert.Equal(original.Positions.ToArray(), restored.Positions.ToArray());
+        Assert.Equal(quote, Assert.Single(restored.QuoteSettings).ManualQuote);
+        AssertV7(destination.DatabasePath);
+        var roundTrip = destination.PathFor("v7-roundtrip.db");
+        destination.Database.CreateBackup(roundTrip);
+        destination.Database.RestoreBackup(roundTrip);
+        AssertV7(destination.DatabasePath);
+
+        AssertApplied(service.ApplyAutomatically(first, Token));
+        Assert.Equal(20m, Assert.Single(fixture.Wallet.Service.GetAllCoins()).AmountInvested);
+        AssertV7(fixture.Wallet.DatabasePath);
+    }
+
+    [Fact]
+    public void V6UpgradeRollsBackWhenAReaderPreventsCommit()
+    {
+        using var fixture = new TemporaryWallet();
+        fixture.Database.InitializeNew();
+        using (var setup = TemporaryWallet.Open(fixture.DatabasePath))
+        {
+            TemporaryWallet.Execute(setup, "PRAGMA journal_mode = DELETE; PRAGMA user_version = 6;");
+            CreateLegacyImportTables(setup);
+        }
+        using (var blocker = TemporaryWallet.Open(fixture.DatabasePath))
+        using (var transaction = blocker.BeginTransaction(deferred: true))
+        {
+            using var read = blocker.CreateCommand();
+            read.Transaction = transaction;
+            read.CommandText = "SELECT COUNT(*) FROM TB_IMPORT_BATCHES";
+            Assert.Equal(0L, read.ExecuteScalar());
+            var failure = Assert.Throws<SqliteException>(() => fixture.Database.ValidateOrUpgrade());
+            Assert.Equal(5, failure.SqliteErrorCode);
+            var backup = Assert.Single(Directory.GetFiles(fixture.Database.AutomaticBackupDirectory, "pre-v7-*.db"));
+            Assert.Equal(6, fixture.Database.InspectBackup(backup).SchemaVersion);
+        }
+        using (var restored = TemporaryWallet.Open(fixture.DatabasePath))
+        {
+            Assert.Equal(6L, TemporaryWallet.Scalar(restored, "PRAGMA user_version"));
+            Assert.Equal(3L, TemporaryWallet.Scalar(restored, "SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE 'TB_IMPORT_%'"));
+        }
+        fixture.Database.ValidateOrUpgrade();
+        AssertV7(fixture.DatabasePath);
+    }
+
+    [Fact]
+    public async Task UnknownCapitalStillValuesThePortfolioAndRoundTripsHistoryInV7()
+    {
+        using var fixture = new HistoryFixture();
+        fixture.Toggle(true);
+        var (service, market) = Services(fixture);
+        var csv = await PrepareCsv(service, "\nsynthetic,2047-02-03 01:00:00,Spot,Deposit,ASSET,2,");
+        AssertApplied(service.ApplyAutomatically(csv, Token));
+        var coin = Assert.Single(fixture.Wallet.Service.GetAllCoins());
+        Assert.Null(coin.AmountInvested);
+        new AssetQuoteService(fixture.Wallet.Database, market).SetManual("ASSET", new(7, fixture.Clock.GetUtcNow(), "synthetic"), [coin.Id]);
+        var goals = new GoalStore(fixture.Wallet.Database);
+        var quantity = goals.Create(new(GoalType.AssetQuantity, 2m, AssetSymbol: "ASSET"));
+        var average = goals.Create(new(GoalType.AssetAveragePrice, 2m, AssetSymbol: "ASSET"));
+        var snapshot = fixture.Portfolio(market).Load();
+        var value = Assert.Single(snapshot.Summary.Positions);
+        Assert.Equal(14m, value.CurrentValue);
+        Assert.Null(value.UnrealizedProfit);
+        Assert.Null(value.ReturnPercentage);
+        Assert.Null(value.AveragePurchaseValue);
+        Assert.Null(snapshot.Summary.TotalInvested);
+        var goalsResult = FinancialGoalService.Evaluate([quantity, average], snapshot);
+        Assert.Equal(GoalState.Achieved, Assert.Single(goalsResult, item => item.Goal.Id == quantity.Id).State);
+        Assert.Equal(GoalState.InsufficientData, Assert.Single(goalsResult, item => item.Goal.Id == average.Id).State);
+
+        var backup = fixture.Wallet.PathFor("nullable-v7.db");
+        fixture.Wallet.Database.CreateBackup(backup);
+        using var restored = new TemporaryWallet();
+        restored.Database.RestoreBackupToNewWallet(backup);
+        Assert.Equal(7, restored.Database.InspectBackup(backup).SchemaVersion);
+        Assert.Null(Assert.Single(restored.Service.GetAllCoins()).AmountInvested);
+        var archived = Assert.Single(new HistoryStore(restored.Database).GetPositionSeries(coin.Id));
+        Assert.Equal(14m, archived.Position.ValueUsd);
+        Assert.Null(archived.Position.InvestedUsd);
+        Assert.Null(archived.Position.ProfitUsd);
+    }
+
+    [Fact]
+    public async Task AutomaticRemovalRequiresAnObservedClosureAndCanRemoveMultiplePositions()
+    {
+        using var fixture = new HistoryFixture();
+        fixture.Insert("CLOSED", 1, 6);
+        fixture.Insert("CLOSED", 2, 11);
+        var incomplete = fixture.Insert("SHORT", 3, 10);
+        var ambiguous = fixture.Insert("UNKNOWN", 5, 12);
+        var (service, _) = Services(fixture);
+        var csv = await PrepareCsv(service, """
+
+            synthetic,2047-02-03 01:00:00,Spot,Deposit,CLOSED,2,
+            synthetic,2047-02-03 01:00:00,Spot,Withdraw,SHORT,-1,
+            synthetic,2047-02-03 01:00:00,Spot,Deposit,UNKNOWN,2,
+            synthetic,2047-02-03 01:00:01,Spot,Withdraw,CLOSED,-2,
+            synthetic,2047-02-03 01:00:01,Spot,Deposit,SHORT,1,
+            synthetic,2047-02-03 01:00:01,Spot,Unclassified adjustment,UNKNOWN,-2,
+            """);
+        var result = service.ApplyAutomatically(csv, Token);
+        AssertApplied(result);
+        Assert.Equal(2, result.Counts!.Removed);
+        Assert.Equal(2, Assert.Single(result.Assets).AffectedIds.Length);
+        Assert.Equal(3m, fixture.Wallet.Service.GetCoinById(incomplete.Id)!.Quantity);
+        Assert.Equal(5m, fixture.Wallet.Service.GetCoinById(ambiguous.Id)!.Quantity);
+        Assert.Equal(ImportCommitStatus.NoChanges, service.ApplyAutomatically(csv, Token).Status);
+    }
+
+    [Fact]
+    public async Task FailedAutomaticBatchRollsBackANullCostUpdateAndKeepsTheMandatoryBackup()
+    {
+        using var fixture = new HistoryFixture();
+        var existing = fixture.Insert("A", 1, 8);
+        using (var db = TemporaryWallet.Open(fixture.Wallet.DatabasePath))
+            TemporaryWallet.Execute(db, "UPDATE sqlite_sequence SET seq = 2147483647 WHERE name = 'TB_CRYPTO_COINS'");
+        var (service, _) = Services(fixture);
+        var csv = await PrepareCsv(service, """
+            synthetic,2047-02-03 01:00:00,Spot,Deposit,A,2,
+            synthetic,2047-02-03 01:00:01,Spot,Deposit,Z,1,
+            """);
+        var result = service.ApplyAutomatically(csv, Token);
+        Assert.Equal(ImportCommitStatus.FailedBeforeCommit, result.Status);
+        Assert.IsType<SqliteException>(result.Cause);
+        var unchanged = fixture.Wallet.Service.GetCoinById(existing.Id)!;
+        Assert.Equal(8m, unchanged.AmountInvested);
+        Assert.Equal(1m, unchanged.Quantity);
+        var backup = Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory));
+        Assert.Equal(1, fixture.Wallet.Database.InspectBackup(backup).PositionCount);
+    }
+
+    private static async Task<PreparedImport> PrepareCsv(ImportService service, string rows)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("User ID,Time,Account,Operation,Coin,Change,Remark\n" + rows.Trim()));
+        return await service.PrepareAsync(stream, Token);
     }
 
     [Fact]
@@ -80,12 +281,12 @@ public sealed class ImportApplyTests
         var approval = Approve(service, plan, evidence);
         var result = service.Apply(approval, evidence, cancellationToken: Token);
         AssertApplied(result);
-        Assert.Equal(2, result.Batch!.Assets.Length);
+        Assert.Equal(2, result.Assets.Length);
         Assert.NotNull(result.Portfolio);
         Assert.Null(result.Portfolio!.HistoryRecording);
         Assert.Single(fixture.Store.GetSnapshots());
         Assert.False(fixture.Portfolio(market).IsCurrent(historyBefore));
-        var consolidation = Assert.Single(result.Batch.Assets, asset => asset.Symbol == "DUP");
+        var consolidation = Assert.Single(result.Assets, asset => asset.Symbol == "DUP");
         Assert.Equal([survivor.Id, removed.Id], consolidation.AffectedIds);
         Assert.Equal(survivor.Id, consolidation.SurvivingId);
         Assert.Null(fixture.Wallet.Service.GetCoinById(removed.Id));
@@ -98,17 +299,14 @@ public sealed class ImportApplyTests
         var prior = Assert.Single(fixture.Store.GetSnapshots());
         Assert.Equal(archived.Positions.ToArray(), prior.Positions.ToArray());
         Assert.Contains(prior.Positions, position => position.PositionId == removed.Id);
-        Assert.Equal(0, fixture.Wallet.Database.InspectBackup(result.BackupPath!).ImportBatchCount);
         Assert.Equal(3, fixture.Wallet.Database.InspectBackup(result.BackupPath!).PositionCount);
         fixture.Portfolio(market).Load();
         Assert.Equal(2, fixture.Store.GetSnapshots().Count);
 
         var reread = new ImportService(new WalletImportSnapshotReader(fixture.Wallet.Database), market);
         var replay = reread.Apply(approval, evidence, cancellationToken: Token);
-        Assert.Equal(ImportCommitStatus.AlreadyApplied, replay.Status);
-        Assert.Equal(result.Batch.Id, replay.Batch!.Id);
+        Assert.Equal(ImportCommitStatus.Rejected, replay.Status);
         Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory));
-        Assert.Single(reread.ReadBatches(Token));
     }
 
     [Fact]
@@ -126,7 +324,6 @@ public sealed class ImportApplyTests
         Assert.Equal(ImportCommitStatus.FailedBeforeCommit, result.Status);
         Assert.IsType<SqliteException>(result.Cause);
         Assert.Equal(1m, fixture.Wallet.Service.GetCoinById(existing.Id)!.Quantity);
-        Assert.Empty(service.ReadBatches(Token));
         Assert.Empty(new AssetQuoteService(fixture.Wallet.Database, Services(fixture).Market).ReadAll());
         var backup = Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory));
         fixture.Wallet.Database.ValidateBackup(backup);
@@ -155,8 +352,8 @@ public sealed class ImportApplyTests
         Assert.Equal(ImportApprovalStatus.Approved, confirmation.Status);
         var result = service.Apply(confirmation.Approval!, evidence, cancellationToken: Token);
         AssertApplied(result);
-        Assert.Equal(CommittedImportAction.Remove, Assert.Single(result.Batch!.Assets).Action);
-        Assert.Equal([position.Id], Assert.Single(result.Batch.Assets).AffectedIds);
+        Assert.Equal(ImportWriteAction.Remove, Assert.Single(result.Assets).Action);
+        Assert.Equal([position.Id], Assert.Single(result.Assets).AffectedIds);
         Assert.Empty(fixture.Wallet.Service.GetAllCoins());
         Assert.Equal(original, Assert.Single(goals.GetAll()));
         Assert.Equal(position.Id, Assert.Single(fixture.Store.GetPositionSeries(position.Id)).Position.PositionId);
@@ -188,13 +385,12 @@ public sealed class ImportApplyTests
             Assert.IsType<SqliteException>(failed.Cause);
         }
         Assert.Equal(before, TemporaryWallet.Fingerprint(fixture.Wallet.DatabasePath));
-        Assert.Empty(service.ReadBatches(Token));
         AssertApplied(service.Apply(approval, evidence, cancellationToken: Token));
         Assert.Equal(2, Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory).Length);
     }
 
     [Fact]
-    public async Task ConcurrentAppliesCanCommitOnlyOnceAndTheOtherCanRecoverByReplay()
+    public async Task ConcurrentAppliesCanCommitOnlyOnceAndRejectStaleApproval()
     {
         using var fixture = new HistoryFixture();
         var (service, _) = Services(fixture);
@@ -210,9 +406,8 @@ public sealed class ImportApplyTests
         start.SetResult();
         var results = await Task.WhenAll(attempts);
         Assert.Single(results, result => result.Status == ImportCommitStatus.Applied);
-        Assert.Single(service.ReadBatches(Token));
         Assert.Single(fixture.Wallet.Service.GetAllCoins());
-        Assert.Equal(ImportCommitStatus.AlreadyApplied, service.Apply(approval, evidence, cancellationToken: Token).Status);
+        Assert.Equal(ImportCommitStatus.Rejected, service.Apply(approval, evidence, cancellationToken: Token).Status);
         Assert.Single(Directory.GetFiles(fixture.Wallet.Database.AutomaticBackupDirectory));
     }
 
@@ -231,41 +426,27 @@ public sealed class ImportApplyTests
         new GoalStore(fixture.Wallet.Database).Create(new(GoalType.PortfolioProfit, 24));
         Assert.Equal(ImportApprovalStatus.WalletChanged, service.Apply(approval, evidence, cancellationToken: Token).Rejection);
         Assert.False(Directory.Exists(fixture.Wallet.Database.AutomaticBackupDirectory));
-        Assert.Empty(service.ReadBatches(Token));
     }
 
     [Fact]
-    public async Task SameFileCanApplyDisjointAssetsAndCorrectionsRequireNewDigestAndCurrentAncestor()
+    public async Task SameCsvRebuildsPositionsAfterManualEditsAndDeletions()
     {
         using var fixture = new HistoryFixture();
         var (service, _) = Services(fixture);
-        Position[] rows = [new("A", 1, 3), new("B", 1, 7)];
-        var evidence = Evidence(rows);
-        var source = await Prepare(service, evidence, rows);
-        var initial = service.Preview(source, Choices(("A", new())), Token);
-        var first = service.Apply(Approve(service, initial, evidence), evidence, cancellationToken: Token);
-        AssertApplied(first);
-        var next = service.Preview(source, Choices(("B", new())), Token);
-        Assert.True(Asset(next, "A").Issues.HasFlag(ImportPlanIssue.AlreadyImported));
-        AssertApplied(service.Apply(Approve(service, next, evidence), evidence, cancellationToken: Token));
-        Position[] correction = [new("A", 2, 9)];
-        var newEvidence = Evidence(correction);
-        var incoming = await Prepare(service, newEvidence, correction);
-        var ordinary = service.Preview(incoming, Choices(("A", new(ConfirmScopeMatch: true))), Token);
-        Assert.True(Asset(ordinary, "A").Issues.HasFlag(ImportPlanIssue.OverlappingImport));
-        var amended = service.Preview(incoming, Choices(("A", new(ConfirmScopeMatch: true))), Token, correctsBatch: first.Batch!.Id);
-        var applied = service.Apply(Approve(service, amended, newEvidence), newEvidence, cancellationToken: Token);
-        AssertApplied(applied);
-        Assert.Equal(first.Batch.Id, applied.Batch!.CorrectsBatch);
-        Position[] third = [new("A", 3, 12)];
-        var thirdSource = await Prepare(service, Evidence(third), third);
-        var stale = service.Preview(thirdSource, Choices(("A", new(ConfirmScopeMatch: true))), Token, correctsBatch: first.Batch.Id);
-        Assert.True(Asset(stale, "A").Issues.HasFlag(ImportPlanIssue.InvalidCorrection));
-        var repeat = service.Preview(incoming, Choices(("A", new(ConfirmScopeMatch: true))), Token, correctsBatch: applied.Batch.Id);
-        Assert.True(Asset(repeat, "A").Issues.HasFlag(ImportPlanIssue.AlreadyImported));
-        var overlap = await Prepare(service, Evidence(third), third, start: Start.AddHours(-1));
-        var overlapping = service.Preview(overlap, Choices(("A", new(ConfirmScopeMatch: true))), Token, correctsBatch: applied.Batch.Id);
-        Assert.True(Asset(overlapping, "A").Issues.HasFlag(ImportPlanIssue.OverlappingImport));
+        var prepared = await PrepareCsv(service, "\nsynthetic,2047-02-03 01:00:00,Spot,Deposit,A,2,\n" +
+            "synthetic,2047-02-03 01:00:01,Spot,Deposit,B,3,");
+        var path = fixture.Wallet.DatabasePath;
+        AssertApplied(service.ApplyAutomatically(prepared, Token));
+        Assert.Equal(ImportCommitStatus.NoChanges, service.ApplyAutomatically(prepared, Token).Status);
+        using (var connection = TemporaryWallet.Open(path))
+            TemporaryWallet.Execute(connection, "UPDATE TB_CRYPTO_COINS SET Quantity = '1', AmountInvested = '5' WHERE Symbol = 'A'; DELETE FROM TB_CRYPTO_COINS WHERE Symbol = 'B';");
+        AssertApplied(service.ApplyAutomatically(prepared, Token));
+        Assert.Equal(new decimal[] { 2m, 3m }, fixture.Wallet.Service.GetAllCoins().OrderBy(coin => coin.Symbol).Select(coin => coin.Quantity));
+        using (var connection = TemporaryWallet.Open(path))
+            TemporaryWallet.Execute(connection, "DELETE FROM TB_CRYPTO_COINS;");
+        AssertApplied(service.ApplyAutomatically(prepared, Token));
+        Assert.Equal(2, fixture.Wallet.Service.GetAllCoins().Count());
+        AssertV7(fixture.Wallet.DatabasePath);
     }
 
     [Fact]
@@ -316,7 +497,7 @@ public sealed class ImportApplyTests
     }
 
     [Fact]
-    public async Task V5BackupRestoreRetainsLedgerManualSettingsAndPreImportBackupRestoresOldState()
+    public async Task V7BackupRestoreRetainsManualSettingsAndPreImportBackupRestoresOldState()
     {
         using var fixture = new HistoryFixture();
         var (service, market) = Services(fixture);
@@ -324,38 +505,90 @@ public sealed class ImportApplyTests
         var approval = Approve(service, await Plan(service, evidence, [new("NEW", 1, 4)], ("NEW", new())), evidence);
         var committed = service.Apply(approval, evidence, cancellationToken: Token);
         AssertApplied(committed);
-        var id = Assert.Single(committed.Batch!.Assets).SurvivingId!.Value;
+        var id = Assert.Single(committed.Assets).SurvivingId!.Value;
         var manual = new ManualUsdQuote(5.5m, fixture.Clock.GetUtcNow(), "local synthetic quote");
         new AssetQuoteService(fixture.Wallet.Database, market).SetManual("NEW", manual, [id]);
         var backup = fixture.Wallet.PathFor("roundtrip.db");
         fixture.Wallet.Database.CreateBackup(backup);
-        Assert.Equal(1, fixture.Wallet.Database.InspectBackup(backup).ImportBatchCount);
         Assert.Equal(1, fixture.Wallet.Database.InspectBackup(backup).ManualAssetCount);
         using var destination = new TemporaryWallet();
         destination.Database.InitializeNew();
         destination.Database.RestoreBackup(backup);
         var read = new WalletImportSnapshotReader(destination.Database).Read(Token);
         Assert.Equal(id, Assert.Single(read.Positions).Id);
-        Assert.Equal(committed.Batch.Id, Assert.Single(read.Batches).Id);
         Assert.Equal(manual, Assert.Single(read.QuoteSettings).ManualQuote);
         destination.Database.RestoreBackup(committed.BackupPath!);
         var reverted = new WalletImportSnapshotReader(destination.Database).Read(Token);
         Assert.Empty(reverted.Positions);
         Assert.Empty(reverted.QuoteSettings);
-        Assert.Empty(reverted.Batches);
         Assert.True(File.Exists(committed.BackupPath));
     }
+
+    private static void AssertV7(string path)
+    {
+        using var connection = TemporaryWallet.Open(path);
+        Assert.Equal(7L, TemporaryWallet.Scalar(connection, "PRAGMA user_version"));
+        Assert.Equal("ok", TemporaryWallet.Scalar(connection, "PRAGMA integrity_check"));
+        Assert.Null(TemporaryWallet.Scalar(connection, "PRAGMA foreign_key_check"));
+        Assert.Equal(0L, TemporaryWallet.Scalar(connection, """
+            SELECT COUNT(*) FROM sqlite_schema WHERE name LIKE 'TB_IMPORT_%' OR name LIKE 'IX_IMPORT_%'
+            """));
+    }
+
+    private static void CreateLegacyImportTables(SqliteConnection connection) =>
+        TemporaryWallet.Execute(connection, """
+            CREATE TABLE TB_IMPORT_BATCHES (
+                Sequence INTEGER PRIMARY KEY CHECK(Sequence > 0),
+                Id TEXT NOT NULL UNIQUE CHECK(length(Id) = 32 AND Id NOT GLOB '*[^0-9a-f]*'),
+                Digest TEXT NOT NULL CHECK(length(Digest) = 64 AND Digest NOT GLOB '*[^0-9A-F]*'),
+                Scope TEXT NOT NULL CHECK(Scope = 'Spot'),
+                StartUtcTicks INTEGER NOT NULL CHECK(StartUtcTicks BETWEEN 0 AND 3155378975999999999),
+                EndUtcTicks INTEGER NOT NULL CHECK(EndUtcTicks BETWEEN StartUtcTicks AND 3155378975999999999),
+                RulesVersion INTEGER NOT NULL CHECK(RulesVersion > 0),
+                CommittedUtcTicks INTEGER NOT NULL CHECK(CommittedUtcTicks BETWEEN 1 AND 3155378975999999999),
+                CorrectsBatch TEXT REFERENCES TB_IMPORT_BATCHES(Id),
+                CHECK(CorrectsBatch IS NULL OR CorrectsBatch <> Id)
+            ) STRICT;
+            CREATE TABLE TB_IMPORT_ACTIONS (
+                BatchId TEXT NOT NULL REFERENCES TB_IMPORT_BATCHES(Id),
+                Symbol TEXT NOT NULL CHECK(length(Symbol) BETWEEN 1 AND 128),
+                Action INTEGER NOT NULL CHECK(Action BETWEEN 1 AND 4),
+                SurvivingId INTEGER CHECK(SurvivingId BETWEEN 1 AND 2147483647),
+                CHECK((Action = 4) = (SurvivingId IS NULL)),
+                PRIMARY KEY(BatchId, Symbol)
+            ) STRICT;
+            CREATE INDEX IX_IMPORT_ACTIONS_Symbol ON TB_IMPORT_ACTIONS (Symbol, BatchId);
+            CREATE TABLE TB_IMPORT_POSITION_IDS (
+                BatchId TEXT NOT NULL,
+                Symbol TEXT NOT NULL,
+                PositionId INTEGER NOT NULL CHECK(PositionId BETWEEN 1 AND 2147483647),
+                PRIMARY KEY(BatchId, Symbol, PositionId),
+                FOREIGN KEY(BatchId, Symbol) REFERENCES TB_IMPORT_ACTIONS(BatchId, Symbol)
+            ) STRICT;
+            """);
 
     private static void MarkV4(TemporaryWallet wallet)
     {
         using var connection = TemporaryWallet.Open(wallet.DatabasePath);
         TemporaryWallet.Execute(connection, """
             DROP TABLE TB_HISTORY_MANUAL_QUOTES;
-            DROP TABLE TB_IMPORT_POSITION_IDS;
-            DROP TABLE TB_IMPORT_ACTIONS;
-            DROP TABLE TB_IMPORT_BATCHES;
             DROP TABLE TB_ASSET_QUOTE_SETTINGS;
-            PRAGMA user_version = 4;
+            """);
+        MarkPreviousVersion(connection, 4);
+    }
+
+    private static void MarkPreviousVersion(SqliteConnection connection, int version)
+    {
+        // This fixture contains only non-null amounts. Older wallets used the same record encoding,
+        // with an additional NOT NULL constraint on these two columns.
+        TemporaryWallet.Execute(connection, $"""
+            PRAGMA writable_schema = ON;
+            UPDATE sqlite_schema SET sql = replace(sql, 'AmountInvested TEXT CHECK', 'AmountInvested TEXT NOT NULL CHECK')
+                WHERE name = 'TB_CRYPTO_COINS';
+            UPDATE sqlite_schema SET sql = replace(sql, 'Invested TEXT CHECK', 'Invested TEXT NOT NULL CHECK')
+                WHERE name = 'TB_PORTFOLIO_HISTORY_POSITIONS';
+            PRAGMA writable_schema = OFF;
+            PRAGMA user_version = {version};
             """);
     }
 

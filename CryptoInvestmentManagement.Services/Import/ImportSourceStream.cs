@@ -1,11 +1,8 @@
-using System.Security.Cryptography;
-
 namespace CryptoInvestmentManagement.Services.Import;
 
-// The caller owns the input stream. This wrapper hashes the same bytes that the parser consumes.
+// The caller owns the input stream. This wrapper verifies the file limit even if parsing ends early.
 internal sealed class ImportSourceStream(Stream source) : Stream
 {
-    private readonly IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     private int count;
     private bool eof;
     private bool readFailed;
@@ -28,11 +25,10 @@ internal sealed class ImportSourceStream(Stream source) : Stream
         }
         count += read;
         eof = read == 0;
-        hash.AppendData(buffer.Span[..read]);
         return read;
     }
 
-    internal async Task<string> FinishAsync(CancellationToken token)
+    internal async Task FinishAsync(CancellationToken token)
     {
         if (readFailed)
             throw new InvalidDataException("The complete import source could not be read.");
@@ -45,14 +41,6 @@ internal sealed class ImportSourceStream(Stream source) : Stream
         token.ThrowIfCancellationRequested();
         if (count > BinanceCsvReader.MaxFileBytes)
             throw new InvalidDataException("The import source exceeds the file limit.");
-        return Convert.ToHexString(hash.GetHashAndReset());
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (disposing)
-            hash.Dispose();
-        base.Dispose(disposing);
     }
 
     public override bool CanRead => source.CanRead;

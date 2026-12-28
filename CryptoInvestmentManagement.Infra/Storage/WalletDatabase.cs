@@ -58,7 +58,7 @@ public sealed class WalletDatabase
         using var transaction = target.BeginTransaction(deferred: false);
         if (WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true).Version != WalletSchema.CurrentVersion)
         {
-            BackupForMutation("pre-v5", WalletSchema.Read(target, transaction, allowPrevious: true));
+            BackupForMutation("pre-v7", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
             AdvanceRevision(access);
         }
@@ -146,9 +146,8 @@ public sealed class WalletDatabase
         return new WalletBackupInfo(WalletSchema.GetVersion(connection, transaction), snapshot.Positions.Count,
             snapshot.Extras?.Goals.Count ?? 0, snapshot.Extras?.History.Count ?? 0)
         {
-            ImportBatchCount = snapshot.Import?.Batches.Length ?? 0,
-            ManualAssetCount = snapshot.Import?.Quotes.Count(quote =>
-                quote.Mode == CryptoInvestmentManagement.Domain.Finance.AssetQuoteMode.ManualOnly) ?? 0
+            ManualAssetCount = snapshot.QuoteSettings.Count(quote =>
+                quote.Mode == CryptoInvestmentManagement.Domain.Finance.AssetQuoteMode.ManualOnly)
         };
     }
 
@@ -172,10 +171,7 @@ public sealed class WalletDatabase
         if (!Exists)
         {
             AdvanceRevision(access);
-            if (snapshot.Import is not null)
-                CopyWallet(backup, DatabasePath, expected: snapshot);
-            else
-                CreateWallet(DatabasePath, snapshot);
+            CreateWallet(DatabasePath, snapshot);
             return;
         }
 
@@ -184,7 +180,7 @@ public sealed class WalletDatabase
         var layout = WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true);
         if (layout.Version != WalletSchema.CurrentVersion)
         {
-            BackupForMutation("pre-v5", WalletSchema.Read(target, transaction, allowPrevious: true));
+            BackupForMutation("pre-v7", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
         }
         var previous = WalletSchema.Read(target, transaction);
@@ -347,10 +343,10 @@ public sealed class WalletDatabase
         return WalletSchema.Read(connection, transaction, legacy, allowPrevious);
     }
 
-    private static bool SameContents(WalletSnapshot left, WalletSnapshot right)
+    internal static bool SameContents(WalletSnapshot left, WalletSnapshot right)
     {
         if (left.Sequence != right.Sequence || !left.Positions.SequenceEqual(right.Positions) ||
-            !SameImportContents(left.Import, right.Import))
+            !left.QuoteSettings.SequenceEqual(right.QuoteSettings))
             return false;
         if (right.Extras is null)
             return left.Extras is null || (left.Extras.History.Count == 0 &&
@@ -363,22 +359,6 @@ public sealed class WalletDatabase
         return actual.History.Zip(right.Extras.History).All(pair => pair.First.StartOrder == pair.Second.StartOrder &&
             pair.First.Snapshot.Summary == pair.Second.Snapshot.Summary &&
             pair.First.Snapshot.Positions.SequenceEqual(pair.Second.Snapshot.Positions));
-    }
-
-    private static bool SameImportContents(WalletImportExtras? left, WalletImportExtras? right)
-    {
-        if (left is null || right is null)
-        {
-            var present = left ?? right;
-            return present is null || (present.Quotes.IsEmpty && present.Batches.IsEmpty);
-        }
-        return left.Quotes.SequenceEqual(right.Quotes) && left.Batches.Length == right.Batches.Length &&
-            left.Batches.Zip(right.Batches).All(pair =>
-                (pair.First with { Assets = [] }) == (pair.Second with { Assets = [] }) &&
-                pair.First.Assets.Length == pair.Second.Assets.Length &&
-                pair.First.Assets.Zip(pair.Second.Assets).All(asset =>
-                    (asset.First with { AffectedIds = [] }) == (asset.Second with { AffectedIds = [] }) &&
-                    asset.First.AffectedIds.SequenceEqual(asset.Second.AffectedIds)));
     }
 
     internal static SqliteConnection Open(string path, SqliteOpenMode mode)
@@ -460,7 +440,6 @@ public sealed class WalletDatabase
 
 public sealed record WalletBackupInfo(int SchemaVersion, int PositionCount, int GoalCount, int HistoryCount)
 {
-    public int ImportBatchCount { get; init; }
     public int ManualAssetCount { get; init; }
 }
 

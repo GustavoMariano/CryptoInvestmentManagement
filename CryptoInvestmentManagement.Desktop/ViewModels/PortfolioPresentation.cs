@@ -14,7 +14,7 @@ public sealed class PortfolioRow(PositionValuation valuation, QuoteStatus quote,
     public decimal Quantity => valuation.Quantity;
     public decimal? UnitPriceUsd => valuation.UnitPriceUsd;
     public decimal? AveragePurchaseValue => valuation.AveragePurchaseValue;
-    public decimal AmountInvested => valuation.AmountInvested;
+    public decimal? AmountInvested => valuation.AmountInvested;
     public decimal? CurrentValue => valuation.CurrentValue;
     public decimal? UnrealizedProfit => valuation.UnrealizedProfit;
     public decimal? ReturnPercentage => valuation.ReturnPercentage;

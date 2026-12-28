@@ -6,6 +6,23 @@ namespace CryptoInvestmentManagement.Tests.Portfolio;
 
 public class PortfolioCalculatorTests
 {
+    [Fact]
+    public void UnknownCostDoesNotHideValueOrImplyPortfolioProfit()
+    {
+        var summary = PortfolioCalculator.Calculate([(new Coin(1, "KNOWN", 2, 20, 0), 15m),
+            (new Coin(2, "UNKNOWN", 4, null, 0), 7m)]);
+        Assert.Equal(58m, summary.CurrentValue);
+        Assert.Null(summary.TotalInvested);
+        Assert.Null(summary.TotalProfit);
+        Assert.Null(summary.ReturnPercentage);
+        Assert.Equal(10m, summary.Positions[0].UnrealizedProfit);
+        var unknown = summary.Positions[1];
+        Assert.Equal(28m, unknown.CurrentValue);
+        Assert.Null(unknown.AveragePurchaseValue);
+        Assert.Null(unknown.InvestedWeightPercentage);
+        Assert.Null(unknown.UnrealizedProfit);
+    }
+
     [Theory]
     [InlineData(100000, 5000, 1000, 25)]
     [InlineData(60000, 3000, -1000, -25)]

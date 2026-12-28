@@ -362,3 +362,16 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# SQLite databases and their sidecars are local data. Review synthetic fixtures
+# explicitly before adding them to version control.
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db3
+*.db3-*
+*.cim-lock
+*.cim-backups/

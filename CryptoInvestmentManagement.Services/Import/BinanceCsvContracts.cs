@@ -54,4 +54,10 @@ public sealed record BinanceCsvRecord(
     WalletMovement? Movement,
     BinanceCsvIssue? Issue = null,
     BinanceCsvField? Field = null,
-    bool IsFatal = false);
+    bool IsFatal = false)
+{
+    internal string? AccountHint { get; init; }
+    internal string? AssetHint { get; init; }
+    internal DateTimeOffset? TimeHint { get; init; }
+    internal bool UsesExportClock { get; init; }
+}

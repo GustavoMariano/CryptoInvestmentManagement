@@ -140,7 +140,7 @@ public sealed class HistoryStore(WalletDatabase wallet)
     {
         var source = WalletSchema.Text(reader, 14);
         return new(reader.GetInt32(1), reader.GetString(2), source is null ? WalletSchema.Text(reader, 3) : null,
-            WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5)!.Value,
+            WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5),
             WalletSchema.Decimal(reader, 6), WalletSchema.Decimal(reader, 7), WalletSchema.Decimal(reader, 8),
             WalletSchema.Decimal(reader, 9), WalletSchema.Decimal(reader, 10), (HistoryQuoteState)reader.GetInt32(11),
             reader.IsDBNull(12) ? null : Utc(reader.GetInt64(12)), reader.GetBoolean(13))
@@ -305,6 +305,10 @@ public sealed class HistoryStore(WalletDatabase wallet)
     private static void ValidateDetails(HistorySummary summary, IReadOnlyCollection<HistoricalPosition> positions)
     {
         if (positions.Count != summary.PositionCount ||
+            positions.Any(position => position.InvestedUsd is null &&
+                (position.AveragePriceUsd.HasValue || position.ProfitUsd.HasValue || position.ReturnPercentage.HasValue)) ||
+            (positions.Any(position => position.InvestedUsd is null) &&
+                (summary.InvestedUsd.HasValue || summary.ProfitUsd.HasValue || summary.ReturnPercentage.HasValue)) ||
             positions.Count(position => position.ValueUsd.HasValue) != summary.ValuedPositionCount ||
             positions.Any(position => position.ValueUsd.HasValue && position.QuoteState == HistoryQuoteState.Stale) != summary.UsesStaleQuotes ||
             HistoryEvaluation.Coverage(summary.PositionCount, summary.ValuedPositionCount, summary.ValueUsd) != summary.Coverage)

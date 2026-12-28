@@ -14,7 +14,7 @@ public sealed record HistorySummary(DateOnly ReferenceDate, DateTimeOffset Evalu
 }
 
 public sealed record HistoricalPosition(int PositionId, string Symbol, string? MarketPair, decimal Quantity,
-    decimal InvestedUsd, decimal? AveragePriceUsd, decimal? QuoteUsd, decimal? ValueUsd, decimal? ProfitUsd,
+    decimal? InvestedUsd, decimal? AveragePriceUsd, decimal? QuoteUsd, decimal? ValueUsd, decimal? ProfitUsd,
     decimal? ReturnPercentage, HistoryQuoteState QuoteState, DateTimeOffset? QuoteAtUtc, bool IsAmbiguous)
 {
     public string? ManualQuoteSource { get; init; }

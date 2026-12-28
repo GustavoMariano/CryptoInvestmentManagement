@@ -13,52 +13,88 @@ namespace CryptoInvestmentManagement.Services.Import;
 
 public sealed partial class ImportService(WalletImportSnapshotReader wallet, MarketQuoteService quotes)
 {
-    public async Task<PreparedImport> PrepareAsync(Stream source, BinanceCsvContext interval,
+    private static readonly PositionReconstructionEvidence CsvEvidence = new(ImmutableDictionary<InventoryKey, InventoryCoverage>.Empty);
+
+    public Task<PreparedImport> PrepareAsync(Stream source, CancellationToken cancellationToken = default) =>
+        PrepareCoreAsync(source, null, CsvEvidence, null, cancellationToken);
+
+    public Task<PreparedImport> PrepareAsync(Stream source, BinanceCsvContext interval,
         PositionReconstructionEvidence evidence, IReadOnlyDictionary<int, BinanceMovementReference>? references = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(interval);
-        cancellationToken.ThrowIfCancellationRequested();
         if (interval.TimeZone is null || interval.IntervalStart > interval.IntervalEnd ||
             interval.Coverage is not (BinanceCsvCoverage.Partial or BinanceCsvCoverage.Unknown or BinanceCsvCoverage.CompleteForDeclaredScope))
             throw new ArgumentException("Confirmation of the time zone, interval and coverage is required.", nameof(interval));
+        return PrepareCoreAsync(source, interval, evidence, references, cancellationToken);
+    }
 
+    private static async Task<PreparedImport> PrepareCoreAsync(Stream source, BinanceCsvContext? interval,
+        PositionReconstructionEvidence evidence, IReadOnlyDictionary<int, BinanceMovementReference>? references,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        bool export = interval is null;
         var frozen = Freeze(evidence, references, cancellationToken);
-        using var hashed = new ImportSourceStream(source);
-        var rows = new BinanceCsvReader().ReadAsync(hashed, interval, cancellationToken);
-        var grouping = await new BinanceMovementGrouping().GroupAsync(rows, frozen.References, cancellationToken).ConfigureAwait(false);
-        var sha256 = await hashed.FinishAsync(cancellationToken).ConfigureAwait(false);
-        var reconstructed = new PositionReconstructor().Reconstruct(grouping, interval, frozen.Evidence, cancellationToken);
+        using var boundedSource = new ImportSourceStream(source);
+        var reader = new BinanceCsvReader();
+        var grouper = new BinanceMovementGrouping();
+        var grouping = export
+            ? await grouper.GroupExportAsync(reader.ReadAsync(boundedSource, cancellationToken), cancellationToken).ConfigureAwait(false)
+            : await grouper.GroupAsync(reader.ReadAsync(boundedSource, interval, cancellationToken), frozen.References, cancellationToken).ConfigureAwait(false);
+        await boundedSource.FinishAsync(cancellationToken).ConfigureAwait(false);
         var observed = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
         var spot = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
+        DateTimeOffset? first = null;
+        DateTimeOffset? last = null;
+        bool wallClock = false;
         foreach (var record in grouping.Records)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (record.Source.Movement is { } movement)
             {
+                if (record.Operation != BinanceOperation.Futures && movement.AccountScope != ImportAccountScope.OutOfScope)
+                {
+                    if (first is null || movement.OccurredAt < first)
+                        first = movement.OccurredAt;
+                    if (last is null || movement.OccurredAt > last)
+                        last = movement.OccurredAt;
+                    wallClock |= record.Source.UsesExportClock;
+                }
                 observed.Add(movement.Asset);
-                if (movement.Account == "Spot" && movement.AccountScope == ImportAccountScope.SpotEligible &&
+                if (movement.Account == "Spot" && (export || movement.AccountScope == ImportAccountScope.SpotEligible) &&
                     record.Operation != BinanceOperation.Futures)
                     spot.Add(movement.Asset);
             }
-        }
-        var evidenceRows = ImmutableArray.CreateBuilder<ImportEvidenceRecord>(grouping.Records.Count);
-        foreach (var group in grouping.Groups)
-        {
-            foreach (var record in group.Records)
+            else if (export && record.Source is { AccountHint: "Spot", AssetHint: { } symbol } && !string.IsNullOrWhiteSpace(symbol))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                evidenceRows.Add(new(record.Source.RecordNumber, record.Source.StartLine, group.Records[0].Source.RecordNumber,
-                    record.Source.Movement?.Asset, record.Operation, group.Status, group.Issues));
+                observed.Add(symbol);
+                spot.Add(symbol);
             }
         }
-        return new PreparedImport(new(sha256, "Spot", interval.TimeZone.Id, interval.IntervalStart, interval.IntervalEnd, interval.Coverage),
-            frozen.Digest, reconstructed, observed.ToImmutable(), spot.ToImmutable(), evidenceRows.ToImmutable());
+        if (export)
+        {
+            observed.Remove("USD");
+            spot.Remove("USD");
+        }
+        interval ??= new BinanceCsvContext(TimeZoneInfo.Utc, first ?? DateTimeOffset.MinValue,
+            last ?? DateTimeOffset.MinValue, BinanceCsvCoverage.Unknown);
+        var reconstructor = new PositionReconstructor();
+        var reconstructed = export
+            ? reconstructor.ReconstructExport(grouping, interval, frozen.Evidence, cancellationToken)
+            : reconstructor.Reconstruct(grouping, interval, frozen.Evidence, cancellationToken);
+        return new PreparedImport(new("Spot", wallClock ? "CSV" : interval.TimeZone.Id,
+            interval.IntervalStart, interval.IntervalEnd, interval.Coverage), frozen.Digest, reconstructed,
+            observed.ToImmutable(), spot.ToImmutable(), export);
     }
 
     public ImportPlan Preview(PreparedImport prepared, IReadOnlyDictionary<string, ImportAssetSelection>? choices = null,
-        CancellationToken cancellationToken = default, Guid? correctsBatch = null)
+        CancellationToken cancellationToken = default) =>
+        PreviewCore(prepared, choices, cancellationToken, automatic: false);
+
+    private ImportPlan PreviewCore(PreparedImport prepared, IReadOnlyDictionary<string, ImportAssetSelection>? choices,
+        CancellationToken cancellationToken, bool automatic)
     {
         ArgumentNullException.ThrowIfNull(prepared);
         var snapshot = wallet.Read(cancellationToken);
@@ -82,7 +118,6 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         }
         cancellationToken.ThrowIfCancellationRequested();
         var support = quotes.ReadLocalSupport(symbols);
-        var prior = WalletImportSchema.ByAsset(snapshot.Batches);
         var savedModes = snapshot.QuoteSettings.ToDictionary(quote => quote.Symbol, quote => quote.Mode, StringComparer.Ordinal);
         var assets = ImmutableArray.CreateBuilder<ImportAssetPlan>(symbols.Count);
         foreach (var symbol in symbols.Order(StringComparer.Ordinal))
@@ -90,34 +125,18 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
             cancellationToken.ThrowIfCancellationRequested();
             var item = BuildAsset(symbol, imported[symbol], positions[symbol].ToImmutableArray(),
                 positionGoals, assetGoals[symbol], selection.GetValueOrDefault(symbol), support.GetValueOrDefault(symbol),
-                prepared.ObservedSpotAssets);
+                prepared.ObservedSpotAssets, prepared.IsExport, automatic);
             if (savedModes.GetValueOrDefault(symbol) == AssetQuoteMode.ManualOnly)
                 item = item with { QuoteMode = ImportQuoteMode.ManualOnly };
-            if (imported.Contains(symbol))
-            {
-                var issue = WalletImportSchema.Conflict(prior[symbol], prepared.Source.Sha256, prepared.Source.AccountScope,
-                    prepared.Source.IntervalStart, prepared.Source.IntervalEnd, correctsBatch) switch
-                {
-                    ImportConflict.SameFile => AlreadyImported,
-                    ImportConflict.Overlap => OverlappingImport,
-                    ImportConflict.InvalidCorrection => InvalidCorrection,
-                    _ => None
-                };
-                if (issue != None)
-                {
-                    item = item with { Issues = item.Issues | issue, Action = ImportAction.Preserve, After = item.Before,
-                        SurvivingPositionId = null, RemovedPositionIds = [],
-                        GoalImpacts = item.GoalImpacts.Select(impact =>
-                            new ImportGoalImpact(impact.Goal, ImportGoalImpactKind.KeepAssociation, impact.Goal.Definition.PositionId))
-                            .ToImmutableArray() };
-                }
-            }
             assets.Add(item);
         }
         var portfolioGoals = snapshot.Goals.Where(goal => goal.Definition.Scope == GoalScope.Portfolio).ToImmutableArray();
         return new ImportPlan(prepared, snapshot.Revision, assets.MoveToImmutable(), portfolioGoals,
-            prepared.Reconstruction.BatchDiagnostics.ToImmutableArray(), correctsBatch);
+            prepared.Reconstruction.BatchDiagnostics.ToImmutableArray());
     }
+
+    public ImportApprovalResult Confirm(ImportPlan plan, ImportConfirmation confirmation, CancellationToken cancellationToken = default) =>
+        Confirm(plan, confirmation, CsvEvidence, cancellationToken: cancellationToken);
 
     public ImportApprovalResult Confirm(ImportPlan plan, ImportConfirmation confirmation,
         PositionReconstructionEvidence currentEvidence, IReadOnlyDictionary<int, BinanceMovementReference>? currentReferences = null,
@@ -178,7 +197,7 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
     private static ImportAssetPlan BuildAsset(string symbol, IEnumerable<ReconstructedAsset> imported,
         ImmutableArray<ImportWalletPosition> current, ILookup<int, FinancialGoal> positionGoals,
         IEnumerable<FinancialGoal> assetGoals, ImportAssetSelection? choice, LocalMarketSupport market,
-        ImmutableHashSet<string> spot)
+        ImmutableHashSet<string> spot, bool export, bool automatic)
     {
         var candidates = imported.ToArray();
         var reconstructed = candidates.Length == 1 ? candidates[0] : null;
@@ -193,15 +212,24 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         bool eligible = false;
         var impacts = ImmutableArray.CreateBuilder<ImportGoalImpact>();
         if (candidates.Length > 1 || MarketPrice.NormalizeSymbol(symbol) is null ||
-            market.Evidence == MarketSupportEvidence.AmbiguousCatalog)
+            (!automatic && market.Evidence == MarketSupportEvidence.AmbiguousCatalog))
             issues |= AmbiguousSymbol;
         if (candidates.Length == 0)
             issues |= AbsentFromSource;
-        if (reconstructed is not null && (reconstructed.Status != ReconstructionStatus.Eligible || !spot.Contains(reconstructed.Asset)))
+        if (reconstructed is not null && (!spot.Contains(reconstructed.Asset) ||
+            (automatic ? reconstructed.Quantity is null : reconstructed.Status != ReconstructionStatus.Eligible)))
             issues |= ReconstructionPending;
 
-        bool zero = balances.Quantity == 0m && balances.CapitalUsd == 0m;
-        if (reconstructed is { Status: ReconstructionStatus.Eligible } &&
+        bool zero = automatic ? reconstructed?.HasVerifiedZeroFromExport == true : balances.Quantity == 0m && balances.CapitalUsd == 0m;
+        if (automatic && reconstructed is not null)
+        {
+            if (!zero && balances.Quantity == 0m)
+                issues |= ReconstructionPending;
+            else if (!zero && (reconstructed.Status != ReconstructionStatus.Eligible ||
+                balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
+                balances = balances with { CapitalUsd = null, AverageUsd = null };
+        }
+        else if (reconstructed is { Status: ReconstructionStatus.Eligible } &&
             !zero && (balances.Quantity is not > 0m || balances.CapitalUsd is not > 0m || balances.AverageUsd is not > 0m))
             issues |= UnsupportedPositionValues;
 
@@ -214,11 +242,13 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
                 if (zero)
                     issues |= NoLocalPositionToRemove;
             }
+            else if (automatic && zero)
+                action = ImportAction.Remove;
             else if (current.Length == 1 && before[0].Values == balances)
                 issues |= ValuesUnchanged;
             else if (current.Length == 1)
             {
-                if (choice?.ConfirmScopeMatch != true)
+                if (!export && choice?.ConfirmScopeMatch != true)
                     issues |= ScopeMatchRequired;
                 else if (zero)
                     action = ImportAction.Remove;
@@ -228,13 +258,27 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
                     survivor = current[0].Id;
                 }
             }
+            else if (automatic)
+            {
+                survivor = current.OrderByDescending(position => position.TargetProfitPrice > 0m)
+                    .ThenByDescending(position => positionGoals[position.Id].Count())
+                    .ThenBy(position => position.Id).First().Id;
+                action = ImportAction.Consolidate;
+                foreach (var goal in linked)
+                {
+                    var previous = goal.Definition.PositionId;
+                    impacts.Add(previous == survivor ? new(goal, ImportGoalImpactKind.KeepAssociation, previous)
+                        : goal.IsLegacy ? new(goal, ImportGoalImpactKind.RetainFormerPositionId, previous)
+                        : new(goal, ImportGoalImpactKind.MoveToSurvivor, survivor));
+                }
+            }
             else
             {
                 if (zero || choice?.SurvivorId is null)
                     issues |= MultiplePositions;
                 else if (!current.Any(position => position.Id == choice.SurvivorId.Value))
                     issues |= SurvivorRequired;
-                else if (!choice.ConfirmScopeMatch)
+                else if (!export && !choice.ConfirmScopeMatch)
                     issues |= ScopeMatchRequired;
                 else
                 {
@@ -258,12 +302,12 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
 
         var removals = action switch
         {
-            ImportAction.Remove => ImmutableArray.Create(current[0].Id),
+            ImportAction.Remove => current.Select(position => position.Id).ToImmutableArray(),
             ImportAction.Consolidate => current.Where(position => position.Id != survivor).Select(position => position.Id).ToImmutableArray(),
             _ => ImmutableArray<int>.Empty
         };
         var mode = market.Availability == MarketSupport.Supported ? ImportQuoteMode.AutomaticAllowed : ImportQuoteMode.ManualOnly;
-        return new ImportAssetPlan(symbol, action, choice?.Selected == true, eligible, issues,
+        return new ImportAssetPlan(symbol, action, automatic ? action != ImportAction.Preserve : choice?.Selected == true, eligible, issues,
             candidates.Aggregate(ReconstructionIssue.None, (reasons, asset) => reasons | asset.Issues),
             market, mode, before, totals, balances, action == ImportAction.Preserve ? totals : balances,
             action == ImportAction.Preserve ? null : survivor, removals, impacts.ToImmutable());
@@ -306,7 +350,7 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         foreach (var item in positions)
         {
             quantity = quantity is decimal q ? InventoryArithmetic.AddExact(q, item.Position.Quantity) : null;
-            capital = capital is decimal c ? InventoryArithmetic.AddExact(c, item.Position.CapitalUsd) : null;
+            capital = capital is decimal c && item.Position.CapitalUsd is decimal known ? InventoryArithmetic.AddExact(c, known) : null;
         }
         return Values(quantity, capital);
     }

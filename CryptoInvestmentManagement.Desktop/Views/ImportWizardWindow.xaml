@@ -1,168 +1,41 @@
 <Window x:Class="CryptoInvestmentManagement.Desktop.Views.ImportWizardWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:loc="clr-namespace:CryptoInvestmentManagement.Desktop.Localization"
- Title="{Binding [ImportTitle], Source={x:Static loc:LocalizationSource.Shared}}" Width="1020" Height="740" MinWidth="660" MinHeight="500" WindowStartupLocation="CenterOwner"
- ShowInTaskbar="False" FontFamily="{StaticResource ApplicationFontFamily}" Background="{DynamicResource ApplicationBackgroundBrush}"
- Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.AutomationId="BinanceImportWizard">
+ Title="{Binding [ImportTitle], Source={x:Static loc:LocalizationSource.Shared}}" Width="650" Height="520" MinWidth="420" MinHeight="430"
+ WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="{StaticResource ApplicationFontFamily}"
+ Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+ AutomationProperties.AutomationId="BinanceImportWizard">
  <Window.Resources>
   <BooleanToVisibilityConverter x:Key="Visible" />
-  <Style x:Key="WizardHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource TableHeader}">
-   <Setter Property="Padding" Value="6,4"/>
-   <Setter Property="ContentTemplate">
-    <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></Setter.Value>
-   </Setter>
-  </Style>
-  <Style x:Key="WizardGrid" TargetType="DataGrid" BasedOn="{StaticResource PortfolioTable}">
-   <Setter Property="ColumnHeaderStyle" Value="{StaticResource WizardHeader}"/>
-   <Setter Property="MinRowHeight" Value="29"/>
-   <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
-   <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-  </Style>
-  <DataTemplate x:Key="ChangeSummary"><StackPanel Margin="0,5"><TextBlock Style="{StaticResource LabelText}"><Run Text="{Binding Asset, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Action, Mode=OneWay}" /></TextBlock><TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap"><Run Text="{Binding [ImportBefore], Mode=OneWay, Source={x:Static loc:LocalizationSource.Shared}}" /><Run Text="  " /><Run Text="{Binding Before, Mode=OneWay}" /><Run Text="  →  " /><Run Text="{Binding [ImportAfter], Mode=OneWay, Source={x:Static loc:LocalizationSource.Shared}}" /><Run Text="  " /><Run Text="{Binding After, Mode=OneWay}" /></TextBlock><TextBlock Style="{StaticResource SecondaryText}" Text="{Binding Support}"/><TextBlock Style="{StaticResource SecondaryText}" Text="{Binding Actions}" TextWrapping="Wrap"/></StackPanel></DataTemplate>
  </Window.Resources>
- <Grid Margin="24" KeyboardNavigation.TabNavigation="Cycle">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,0,0,15"><TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportTitle], Source={x:Static loc:LocalizationSource.Shared}}" />
-   <TextBlock Style="{StaticResource LabelText}" FontSize="25" Text="{Binding StageTitle}" AutomationProperties.HeadingLevel="Level1"/>
+ <DockPanel Margin="24">
+  <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+   <Button Margin="0,0,8,0" Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}"
+     Content="{Binding [ImportCancelWork], Source={x:Static loc:LocalizationSource.Shared}}" Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
+   <Button Style="{StaticResource SecondaryButton}" Content="{Binding [Close], Source={x:Static loc:LocalizationSource.Shared}}"
+     IsEnabled="{Binding IsIdle}" Click="CloseClick"/>
   </StackPanel>
-  <TabControl Grid.Row="1" Visibility="{Binding IsSource, Converter={StaticResource Visible}}" IsEnabled="{Binding IsIdle}">
-   <TabItem Header="{Binding [ImportCsvTab], Source={x:Static loc:LocalizationSource.Shared}}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="16" MaxWidth="640" HorizontalAlignment="Left" MinWidth="420">
-     <Button Style="{StaticResource SecondaryButton}" Content="{Binding [ImportChooseFile], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ChooseFileCommand}" HorizontalAlignment="Left"/>
-     <TextBlock Style="{StaticResource SecondaryText}" Margin="0,9,0,15" Text="{Binding FileName}" TextWrapping="Wrap" />
-     <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportZone], Source={x:Static loc:LocalizationSource.Shared}}" /><ComboBox AutomationProperties.Name="{Binding [ImportZone], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding TimeZones}" DisplayMemberPath="DisplayName" SelectedItem="{Binding Zone}" IsTextSearchEnabled="True" Margin="0,4,0,12"/>
-     <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportStart], Source={x:Static loc:LocalizationSource.Shared}}" /><TextBox Style="{StaticResource TextInput}" AutomationProperties.Name="{Binding [ImportStart], Source={x:Static loc:LocalizationSource.Shared}}" Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}" />
-     <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportEnd], Source={x:Static loc:LocalizationSource.Shared}}" /><TextBox Style="{StaticResource TextInput}" AutomationProperties.Name="{Binding [ImportEnd], Source={x:Static loc:LocalizationSource.Shared}}" Text="{Binding EndText, UpdateSourceTrigger=PropertyChanged}" />
-     <TextBlock Margin="0,5,0,12" Style="{StaticResource SecondaryText}" Text="{Binding [ImportDateFormat], Source={x:Static loc:LocalizationSource.Shared}}" />
-     <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportCoverage], Source={x:Static loc:LocalizationSource.Shared}}" /><ComboBox Margin="0,4,0,0" AutomationProperties.Name="{Binding [ImportCoverage], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding Coverages}" SelectedItem="{Binding Coverage}" DisplayMemberPath="Label"/>
-    </StackPanel></ScrollViewer>
-   </TabItem>
-   <TabItem Header="{Binding [ImportOpeningTab], Source={x:Static loc:LocalizationSource.Shared}}"><DockPanel Margin="12">
-    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Text="{Binding [ImportOpeningHelp], Source={x:Static loc:LocalizationSource.Shared}}"/>
-    <DataGrid Style="{StaticResource WizardGrid}" ItemsSource="{Binding Fields.Openings}" CanUserAddRows="true" CanUserDeleteRows="true" IsReadOnly="false" AutoGenerateColumns="False"><DataGrid.Columns><DataGridTextColumn Header="{Binding [ImportAccount], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Account, UpdateSourceTrigger=PropertyChanged}" Width="80" />
-<DataGridTextColumn Header="{Binding [PortfolioAssetColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Asset, UpdateSourceTrigger=PropertyChanged}" Width="85" />
-<DataGridTextColumn Header="{Binding [ImportCoverageSource], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding CoverageSource, UpdateSourceTrigger=PropertyChanged}" Width="185" />
-<DataGridCheckBoxColumn Header="{Binding [ImportInception], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding FromInception, UpdateSourceTrigger=PropertyChanged}" Width="Auto" />
-<DataGridTextColumn Header="{Binding [PortfolioQuantityColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="86" />
-<DataGridTextColumn Header="{Binding [ImportCapital], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Capital, UpdateSourceTrigger=PropertyChanged}" Width="92" />
-<DataGridTextColumn Header="{Binding [ImportOpeningSource], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding OpeningSource, UpdateSourceTrigger=PropertyChanged}" Width="*" /></DataGrid.Columns></DataGrid>
-   </DockPanel></TabItem>
-   <TabItem Header="{Binding [ImportHistoryTab], Source={x:Static loc:LocalizationSource.Shared}}"><DockPanel Margin="12">
-    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Text="{Binding [ImportHistoryHelp], Source={x:Static loc:LocalizationSource.Shared}}"/>
-    <DataGrid Style="{StaticResource WizardGrid}" ItemsSource="{Binding Fields.History}" CanUserAddRows="true" CanUserDeleteRows="true" IsReadOnly="false" AutoGenerateColumns="False"><DataGrid.Columns><DataGridTextColumn Header="{Binding [ImportRecord], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Record, UpdateSourceTrigger=PropertyChanged}" Width="72" />
-<DataGridTextColumn Header="{Binding [ImportHistoricalUsd], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" Width="95" />
-<DataGridTextColumn Header="{Binding [ImportSource], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Source, UpdateSourceTrigger=PropertyChanged}" Width="145" />
-<DataGridCheckBoxColumn Header="{Binding [ImportFee], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Fee, UpdateSourceTrigger=PropertyChanged}" Width="Auto" />
-<DataGridTextColumn Header="{Binding [ImportContinuity], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Continuity, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-<DataGridTextColumn Header="{Binding [ImportSettlement], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Settlement, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-<DataGridTemplateColumn Header="{Binding [ImportTradeSide], Source={x:Static loc:LocalizationSource.Shared}}" Width="135">
- <DataGridTemplateColumn.CellTemplate><DataTemplate>
-  <ComboBox ItemsSource="{Binding DataContext.TradeSides, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Label"
-      SelectedValuePath="Value" SelectedValue="{Binding TradeSide, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-      AutomationProperties.Name="{Binding [ImportTradeSide], Source={x:Static loc:LocalizationSource.Shared}}"/>
- </DataTemplate></DataGridTemplateColumn.CellTemplate>
-</DataGridTemplateColumn></DataGrid.Columns></DataGrid>
-   </DockPanel></TabItem>
-   <TabItem Header="{Binding [ImportReferencesTab], Source={x:Static loc:LocalizationSource.Shared}}"><DockPanel Margin="12">
-    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" TextWrapping="Wrap" Style="{StaticResource SecondaryText}" Text="{Binding [ImportReferencesHelp], Source={x:Static loc:LocalizationSource.Shared}}"/>
-    <DataGrid Style="{StaticResource WizardGrid}" ItemsSource="{Binding Fields.References}" CanUserAddRows="true" CanUserDeleteRows="true" IsReadOnly="false" AutoGenerateColumns="False"><DataGrid.Columns><DataGridTextColumn Header="{Binding [ImportRecord], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Record, UpdateSourceTrigger=PropertyChanged}" Width="90" />
-<DataGridTextColumn Header="{Binding [ImportReferenceScope], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Scope, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-<DataGridTextColumn Header="{Binding [ImportReferenceId], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Identity, UpdateSourceTrigger=PropertyChanged}" Width="*" /></DataGrid.Columns></DataGrid>
-   </DockPanel></TabItem>
-  </TabControl>
-  <Grid Grid.Row="1" Visibility="{Binding IsReview, Converter={StaticResource Visible}}" IsEnabled="{Binding IsIdle}">
-   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-   <DockPanel Margin="0,0,0,10">
-    <TextBlock DockPanel.Dock="Left" Style="{StaticResource LabelText}" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding [ImportCorrection], Source={x:Static loc:LocalizationSource.Shared}}"/>
-    <ComboBox AutomationProperties.Name="{Binding [ImportCorrection], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding Corrections}" SelectedItem="{Binding Correction}" DisplayMemberPath="Label" />
-   </DockPanel>
-   <TabControl Grid.Row="1">
-    <TabItem Header="{Binding [ImportAssetsTab], Source={x:Static loc:LocalizationSource.Shared}}">
-     <Grid Margin="10"><Grid.RowDefinitions><RowDefinition Height="3*"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/></Grid.RowDefinitions>
-      <DataGrid Style="{StaticResource WizardGrid}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-        ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedAsset}" AutomationProperties.Name="{Binding [ImportAssetsTab], Source={x:Static loc:LocalizationSource.Shared}}">
-       <DataGrid.Columns>
-        <DataGridCheckBoxColumn Header="{Binding [ImportSelect], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Width="67" />
-        <DataGridTextColumn Header="{Binding [ImportAssetShort], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Asset}" IsReadOnly="True" Width="79"/>
-        <DataGridCheckBoxColumn Header="{Binding [ImportScopeMatch], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding MatchScope, UpdateSourceTrigger=PropertyChanged}" Width="85" />
-        <DataGridTextColumn Header="{Binding [ImportAction], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Action}" IsReadOnly="True" Width="91"/>
-        <DataGridTextColumn Header="{Binding [ImportBefore], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Before}" IsReadOnly="True" Width="140"/>
-        <DataGridTextColumn Header="{Binding [ImportAfter], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding After}" IsReadOnly="True" Width="140"/>
-        <DataGridTemplateColumn Header="{Binding [ImportApi], Source={x:Static loc:LocalizationSource.Shared}}" IsReadOnly="True" Width="165">
-         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-          <TextBlock Text="{Binding Support}" TextWrapping="Wrap" Margin="5,4"/>
-         </DataTemplate></DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="{Binding [ImportPending], Source={x:Static loc:LocalizationSource.Shared}}" IsReadOnly="True" MinWidth="130" Width="*">
-         <DataGridTemplateColumn.CellTemplate><DataTemplate>
-          <TextBlock Text="{Binding Issues}" TextWrapping="Wrap" Margin="5,4" AutomationProperties.Name="{Binding Issues}"/>
-         </DataTemplate></DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-       </DataGrid.Columns>
-      </DataGrid>
-      <DockPanel Grid.Row="1" Margin="0,10,0,7"><TextBlock DockPanel.Dock="Left" Text="{Binding [ImportSurvivor], Source={x:Static loc:LocalizationSource.Shared}}" Style="{StaticResource LabelText}" Margin="0,0,12,0" VerticalAlignment="Center"/>
-       <ComboBox DockPanel.Dock="Left" Width="95" HorizontalAlignment="Left" AutomationProperties.Name="{Binding [ImportSurvivor], Source={x:Static loc:LocalizationSource.Shared}}" ItemsSource="{Binding SelectedAsset.PositionIds}" SelectedItem="{Binding SelectedAsset.Survivor}"/>
-      </DockPanel>
-      <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-       <StackPanel>
-        <TextBlock Text="{Binding SelectedAsset.Issues}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding SelectedAsset.Support}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding [ImportReconstructed], Source={x:Static loc:LocalizationSource.Shared}}" Style="{StaticResource LabelText}"/>
-        <TextBlock Text="{Binding SelectedAsset.Reconstructed}" Style="{StaticResource SecondaryText}"/>
-        <TextBlock Text="{Binding SelectedAsset.Positions}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" />
-        <ItemsControl ItemsSource="{Binding SelectedAsset.Goals}">
-         <ItemsControl.ItemTemplate><DataTemplate><DockPanel Margin="0,6,0,0">
-          <CheckBox DockPanel.Dock="Right" Margin="12,0,0,0" IsEnabled="{Binding CanMove}" Content="{Binding [ImportMoveGoal], Source={x:Static loc:LocalizationSource.Shared}}" IsChecked="{Binding Move}"/>
-          <CheckBox DockPanel.Dock="Right" Margin="12,0,0,0" Content="{Binding [ImportReviewGoal], Source={x:Static loc:LocalizationSource.Shared}}" IsChecked="{Binding Reviewed}"/>
-          <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Effect, Mode=OneWay}"/></TextBlock>
-         </DockPanel></DataTemplate></ItemsControl.ItemTemplate>
-        </ItemsControl>
-       </StackPanel>
-      </ScrollViewer>
-     </Grid>
-    </TabItem>
-    <TabItem Header="{Binding [ImportRecordsTab], Source={x:Static loc:LocalizationSource.Shared}}"><DockPanel Margin="10">
-     <TextBlock DockPanel.Dock="Top" Text="{Binding Diagnostics}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" MaxHeight="100"/>
-     <DataGrid Style="{StaticResource WizardGrid}" ItemsSource="{Binding EvidenceRecords}" CanUserAddRows="false" CanUserDeleteRows="false" IsReadOnly="true" AutoGenerateColumns="False"><DataGrid.Columns><DataGridTextColumn Header="{Binding [ImportRecord], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Record, UpdateSourceTrigger=PropertyChanged}" Width="82" />
-<DataGridTextColumn Header="{Binding [ImportLine], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Line, UpdateSourceTrigger=PropertyChanged}" Width="75" />
-<DataGridTextColumn Header="{Binding [ImportGroupRecord], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding GroupRecord, UpdateSourceTrigger=PropertyChanged}" Width="105" />
-<DataGridTextColumn Header="{Binding [PortfolioAssetColumn], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Asset, UpdateSourceTrigger=PropertyChanged}" Width="100" />
-<DataGridTextColumn Header="{Binding [ImportOperation], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding Operation, UpdateSourceTrigger=PropertyChanged}" Width="145" />
-<DataGridTextColumn Header="{Binding [ImportState], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding GroupStatus, UpdateSourceTrigger=PropertyChanged}" Width="125" /></DataGrid.Columns></DataGrid>
-    </DockPanel></TabItem>
-   </TabControl>
-  </Grid>
-  <Grid Grid.Row="1" Visibility="{Binding IsConfirm, Converter={StaticResource Visible}}" IsEnabled="{Binding IsIdle}">
-   <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding SelectedChanges}" ItemTemplate="{StaticResource ChangeSummary}"/></ScrollViewer>
-   <StackPanel Grid.Row="1" Margin="0,12,0,0">
-    <CheckBox Content="{Binding [ImportConfirmChanges], Source={x:Static loc:LocalizationSource.Shared}}" IsChecked="{Binding Confirmed}" />
-    <StackPanel Visibility="{Binding HasRemovals, Converter={StaticResource Visible}}" Margin="0,6,0,0">
-     <CheckBox Content="{Binding [ImportConfirmRemovals], Source={x:Static loc:LocalizationSource.Shared}}" IsChecked="{Binding RemovalsConfirmed}" />
-     <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding RemovalText}"/>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+   <StackPanel>
+    <TextBlock Style="{StaticResource LabelText}" FontSize="25" AutomationProperties.HeadingLevel="Level1"
+      Text="{Binding [ImportTitle], Source={x:Static loc:LocalizationSource.Shared}}" />
+    <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,8,0,12"
+      Text="{Binding [ImportCsvHelp], Source={x:Static loc:LocalizationSource.Shared}}" />
+    <Button HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}" Command="{Binding ChooseFileCommand}"
+      Content="{Binding [ImportChooseFile], Source={x:Static loc:LocalizationSource.Shared}}" AutomationProperties.AutomationId="ChooseImport"/>
+    <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding FileName}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <TextBlock Style="{StaticResource LabelText}" Text="{Binding Notice}" TextWrapping="Wrap" Margin="0,12,0,4"
+      AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ImportNotice"/>
+    <ItemsControl ItemsSource="{Binding Summary}">
+     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2"/></DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Visibility="{Binding HasBackup, Converter={StaticResource Visible}}" Margin="0,12,0,0">
+     <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportBackup], Source={x:Static loc:LocalizationSource.Shared}}" />
+     <TextBox Style="{StaticResource TextInput}" Text="{Binding BackupPath, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"/>
     </StackPanel>
+    <Button HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource SecondaryButton}" Command="{Binding RetryReloadCommand}"
+      Content="{Binding [ImportReload], Source={x:Static loc:LocalizationSource.Shared}}" Visibility="{Binding CanRetryReload, Converter={StaticResource Visible}}"/>
    </StackPanel>
-  </Grid>
-  <StackPanel Grid.Row="1" Visibility="{Binding IsResult, Converter={StaticResource Visible}}" Margin="0,12,0,0">
-   <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportBatch], Source={x:Static loc:LocalizationSource.Shared}}" /><TextBlock Style="{StaticResource SecondaryText}" Text="{Binding BatchId}" Margin="0,0,0,16"/>
-   <TextBlock Style="{StaticResource LabelText}" Text="{Binding [ImportBackup], Source={x:Static loc:LocalizationSource.Shared}}" /><TextBox Style="{StaticResource TextInput}" Text="{Binding BackupPath, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"/>
-   <Button HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource SecondaryButton}" Content="{Binding [ImportReload], Source={x:Static loc:LocalizationSource.Shared}}"
-     Visibility="{Binding CanRetryReload, Converter={StaticResource Visible}}" Command="{Binding RetryReloadCommand}"/>
-  </StackPanel>
-  <TextBlock Grid.Row="2" Margin="0,10,0,3" Style="{StaticResource SecondaryText}" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-  <DockPanel Grid.Row="3" Margin="0,8,0,0">
-   <Button DockPanel.Dock="Left" Margin="0,0,8,0" Style="{StaticResource SecondaryButton}" Content="{Binding [ImportBack], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding BackCommand}"
-      Visibility="{Binding CanBack, Converter={StaticResource Visible}}"/>
-   <Button DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource SecondaryButton}" Content="{Binding [Close], Source={x:Static loc:LocalizationSource.Shared}}" Click="CloseClick"
-      IsEnabled="{Binding IsIdle}"/>
-   <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="{Binding [ImportCancelWork], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding CancelCommand}"
-      Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
-   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" IsEnabled="{Binding IsIdle}">
-    <Button Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="AnalyzeImport" Content="{Binding [ImportAnalyze], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding AnalyzeCommand}" Visibility="{Binding IsSource, Converter={StaticResource Visible}}"/>
-    <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Content="{Binding [ImportUpdatePreview], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding UpdatePreviewCommand}" Visibility="{Binding IsReview, Converter={StaticResource Visible}}"/>
-    <Button Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="ReviewImport" Content="{Binding [ImportContinue], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ContinueCommand}" Visibility="{Binding IsReview, Converter={StaticResource Visible}}"/>
-    <Button Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="ApplyImport" Content="{Binding [ImportApply], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding ApplyCommand}" Visibility="{Binding IsConfirm, Converter={StaticResource Visible}}"/>
-   </StackPanel>
-  </DockPanel>
- </Grid>
+  </ScrollViewer>
+ </DockPanel>
 </Window>

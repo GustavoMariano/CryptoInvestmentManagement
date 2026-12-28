@@ -6,7 +6,7 @@ namespace CryptoInvestmentManagement.Services.Import;
 public sealed partial class PositionReconstructor
 {
     private static void Apply(GroupWork item, PositionReconstructionEvidence evidence,
-        Dictionary<InventoryKey, Ledger> ledgers, CancellationToken token)
+        Dictionary<InventoryKey, Ledger> ledgers, bool export, CancellationToken token)
     {
         var historical = evidence.Operations?.GetValueOrDefault(item.RecordNumbers[0]);
         WalletMovement? received = null;
@@ -44,6 +44,11 @@ public sealed partial class PositionReconstructor
         if (operation is BinanceOperation.Unknown or BinanceOperation.InvalidRecord or BinanceOperation.Fee or BinanceOperation.Futures)
         {
             Block(item, ledgers, UnsupportedOperation, token);
+            return;
+        }
+        if (operation == BinanceOperation.AssetRecovery)
+        {
+            Block(item, ledgers, HistoricalCostUnknown, token);
             return;
         }
 
@@ -94,7 +99,7 @@ public sealed partial class PositionReconstructor
         }
 
         var debits = new Dictionary<InventoryKey, decimal>();
-        if (spent is not null)
+        if (spent is not null && (!export || !IsCashSettlement(Key(spent))))
             debits.Add(Key(spent), -spent.Change);
         var netReceived = received?.Change ?? 0m;
         foreach (var fee in fees)
@@ -115,13 +120,16 @@ public sealed partial class PositionReconstructor
                 continue;
             }
 
-            var total = InventoryArithmetic.AddExact(debits.GetValueOrDefault(key), quantity);
-            if (!total.HasValue)
+            if (!export || !IsCashSettlement(key))
             {
-                Block(item, ledgers, PrecisionLimit, token);
-                return;
+                var total = InventoryArithmetic.AddExact(debits.GetValueOrDefault(key), quantity);
+                if (!total.HasValue)
+                {
+                    Block(item, ledgers, PrecisionLimit, token);
+                    return;
+                }
+                debits[key] = total.Value;
             }
-            debits[key] = total.Value;
             if (purchase && !issues.HasFlag(SettlementUnproven))
             {
                 var usd = HistoricalValue(evidence.Fees?.GetValueOrDefault(fee.Source.RecordNumber),
@@ -157,19 +165,20 @@ public sealed partial class PositionReconstructor
                 issues |= PrecisionLimit;
         }
 
-        bool relatedInventoryPending = false;
+        bool debitInventoryPending = false;
         foreach (var (key, debit) in debits)
         {
             token.ThrowIfCancellationRequested();
             var ledger = ledgers[key];
-            relatedInventoryPending |= (ledger.Issues & ~AccountPending) != None;
+            debitInventoryPending |= (ledger.Issues & ~AccountPending) != None;
             var updated = Debit(ledger, debit);
             ledger.Quantity = updated.Quantity;
             ledger.Capital = updated.Capital;
             ledger.Issues |= updated.Issues;
-            relatedInventoryPending |= updated.Quantity is null || updated.Capital is null;
+            debitInventoryPending |= updated.Quantity is null || updated.Capital is null;
         }
-        if (received is not null && netReceived > 0m)
+        bool creditInventoryPending = false;
+        if (received is not null && netReceived > 0m && (!export || !IsCashSettlement(Key(received))))
         {
             var ledger = ledgers[Key(received)];
             var qty = ledger.Quantity is decimal previous ? InventoryArithmetic.AddExact(previous, netReceived) : null;
@@ -184,16 +193,19 @@ public sealed partial class PositionReconstructor
             }
             ledger.Quantity = qty;
             ledger.Capital = capital;
-            relatedInventoryPending |= qty is null || capital is null;
+            creditInventoryPending = qty is null || capital is null;
         }
 
-        if (relatedInventoryPending && item.Keys.Count > 1)
+        if ((debitInventoryPending || !export && creditInventoryPending) && item.Keys.Count > 1)
             issues |= RelatedInventoryPending;
+        // Missing USD valuation of a proved credit does not change a calculable debit from an existing position.
+        var creditIssues = export && !carry && received is not null
+            ? issues & (HistoricalCostUnknown | FeeValueUnknown) : None;
         var source = item.CreateSource();
         foreach (var key in item.Keys)
         {
             token.ThrowIfCancellationRequested();
-            ledgers[key].Issues |= issues;
+            ledgers[key].Issues |= received is not null && key == Key(received) ? issues : issues & ~creditIssues;
             ledgers[key].Sources.Add(source);
         }
     }

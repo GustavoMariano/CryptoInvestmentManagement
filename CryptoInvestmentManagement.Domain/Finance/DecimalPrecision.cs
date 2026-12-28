@@ -23,12 +23,12 @@ internal static class DecimalPrecision
     internal static decimal? SubtractExact(decimal left, decimal right) =>
         Exact(Units(left) - Units(right), Unit);
 
-    internal static decimal? Sum(IEnumerable<decimal> amounts)
+    internal static decimal? Sum(IEnumerable<decimal> amounts, bool requireExact = false)
     {
         var total = BigInteger.Zero;
         foreach (var amount in amounts)
             total += Units(amount);
-        return Round(total, Unit);
+        return requireExact ? Exact(total, Unit) : Round(total, Unit);
     }
 
     internal static decimal? PurchaseAverage(decimal quantity, decimal capital, decimal price, decimal contribution) =>

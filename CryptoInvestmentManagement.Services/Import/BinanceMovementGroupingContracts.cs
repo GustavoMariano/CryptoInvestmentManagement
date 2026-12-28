@@ -3,7 +3,7 @@ namespace CryptoInvestmentManagement.Services.Import;
 public enum BinanceOperation
 {
     InvalidRecord, Unknown, Buy, Spend, Sold, Revenue, Convert, Fee, Deposit, Withdrawal,
-    Transfer, P2P, FiatPurchase, FiatWithdrawal, EarnPrincipal, EarnYield, Reward, Migration, Futures
+    Transfer, P2P, FiatPurchase, FiatWithdrawal, EarnPrincipal, EarnYield, Reward, Migration, Futures, AssetRecovery
 }
 
 public enum BinanceGroupStatus { Confirmed, Ambiguous, Incomplete, Pending, OutOfScope }

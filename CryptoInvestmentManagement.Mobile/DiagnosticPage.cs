@@ -115,17 +115,6 @@ public sealed class DiagnosticPage : ContentPage
         _visualCycle.Start();
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(20));
         var view = new BinanceImportPage(preferences, services);
-        var csv = Encoding.UTF8.GetBytes("User ID,Time,Account,Operation,Coin,Change,Remark\n" +
-            "synthetic,2048-01-01 10:00:00,Spot,Deposit,NEW,2,\n" +
-            "synthetic,2048-01-01 10:00:01,Spot,Withdraw,SYNX,-1,");
-        view.Model.SelectDocument("binance-synthetic.csv", () => Task.FromResult<Stream>(new MemoryStream(csv)));
-        view.Model.Zone = TimeZoneInfo.Utc;
-        view.Model.StartText = "2048-01-01 00:00:00";
-        view.Model.EndText = "2048-01-02 00:00:00";
-        view.Model.Coverage = view.Model.Coverages.First(option => option.Value == BinanceCsvCoverage.Partial);
-        view.Model.Fields.Openings.Add(new() { Asset = "NEW", FromInception = true, CoverageSource = "synthetic interval", OpeningSource = "synthetic start" });
-        view.Model.Fields.Openings.Add(new() { Asset = "SYNX", Quantity = "1", Capital = "9", CoverageSource = "synthetic interval", OpeningSource = "synthetic opening" });
-        view.Model.Fields.History.Add(new() { Record = "2", Amount = "14", Source = "synthetic deposit" });
         await Navigation.PushModalAsync(new NavigationPage(view));
     }
 

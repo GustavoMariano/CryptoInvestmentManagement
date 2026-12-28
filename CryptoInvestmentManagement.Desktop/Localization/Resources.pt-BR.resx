@@ -388,64 +388,30 @@
   <data name="AboutBinancePending" xml:space="preserve"><value>A autorização para distribuição pública dos dados de mercado da Binance segue pendente.</value></data>
   <data name="GoalSurplus" xml:space="preserve"><value>Margem além da meta</value></data>
   <data name="ImportTitle" xml:space="preserve"><value>Importar CSV Binance</value></data>
-  <data name="ImportStepSource" xml:space="preserve"><value>1. Seleção do CSV e evidências</value></data>
-  <data name="ImportStepReview" xml:space="preserve"><value>2. Revisão das posições</value></data>
-  <data name="ImportStepConfirm" xml:space="preserve"><value>3. Confirmação das alterações</value></data>
+  <data name="ImportStepSource" xml:space="preserve"><value>1. Selecionar CSV</value></data>
+  <data name="ImportStepReview" xml:space="preserve"><value>2. Revisar posições</value></data>
+  <data name="ImportStepConfirm" xml:space="preserve"><value>3. Confirmar alterações</value></data>
   <data name="ImportStepResult" xml:space="preserve"><value>Resultado da importação</value></data>
   <data name="ImportNoFile" xml:space="preserve"><value>Nenhum CSV selecionado</value></data>
   <data name="ImportCsvFilter" xml:space="preserve"><value>CSV Binance (*.csv)|*.csv</value></data>
   <data name="ImportChooseFile" xml:space="preserve"><value>Selecionar CSV</value></data>
-  <data name="ImportCsvTab" xml:space="preserve"><value>CSV e intervalo</value></data>
-  <data name="ImportZone" xml:space="preserve"><value>Fuso da exportação</value></data>
-  <data name="ImportStart" xml:space="preserve"><value>Início do intervalo</value></data>
-  <data name="ImportEnd" xml:space="preserve"><value>Fim do intervalo</value></data>
-  <data name="ImportDateFormat" xml:space="preserve"><value>Use aaaa-MM-dd HH:mm:ss no fuso selecionado.</value></data>
-  <data name="ImportCoverage" xml:space="preserve"><value>Cobertura declarada</value></data>
-  <data name="ImportCoveragePartial" xml:space="preserve"><value>Parcial</value></data>
-  <data name="ImportCoverageUnknown" xml:space="preserve"><value>Desconhecida</value></data>
-  <data name="ImportCoverageCompleteForDeclaredScope" xml:space="preserve"><value>Completa para o escopo declarado</value></data>
-  <data name="ImportOpeningTab" xml:space="preserve"><value>Inventário de abertura</value></data>
-  <data name="ImportOpeningHelp" xml:space="preserve"><value>Informe uma linha por conta e ativo, com a evidência do intervalo e da abertura. Para zero comprovado desde o início, marque Desde o início e deixe quantidade e capital vazios. Use a última linha para adicionar e Delete na linha selecionada para remover.</value></data>
   <data name="ImportAccount" xml:space="preserve"><value>Conta</value></data>
-  <data name="ImportCoverageSource" xml:space="preserve"><value>Evidência do intervalo</value></data>
-  <data name="ImportInception" xml:space="preserve"><value>Desde o início</value></data>
   <data name="ImportCapital" xml:space="preserve"><value>Capital (USD)</value></data>
-  <data name="ImportOpeningSource" xml:space="preserve"><value>Evidência de abertura</value></data>
-  <data name="ImportHistoryTab" xml:space="preserve"><value>Complementos históricos</value></data>
-  <data name="ImportHistoryHelp" xml:space="preserve"><value>Use o primeiro registro do grupo para o valor principal em USD, continuidade ou liquidação externa. Para taxas, informe o registro da taxa e marque Taxa. Para P2P, selecione Compra ou Venda quando aplicável. Os registros aparecem na revisão.</value></data>
-  <data name="ImportRecord" xml:space="preserve"><value>Registro</value></data>
-  <data name="ImportLine" xml:space="preserve"><value>Linha</value></data>
-  <data name="ImportGroupRecord" xml:space="preserve"><value>Registro do grupo</value></data>
-  <data name="ImportHistoricalUsd" xml:space="preserve"><value>USD histórico</value></data>
   <data name="ImportSource" xml:space="preserve"><value>Procedência</value></data>
-  <data name="ImportFee" xml:space="preserve"><value>Taxa</value></data>
-  <data name="ImportContinuity" xml:space="preserve"><value>Continuidade</value></data>
-  <data name="ImportSettlement" xml:space="preserve"><value>Liquidação externa</value></data>
-  <data name="ImportTradeSide" xml:space="preserve"><value>P2P</value></data>
-  <data name="ImportReferencesTab" xml:space="preserve"><value>Referências verificadas</value></data>
-  <data name="ImportReferencesHelp" xml:space="preserve"><value>Use apenas referências de operação verificadas independentemente. Informe o mesmo escopo e identificador em cada registro da operação.</value></data>
-  <data name="ImportReferenceScope" xml:space="preserve"><value>Escopo da referência</value></data>
-  <data name="ImportReferenceId" xml:space="preserve"><value>Identificador da referência</value></data>
   <data name="ImportCorrection" xml:space="preserve"><value>Corrigir lote anterior</value></data>
   <data name="ImportNoCorrection" xml:space="preserve"><value>Sem correção</value></data>
   <data name="ImportAssetsTab" xml:space="preserve"><value>Ativos</value></data>
-  <data name="ImportRecordsTab" xml:space="preserve"><value>Registros do CSV</value></data>
   <data name="ImportSelect" xml:space="preserve"><value>Incluir</value></data>
   <data name="ImportAssetShort" xml:space="preserve"><value>Ativo</value></data>
-  <data name="ImportScopeMatch" xml:space="preserve"><value>Escopo OK</value></data>
   <data name="ImportAction" xml:space="preserve"><value>Ação</value></data>
   <data name="ImportBefore" xml:space="preserve"><value>Antes</value></data>
   <data name="ImportAfter" xml:space="preserve"><value>Depois</value></data>
   <data name="ImportApi" xml:space="preserve"><value>Disponibilidade na API</value></data>
   <data name="ImportPending" xml:space="preserve"><value>Motivos de pendência</value></data>
   <data name="ImportSurvivor" xml:space="preserve"><value>ID da posição sobrevivente</value></data>
-  <data name="ImportReconstructed" xml:space="preserve"><value>Reconstruído: quantidade / capital / média</value></data>
+  <data name="ImportReconstructed" xml:space="preserve"><value>Calculado pelo CSV</value></data>
   <data name="ImportMoveGoal" xml:space="preserve"><value>Mover para sobrevivente</value></data>
-  <data name="ImportReviewGoal" xml:space="preserve"><value>Revisada</value></data>
-  <data name="ImportOperation" xml:space="preserve"><value>Operação</value></data>
-  <data name="ImportState" xml:space="preserve"><value>Estado</value></data>
-  <data name="ImportHistoryEntries" xml:space="preserve"><value>Entradas no histórico</value></data>
-  <data name="ImportConfirmChanges" xml:space="preserve"><value>Aprovo as alterações selecionadas nesta prévia.</value></data>
+  <data name="ImportReviewGoal" xml:space="preserve"><value>Revisada</value></data>  <data name="ImportConfirmChanges" xml:space="preserve"><value>Confirmo as alterações selecionadas com os valores calculados deste CSV.</value></data>
   <data name="ImportConfirmRemovals" xml:space="preserve"><value>Confirmo separadamente a remoção das posições abaixo.</value></data>
   <data name="ImportBatch" xml:space="preserve"><value>Lote confirmado</value></data>
   <data name="ImportBackup" xml:space="preserve"><value>Local do backup</value></data>
@@ -453,16 +419,14 @@
   <data name="ImportBack" xml:space="preserve"><value>Voltar</value></data>
   <data name="ImportCancelWork" xml:space="preserve"><value>Cancelar operação</value></data>
   <data name="ImportAnalyze" xml:space="preserve"><value>Analisar CSV</value></data>
-  <data name="ImportUpdatePreview" xml:space="preserve"><value>Atualizar prévia</value></data>
   <data name="ImportContinue" xml:space="preserve"><value>Continuar</value></data>
   <data name="ImportApply" xml:space="preserve"><value>Aplicar importação</value></data>
   <data name="ImportChooseEligible" xml:space="preserve"><value>Selecione alterações aplicáveis. Revise as pendências antes de continuar.</value></data>
   <data name="ImportExplicitConsent" xml:space="preserve"><value>Confirme as alterações selecionadas e as remoções listadas.</value></data>
-  <data name="ImportInvalidData" xml:space="preserve"><value>Confira o arquivo, o fuso, as datas e as evidências. Horários locais ambíguos exigem um intervalo inequívoco.</value></data>
+  <data name="ImportInvalidData" xml:space="preserve"><value>Não foi possível processar o CSV. Confira o arquivo e tente novamente.</value></data>
   <data name="ImportReloaded" xml:space="preserve"><value>Carteira recarregada localmente.</value></data>
   <data name="ImportResultApplied" xml:space="preserve"><value>Importação confirmada.</value></data>
-  <data name="ImportResultAlreadyApplied" xml:space="preserve"><value>Este lote já foi confirmado.</value></data>
-  <data name="ImportResultRejected" xml:space="preserve"><value>Aprovação rejeitada. Gere e revise uma nova prévia.</value></data>
+  <data name="ImportResultRejected" xml:space="preserve"><value>Não foi possível concluir a importação.</value></data>
   <data name="ImportResultCancelled" xml:space="preserve"><value>Operação cancelada antes da confirmação no banco.</value></data>
   <data name="ImportResultFailedBeforeCommit" xml:space="preserve"><value>A importação falhou antes do commit. Nenhuma alteração foi aplicada.</value></data>
   <data name="ImportResultCommittedReloadFailed" xml:space="preserve"><value>As alterações foram salvas. A recarga local falhou. Tente apenas a recarga.</value></data>
@@ -496,9 +460,9 @@
   <data name="ImportApprovalNoSelectedChanges" xml:space="preserve"><value>Nenhuma alteração selecionada.</value></data>
   <data name="ImportApprovalBlockedSelection" xml:space="preserve"><value>A seleção contém itens bloqueados.</value></data>
   <data name="ImportApprovalRemovalConfirmationRequired" xml:space="preserve"><value>Confirme as remoções separadamente.</value></data>
-  <data name="ImportApprovalWalletChanged" xml:space="preserve"><value>A carteira mudou. Gere uma nova prévia.</value></data>
+  <data name="ImportApprovalWalletChanged" xml:space="preserve"><value>A carteira mudou durante a importação. Selecione o CSV novamente.</value></data>
   <data name="ImportApprovalEvidenceChanged" xml:space="preserve"><value>As evidências mudaram. Analise novamente o CSV.</value></data>
-  <data name="ImportApprovalQuotePolicyChanged" xml:space="preserve"><value>O suporte de cotações mudou. Gere nova prévia.</value></data>
+  <data name="ImportApprovalQuotePolicyChanged" xml:space="preserve"><value>A disponibilidade de cotações mudou durante a importação. Selecione o CSV novamente.</value></data>
   <data name="ImportIssueAbsentFromSource" xml:space="preserve"><value>Ausente na origem</value></data>
   <data name="ImportIssueReconstructionPending" xml:space="preserve"><value>Reconstrução pendente</value></data>
   <data name="ImportIssueAmbiguousSymbol" xml:space="preserve"><value>Símbolo ambíguo</value></data>
@@ -510,9 +474,6 @@
   <data name="ImportIssueIncompatibleGoalReview" xml:space="preserve"><value>Decisão de meta incompatível</value></data>
   <data name="ImportIssueValuesUnchanged" xml:space="preserve"><value>Valores idênticos</value></data>
   <data name="ImportIssueNoLocalPositionToRemove" xml:space="preserve"><value>Não há posição local para remover</value></data>
-  <data name="ImportIssueAlreadyImported" xml:space="preserve"><value>Já importado deste arquivo</value></data>
-  <data name="ImportIssueOverlappingImport" xml:space="preserve"><value>Intervalo sobreposto</value></data>
-  <data name="ImportIssueInvalidCorrection" xml:space="preserve"><value>Vínculo de correção inválido</value></data>
   <data name="ImportReconstructionCoverageUnproven" xml:space="preserve"><value>Cobertura sem prova</value></data>
   <data name="ImportReconstructionOpeningUnproven" xml:space="preserve"><value>Abertura sem prova</value></data>
   <data name="ImportReconstructionOpeningCostUnknown" xml:space="preserve"><value>Custo de abertura desconhecido</value></data>
@@ -520,11 +481,11 @@
   <data name="ImportReconstructionUnresolvedGroup" xml:space="preserve"><value>Operação não resolvida</value></data>
   <data name="ImportReconstructionUnattributedInvalidRecord" xml:space="preserve"><value>Registro inválido sem ativo</value></data>
   <data name="ImportReconstructionAccountPending" xml:space="preserve"><value>Conta pendente</value></data>
-  <data name="ImportReconstructionHistoricalCostUnknown" xml:space="preserve"><value>Custo histórico desconhecido</value></data>
+  <data name="ImportReconstructionHistoricalCostUnknown" xml:space="preserve"><value>Falta no CSV o valor histórico em USD necessário ao cálculo do custo</value></data>
   <data name="ImportReconstructionFeeValueUnknown" xml:space="preserve"><value>Valor da taxa desconhecido</value></data>
   <data name="ImportReconstructionContinuityUnproven" xml:space="preserve"><value>Continuidade sem prova</value></data>
   <data name="ImportReconstructionSettlementUnproven" xml:space="preserve"><value>Liquidação sem prova</value></data>
-  <data name="ImportReconstructionNegativeInventory" xml:space="preserve"><value>Saldo negativo</value></data>
+  <data name="ImportReconstructionNegativeInventory" xml:space="preserve"><value>As saídas excedem a quantidade disponível no CSV</value></data>
   <data name="ImportReconstructionPrecisionLimit" xml:space="preserve"><value>Limite decimal</value></data>
   <data name="ImportReconstructionUncertainOrder" xml:space="preserve"><value>Ordem temporal incerta</value></data>
   <data name="ImportReconstructionRelatedInventoryPending" xml:space="preserve"><value>Inventário relacionado pendente</value></data>
@@ -547,32 +508,16 @@
   <data name="ImportCsvTimestampOutsideInterval" xml:space="preserve"><value>Fora do intervalo</value></data>
   <data name="ImportCsvInvalidDecimal" xml:space="preserve"><value>Decimal inválido</value></data>
   <data name="ImportCsvStreamReadFailed" xml:space="preserve"><value>Falha de leitura</value></data>
-  <data name="ImportOperationInvalidRecord" xml:space="preserve"><value>Registro inválido</value></data>
-  <data name="ImportOperationUnknown" xml:space="preserve"><value>Desconhecida</value></data>
-  <data name="ImportOperationBuy" xml:space="preserve"><value>Compra</value></data>
-  <data name="ImportOperationSpend" xml:space="preserve"><value>Pagamento</value></data>
-  <data name="ImportOperationSold" xml:space="preserve"><value>Venda</value></data>
-  <data name="ImportOperationRevenue" xml:space="preserve"><value>Recebimento</value></data>
-  <data name="ImportOperationConvert" xml:space="preserve"><value>Conversão</value></data>
-  <data name="ImportOperationFee" xml:space="preserve"><value>Taxa</value></data>
-  <data name="ImportOperationDeposit" xml:space="preserve"><value>Depósito</value></data>
-  <data name="ImportOperationWithdrawal" xml:space="preserve"><value>Saque</value></data>
-  <data name="ImportOperationTransfer" xml:space="preserve"><value>Transferência</value></data>
-  <data name="ImportOperationP2P" xml:space="preserve"><value>P2P</value></data>
-  <data name="ImportOperationFiatPurchase" xml:space="preserve"><value>Compra fiduciária</value></data>
-  <data name="ImportOperationFiatWithdrawal" xml:space="preserve"><value>Saque fiduciário</value></data>
-  <data name="ImportOperationEarnPrincipal" xml:space="preserve"><value>Principal Earn</value></data>
-  <data name="ImportOperationEarnYield" xml:space="preserve"><value>Rendimento Earn</value></data>
-  <data name="ImportOperationReward" xml:space="preserve"><value>Recompensa</value></data>
-  <data name="ImportOperationMigration" xml:space="preserve"><value>Migração</value></data>
-  <data name="ImportOperationFutures" xml:space="preserve"><value>Futuros</value></data>
-  <data name="ImportGroupConfirmed" xml:space="preserve"><value>Confirmado</value></data>
-  <data name="ImportGroupAmbiguous" xml:space="preserve"><value>Ambíguo</value></data>
-  <data name="ImportGroupIncomplete" xml:space="preserve"><value>Incompleto</value></data>
-  <data name="ImportGroupPending" xml:space="preserve"><value>Pendente</value></data>
-  <data name="ImportGroupOutOfScope" xml:space="preserve"><value>Fora do escopo</value></data>
   <data name="ManualPriceAvailable" xml:space="preserve"><value>Cotação manual disponível</value></data>
-  <data name="ImportP2PUnspecified" xml:space="preserve"><value>Não informada</value></data>
-  <data name="ImportP2PPurchase" xml:space="preserve"><value>Compra</value></data>
-  <data name="ImportP2PSale" xml:space="preserve"><value>Venda</value></data>
+  <data name="ImportCsvHelp" xml:space="preserve"><value>Selecione o CSV do histórico de transações da Binance. A seleção calcula as posições, cria um backup da carteira e salva as alterações.</value></data>
+  <data name="ImportCsvReviewHelp" xml:space="preserve"><value>Selecione as alterações a aplicar. Os valores refletem o CSV, que pode incluir apenas parte do histórico. As colunas mostram quantidade, capital investido e preço médio de aquisição.</value></data>  <data name="ImportNoPositions" xml:space="preserve"><value>Nenhuma posição Spot foi encontrada no arquivo.</value></data>
+  <data name="ImportProcessing" xml:space="preserve"><value>Processando o CSV…</value></data>
+  <data name="ImportResultNoChanges" xml:space="preserve"><value>O arquivo não alterou posições.</value></data>
+  <data name="ImportSummaryAdded" xml:space="preserve"><value>Posições adicionadas: {0}</value></data>
+  <data name="ImportSummaryUpdated" xml:space="preserve"><value>Posições atualizadas: {0}</value></data>
+  <data name="ImportSummaryRemoved" xml:space="preserve"><value>Posições removidas por saldo zero: {0}</value></data>
+  <data name="ImportSummaryConsolidated" xml:space="preserve"><value>Posições duplicadas consolidadas: {0}</value></data>
+  <data name="ImportSummaryPreserved" xml:space="preserve"><value>Posições preservadas: {0}</value></data>
+  <data name="ImportSummaryUnknownCost" xml:space="preserve"><value>Ativos com custo de aquisição não informado: {0}</value></data>
+  <data name="ImportSummaryUnknownQuantity" xml:space="preserve"><value>Ativos sem saldo confirmado: {0}</value></data>
 </root>

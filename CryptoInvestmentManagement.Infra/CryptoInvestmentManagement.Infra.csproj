@@ -18,8 +18,4 @@
     <InternalsVisibleTo Include="CryptoInvestmentManagement.Services" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Remove="CIM.db" />
-  </ItemGroup>
-
 </Project>

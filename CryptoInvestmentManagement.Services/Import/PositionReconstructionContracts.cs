@@ -62,7 +62,10 @@ public sealed record AccountInventory(InventoryKey Key, decimal? Quantity, decim
 
 /// <summary>The financial values refer to Spot. Other accounts remain separately visible.</summary>
 public sealed record ReconstructedAsset(string Asset, decimal? Quantity, decimal? CapitalUsd, decimal? AverageUsd,
-    ReconstructionStatus Status, ReconstructionIssue Issues, IReadOnlyList<AccountInventory> Accounts);
+    ReconstructionStatus Status, ReconstructionIssue Issues, IReadOnlyList<AccountInventory> Accounts)
+{
+    public bool HasVerifiedZeroFromExport { get; init; }
+}
 
 public sealed record PositionReconstructionResult(IReadOnlyList<ReconstructedAsset> Assets,
     ReconstructionIssue BatchIssues, IReadOnlyList<BinanceCsvRecord> BatchDiagnostics);

@@ -7,6 +7,8 @@ public static class InventoryArithmetic
     public static decimal? AddExact(decimal left, decimal right) =>
         DecimalPrecision.SubtractExact(left, -right);
 
+    public static decimal? SumExact(IEnumerable<decimal> amounts) => DecimalPrecision.Sum(amounts, requireExact: true);
+
     public static decimal? RemainingCapital(decimal capital, decimal before, decimal remaining)
     {
         if (capital < 0m || before <= 0m || remaining < 0m || remaining > before)

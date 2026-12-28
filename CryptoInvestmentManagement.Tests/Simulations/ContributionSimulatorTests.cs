@@ -31,8 +31,8 @@ public sealed class ContributionSimulatorTests
     public void AverageMovesTowardThePurchasePrice(int purchasePrice, int direction)
     {
         var value = Assert.IsType<ContributionOutcome>(ContributionSimulator.AfterPurchase(Bitcoin, purchasePrice, 3000m).Value);
-        Assert.InRange(value.NewAverageUsd, Math.Min(80000m, purchasePrice), Math.Max(80000m, purchasePrice));
-        Assert.Equal(Math.Sign(direction), Math.Sign(value.NewAverageUsd - 80000m));
+        Assert.InRange(value.NewAverageUsd!.Value, Math.Min(80000m, purchasePrice), Math.Max(80000m, purchasePrice));
+        Assert.Equal(Math.Sign(direction), Math.Sign(value.NewAverageUsd!.Value - 80000m));
         Assert.Equal(Bitcoin.InvestedUsd + 3000m, value.FinalInvestedUsd);
         Assert.Equal(Bitcoin.Quantity + value.AcquiredQuantity, value.FinalQuantity);
     }
@@ -55,6 +55,29 @@ public sealed class ContributionSimulatorTests
         Assert.Equal(80000m, unchanged.NewAverageUsd);
         Assert.Equal(0m, unchanged.AverageChangeUsd);
         Assert.Equal(0m, unchanged.AverageChangePercentage);
+    }
+
+    [Fact]
+    public void ImportedUnknownCostAllowsAmountAndValueProjectionsOnly()
+    {
+        var position = new PositionAmounts(4m, null);
+        var contribution = Assert.IsType<ContributionOutcome>(ContributionSimulator.AfterPurchase(position, 2m, 6m).Value);
+        Assert.Equal(7m, contribution.FinalQuantity);
+        Assert.Null(contribution.NewAverageUsd);
+        Assert.Null(contribution.FinalInvestedUsd);
+        var value = Assert.IsType<FutureValueOutcome>(PositionSimulator.FutureValue(position, 5m, 2m).Value);
+        Assert.Equal(20m, value.FutureValueUsd);
+        Assert.Equal(12m, value.ValueChangeUsd);
+        Assert.Null(value.ProjectedProfitUsd);
+        var sale = Assert.IsType<SaleOutcome>(SaleSimulator.ByQuantity(position, 5m, 2m).Value);
+        Assert.Equal(10m, sale.ProceedsUsd);
+        Assert.Null(sale.RealizedProfitUsd);
+        Assert.Null(sale.RemainingCostUsd);
+        var portfolio = PortfolioSimulator.WithGeneralChange([new(7, "UNKNOWN", position, 5m)], 20m).Value!;
+        Assert.Equal(24m, portfolio.Projected.ValueUsd);
+        Assert.Null(portfolio.Projected.ProfitUsd);
+        Assert.False(portfolio.Projected.HasPrecisionLimit);
+        Assert.Equal(SimulationStatus.InvalidInput, PositionSimulator.BreakEven(position).Status);
     }
 
     [Theory]

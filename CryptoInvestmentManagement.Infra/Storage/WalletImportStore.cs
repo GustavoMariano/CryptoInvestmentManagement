@@ -5,14 +5,19 @@ using static CryptoInvestmentManagement.Infra.Storage.WalletSchema;
 
 namespace CryptoInvestmentManagement.Infra.Storage;
 
+public enum ImportWriteAction { Add = 1, Replace, Consolidate, Remove }
+
+public sealed record AppliedImportAsset(string Symbol, ImportWriteAction Action, int? SurvivingId,
+    ImmutableArray<int> AffectedIds);
+
 internal sealed record ImportGoalMove(Guid Goal, int PreviousPosition, int NewPosition);
-internal sealed record WalletImportChange(string Symbol, CommittedImportAction Action, int? Survivor,
+internal sealed record WalletImportChange(string Symbol, ImportWriteAction Action, int? Survivor,
     ImmutableArray<int> Remove, decimal? Quantity, decimal? CapitalUsd, bool ManualOnly, ImmutableArray<ImportGoalMove> GoalMoves);
-internal sealed record WalletImportWrite(CommittedImportBatch Batch, string? Backup, bool Replay);
+internal sealed record WalletImportWrite(ImmutableArray<AppliedImportAsset> Assets, string Backup);
 
 internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
 {
-    internal WalletImportWrite Apply(CommittedImportBatch batch, ImmutableArray<WalletImportChange> changes,
+    internal WalletImportWrite Apply(ImmutableArray<WalletImportChange> changes,
         Action<WalletImportSnapshot> validate, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -24,31 +29,16 @@ internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
         using var transaction = connection.BeginTransaction(deferred: false);
         var layout = CheckSchema(connection, transaction, legacy: false);
         var snapshot = reader.Read(connection, transaction, layout, token);
-        foreach (var existing in snapshot.Batches)
-        {
-            if (existing.Id == batch.Id)
-                return new WalletImportWrite(existing, null, Replay: true);
-        }
-
         validate(snapshot);
-        var prior = WalletImportSchema.ByAsset(snapshot.Batches);
-        foreach (var change in changes)
-        {
-            token.ThrowIfCancellationRequested();
-            if (WalletImportSchema.Conflict(prior[change.Symbol], batch.Digest, batch.Scope,
-                batch.Start, batch.End, batch.CorrectsBatch) != ImportConflict.None)
-                throw new InvalidOperationException("The import conflicts with an existing batch.");
-        }
-
         var backup = wallet.BackupForMutation("pre-import", Read(connection, transaction));
         token.ThrowIfCancellationRequested();
         var settings = snapshot.QuoteSettings.ToDictionary(item => item.Symbol, StringComparer.Ordinal);
-        var applied = ImmutableArray.CreateBuilder<CommittedImportAsset>(changes.Length);
+        var applied = ImmutableArray.CreateBuilder<AppliedImportAsset>(changes.Length);
         foreach (var change in changes)
         {
             token.ThrowIfCancellationRequested();
             int? survivor = change.Survivor;
-            if (change.Action == CommittedImportAction.Add)
+            if (change.Action == ImportWriteAction.Add)
                 survivor = Add(connection, transaction, change);
             else if (survivor is int target)
                 Update(connection, transaction, change, target);
@@ -82,14 +72,11 @@ internal sealed class WalletImportStore(WalletImportSnapshotReader reader)
             applied.Add(new(change.Symbol, change.Action, survivor, ids.Sort()));
         }
 
-        batch = batch with { Assets = applied.MoveToImmutable(), CommittedAt = DateTimeOffset.UtcNow };
-        var sequence = WalletImportSchema.WriteBatch(connection, transaction, batch, token);
-        var result = new WalletImportWrite(batch with { Sequence = sequence }, backup, Replay: false);
         validate(snapshot);
         token.ThrowIfCancellationRequested();
         WalletDatabase.AdvanceRevision(access);
         transaction.Commit();
-        return result;
+        return new(applied.MoveToImmutable(), backup);
     }
 
     private static int Add(SqliteConnection connection, SqliteTransaction transaction, WalletImportChange change)

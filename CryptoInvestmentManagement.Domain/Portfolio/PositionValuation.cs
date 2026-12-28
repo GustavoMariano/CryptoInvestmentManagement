@@ -4,7 +4,7 @@ public sealed record PositionValuation(
     int Id,
     string? Symbol,
     decimal Quantity,
-    decimal AmountInvested,
+    decimal? AmountInvested,
     decimal TargetProfitPrice,
     decimal? AveragePurchaseValue,
     decimal? UnitPriceUsd,

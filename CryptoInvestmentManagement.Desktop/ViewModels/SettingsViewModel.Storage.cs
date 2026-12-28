@@ -84,7 +84,7 @@ public sealed partial class SettingsViewModel
         finally
         {
             if (restored && !services.ShutdownToken.IsCancellationRequested)
-                _shell.NotifyWalletRestored();
+                await _shell.NotifyWalletRestoredAsync();
         }
         SetStorageMessage("BackupRestored");
     });

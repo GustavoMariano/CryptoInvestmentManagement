@@ -15,7 +15,7 @@ public sealed class CoinConfiguration : IEntityTypeConfiguration<Coin>
         builder.Property(coin => coin.Symbol).HasColumnType("TEXT").IsRequired();
 
         builder.Property(coin => coin.Quantity).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
-        builder.Property(coin => coin.AmountInvested).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
+        builder.Property(coin => coin.AmountInvested).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired(false);
         builder.Property(coin => coin.TargetProfitPrice).HasConversion<DecimalTextConverter>().HasColumnType("TEXT").IsRequired();
 
         builder.Ignore(coin => coin.AveragePurchaseValue);
