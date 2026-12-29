@@ -210,51 +210,11 @@ public sealed partial class PositionReconstructor
                 issues |= PrecisionLimit;
         }
 
-        bool debitInventoryPending = false;
-        foreach (var (key, debit) in debits)
-        {
-            token.ThrowIfCancellationRequested();
-            var ledger = ledgers[key];
-            debitInventoryPending |= (ledger.Issues & ~AccountPending) != None;
-            var updated = Debit(ledger, debit, export);
-            if (export)
-                TrackDebit(ledger, ledger.Quantity, debit);
-            ledger.Quantity = updated.Quantity;
-            ledger.Capital = updated.Capital;
-            if (updated.Quantity == 0m)
-                ledger.Estimated = false;
-            ledger.Issues |= updated.Issues;
-            debitInventoryPending |= updated.Quantity is null || updated.Capital is null;
-        }
-        bool creditInventoryPending = false;
-        if (received is not null && netReceived > 0m && (!export || !IsCashSettlement(Key(received))))
-        {
-            var ledger = ledgers[Key(received)];
-            var qty = ledger.Quantity is decimal previous ? InventoryArithmetic.AddExact(previous, netReceived) : null;
-            if (!qty.HasValue && ledger.Quantity.HasValue)
-                ledger.Issues |= PrecisionLimit;
-            decimal? capital = null;
-            if (qty.HasValue && ledger.Capital is decimal previousCapital && creditBasis is decimal incoming)
-            {
-                capital = AddBasis(previousCapital, incoming, export);
-                if (capital is null)
-                    ledger.Issues |= PrecisionLimit;
-            }
-            ledger.Quantity = qty;
-            ledger.Capital = capital;
-            if (export)
-                TrackCredit(ledger, creditBasis ?? transferred.Known ?? 0m,
-                    creditBasis is not null ? 0m : transferred.Unpriced ?? netReceived);
-            ledger.Estimated |= estimated;
-            if (purchase && !issues.HasFlag(SettlementUnproven))
-            {
-                ledger.AcquiredQuantity = ledger.AcquiredQuantity is decimal acquired
-                    ? InventoryArithmetic.AddExact(acquired, netReceived) : null;
-                ledger.HistoricalOutlayUsd = ledger.HistoricalOutlayUsd is decimal outlay && creditBasis is decimal paid
-                    ? AddBasis(outlay, paid, export) : null;
-            }
-            creditInventoryPending = qty is null || capital is null;
-        }
+        bool debitInventoryPending = ApplyDebits(debits, ledgers, export, token);
+        bool creditInventoryPending = received is not null && netReceived > 0m &&
+            (!export || !IsCashSettlement(Key(received))) &&
+            ApplyCredit(ledgers[Key(received)], netReceived, creditBasis, transferred, estimated,
+                purchase && !issues.HasFlag(SettlementUnproven), export);
 
         if ((debitInventoryPending || !export && creditInventoryPending) && item.Keys.Count > 1)
             issues |= RelatedInventoryPending;
@@ -268,6 +228,57 @@ public sealed partial class PositionReconstructor
             ledgers[key].Issues |= received is not null && key == Key(received) ? issues : issues & ~creditIssues;
             ledgers[key].Sources.Add(source);
         }
+    }
+
+    private static bool ApplyDebits(Dictionary<InventoryKey, decimal> debits,
+        Dictionary<InventoryKey, Ledger> ledgers, bool export, CancellationToken token)
+    {
+        bool pending = false;
+        foreach (var (key, debit) in debits)
+        {
+            token.ThrowIfCancellationRequested();
+            var ledger = ledgers[key];
+            pending |= (ledger.Issues & ~AccountPending) != None;
+            var updated = Debit(ledger, debit, export);
+            if (export)
+                TrackDebit(ledger, ledger.Quantity, debit);
+            ledger.Quantity = updated.Quantity;
+            ledger.Capital = updated.Capital;
+            if (updated.Quantity == 0m)
+                ledger.Estimated = false;
+            ledger.Issues |= updated.Issues;
+            pending |= updated.Quantity is null || updated.Capital is null;
+        }
+        return pending;
+    }
+
+    private static bool ApplyCredit(Ledger ledger, decimal netReceived, decimal? creditBasis,
+        (decimal? Known, decimal? Unpriced) transferred, bool estimated, bool tracksPurchase, bool export)
+    {
+        var qty = ledger.Quantity is decimal previous ? InventoryArithmetic.AddExact(previous, netReceived) : null;
+        if (!qty.HasValue && ledger.Quantity.HasValue)
+            ledger.Issues |= PrecisionLimit;
+        decimal? capital = null;
+        if (qty.HasValue && ledger.Capital is decimal previousCapital && creditBasis is decimal incoming)
+        {
+            capital = AddBasis(previousCapital, incoming, export);
+            if (capital is null)
+                ledger.Issues |= PrecisionLimit;
+        }
+        ledger.Quantity = qty;
+        ledger.Capital = capital;
+        if (export)
+            TrackCredit(ledger, creditBasis ?? transferred.Known ?? 0m,
+                creditBasis is not null ? 0m : transferred.Unpriced ?? netReceived);
+        ledger.Estimated |= estimated;
+        if (tracksPurchase)
+        {
+            ledger.AcquiredQuantity = ledger.AcquiredQuantity is decimal acquired
+                ? InventoryArithmetic.AddExact(acquired, netReceived) : null;
+            ledger.HistoricalOutlayUsd = ledger.HistoricalOutlayUsd is decimal outlay && creditBasis is decimal paid
+                ? AddBasis(outlay, paid, export) : null;
+        }
+        return qty is null || capital is null;
     }
 
     private static void ApplyEarnPrincipal(GroupWork item, WalletMovement leg, Ledger spot,

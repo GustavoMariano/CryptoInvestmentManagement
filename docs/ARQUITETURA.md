@@ -1,6 +1,6 @@
 # Arquitetura e integração do CIM 2.0
 
-O CIM usa armazenamento local e preços em USD. O Desktop WPF oferece Carteira, Simuladores, Metas, Histórico e Configurações. O Mobile MAUI oferece Carteira e Configurações e mantém páginas preparatórias para Simuladores, Metas e Histórico. O núcleo compartilhado usa .NET 10 e SQLite. O projeto Desktop fica na pasta lógica `1 - UI` da solução e usa o perfil compartilhado `CIM Desktop` no Visual Studio.
+O CIM usa armazenamento local e preços em USD. WPF e MAUI oferecem Carteira, importação Binance, Simuladores, Metas, Histórico e Configurações. O núcleo compartilhado usa .NET 10 e SQLite v8. O projeto Desktop fica na pasta lógica `1 - UI` da solução e usa o perfil compartilhado `CIM Desktop` no Visual Studio.
 
 ## Responsabilidades e dependências
 
@@ -23,7 +23,8 @@ No Mobile, `MobileServices` publica a avaliação local em `PortfolioState` e co
 ## Avaliação em USD
 
 - O preço médio de uma posição é o capital dividido pela quantidade. O patrimônio é quantidade vezes cotação. O lucro é patrimônio menos capital e a rentabilidade usa o lucro dividido pelo capital. O consolidado usa os totais e a participação patrimonial exige avaliação integral.
-- Uma carteira parcialmente avaliada informa o subtotal de posições avaliadas e deixa o patrimônio integral e os resultados que dependem dele indisponíveis. Ausência de preço é representada por `null`. Uma cotação hipotética zero em projeções representa perda total.
+- O patrimônio parcial e o gráfico usam as posições avaliáveis. O lucro e a rentabilidade da apresentação consolidada usam posições com custo e cotação comparáveis. A cobertura exibida distingue esses conjuntos. Ausência de preço é representada por `null`. Uma cotação hipotética zero em projeções representa perda total.
+- A participação no capital usa a soma dos capitais conhecidos, incluindo estimativas. Com custos desconhecidos, a interface identifica cobertura parcial e exibe a participação das posições que têm custo. Capital conhecido igual a zero tem participação zero quando a base é positiva. Uma base zero ou indisponível deixa o percentual indisponível.
 - Os contratos financeiros usam `decimal`. `DecimalPrecision` combina coeficientes decimais para evitar arredondamentos intermediários em expressões compostas e sinaliza limites representáveis. A venda por percentual informa `PrecisionLimit` se a quantidade vendida ou remanescente não puder representar a operação. Custos proporcionais recorrentes admitem aproximação, conservando o capital entre as duas parcelas.
 - Metas de carteira cobrem patrimônio, lucro e rentabilidade. Metas por ativo cobrem quantidade, preço médio ponderado e cotação. Metas por posição cobrem patrimônio, lucro e rentabilidade. A avaliação distingue ausência de referência, posição excluída e qualidade da cotação. O progresso bruto e o visual têm contratos próprios.
 
@@ -37,9 +38,9 @@ No Mobile, `MobileServices` publica a avaliação local em `PortfolioState` e co
 | `Settings\settings.json` | Atualização automática, intervalo de 5, 15 ou 30 minutos, histórico, tema, idioma e estado do menu lateral |
 | `Logs\cim.log` e até duas gerações | Diagnóstico local com metadados de erro e rotação por tamanho |
 
-O SQLite v4 usa decimais canônicos em texto e preserva IDs e sequência das posições. Versões v1, v2 e v3 são atualizadas em transação. O campo opcional antigo de identidade de mercado é preservado quando está presente. A importação de arquivos não versionados valida o formato de origem e cria outra carteira. Metas positivas do campo legado correspondem ao patrimônio desejado e são sincronizadas em transação. Zero e valores negativos são preservados no campo de origem.
+O SQLite v8 preserva IDs, metas, histórico, cotações manuais e decimais canônicos em texto. O capital remanescente desconhecido é `NULL`. A importação Binance calcula cada CSV independentemente, faz backup validado e grava em transação. Ativos ausentes do CSV são preservados. A importação não mantém registros de lotes. O banco operacional é compartilhado por Debug e Release sob o mesmo perfil e identidade do aplicativo.
 
-O backup usa a API de cópia do SQLite e valida o arquivo temporário antes de promovê-lo. A restauração valida a origem, restaura em transação quando há carteira ativa e usa um arquivo temporário quando o destino ainda não existe. Uma origem v4 pode ser copiada diretamente para esse destino. Arquivos de versões futuras e esquemas incompatíveis são rejeitados. Para um banco ativo ilegível, um backup válido pode ser restaurado para um novo caminho por `WalletDatabase`.
+O backup usa a API de cópia do SQLite e valida o arquivo temporário antes de promovê-lo. A restauração aceita backups v4 a v8 e usa o schema v8 no destino, preservando o arquivo de origem. Arquivos de versões futuras e esquemas incompatíveis são rejeitados. Para um banco ativo ilegível, um backup válido pode ser restaurado para um novo caminho por `WalletDatabase`.
 
 Em carregamentos e atualizações, a avaliação carrega a revisão da carteira. Uma alteração de posição, uma alteração do alvo legado ou uma restauração invalida a revisão anterior. `PortfolioService.IsCurrent` permite verificá-la antes de apresentar o resultado. Uma atualização obsoleta gera `PortfolioSnapshotOutdatedException`. Um conflito que ainda esteja em andamento pode ser reportado como carteira ou arquivo em uso.
 

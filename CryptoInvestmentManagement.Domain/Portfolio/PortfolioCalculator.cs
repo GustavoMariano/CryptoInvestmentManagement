@@ -21,9 +21,13 @@ public static class PortfolioCalculator
         var valuedRows = rows.Where(row => row.CurrentValue.HasValue).ToArray();
         var costRows = rows.Where(row => row.AmountInvested is >= 0m).ToArray();
         var matchedRows = valuedRows.Where(row => row.AmountInvested is >= 0m).ToArray();
-        var availableCapital = AvailableSum(costRows.Select(row => row.AmountInvested!.Value), rows.Length);
-        var matchedCapital = AvailableSum(matchedRows.Select(row => row.AmountInvested!.Value), rows.Length);
-        var matchedProfit = AvailableSum(matchedRows.Select(row => row.CurrentValue!.Value - row.AmountInvested!.Value), rows.Length);
+        var availableCapital = costRows.Length == 0 && rows.Length > 0
+            ? null : FinancialArithmetic.Sum(costRows.Select(row => row.AmountInvested!.Value));
+        bool hasPerformanceBase = matchedRows.Length > 0 || rows.Length == 0;
+        var matchedCapital = hasPerformanceBase
+            ? FinancialArithmetic.Sum(matchedRows.Select(row => row.AmountInvested!.Value)) : null;
+        var matchedProfit = hasPerformanceBase
+            ? FinancialArithmetic.Sum(matchedRows.Select(row => row.CurrentValue!.Value - row.AmountInvested!.Value)) : null;
         var invested = rows.Any(row => row.AmountInvested is not > 0m)
             ? null
             : FinancialArithmetic.Sum(rows.Select(row => row.AmountInvested!.Value));
@@ -39,7 +43,9 @@ public static class PortfolioCalculator
             rows[index] = row with
             {
                 AssetWeightPercentage = FinancialArithmetic.Percentage(row.CurrentValue, currentValue),
-                InvestedWeightPercentage = FinancialArithmetic.Percentage(row.AmountInvested, invested)
+                InvestedWeightPercentage = row.AmountInvested is >= 0m
+                    ? FinancialArithmetic.Percentage(row.AmountInvested, availableCapital)
+                    : null
             };
         }
 
@@ -52,12 +58,6 @@ public static class PortfolioCalculator
                 FinancialArithmetic.Percentage(matchedProfit, matchedCapital), costRows.Length, matchedRows.Length,
                 costRows.Any(row => row.Acquisition?.Estimated == true))
         };
-    }
-
-    private static decimal? AvailableSum(IEnumerable<decimal> values, int totalCount)
-    {
-        var amounts = values.ToArray();
-        return amounts.Length == 0 && totalCount > 0 ? null : FinancialArithmetic.Sum(amounts);
     }
 
     private static PositionValuation ValuePosition(int id, string? symbol, decimal quantity, decimal? investedUsd,

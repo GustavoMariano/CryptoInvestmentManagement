@@ -109,7 +109,9 @@ internal sealed class PortfolioViewModel : ObservableObject
         (s.Consolidated.MatchedCount < s.Positions.Count || s.Consolidated.HasEstimatedCost)
         ? string.Format(_preferences.Culture, Text("PortfolioFinancialCoverage"),
             s.Consolidated.CostCount, s.ValuedPositionCount, s.Consolidated.MatchedCount, s.Positions.Count) +
-            (s.Consolidated.HasEstimatedCost ? " · " + Text("PortfolioFinancialEstimated") : "") : "";
+            (s.Consolidated.HasEstimatedCost ? " · " + Text("PortfolioFinancialEstimated") : "") +
+            (s.Consolidated.Invested is > 0m && s.Consolidated.CostCount < s.Positions.Count
+                ? " · " + Text("PortfolioInvestedWeightPartial") : "") : "";
     public bool HasFinancialCoverage => FinancialCoverage.Length > 0;
     public bool IsPartial => Summary is { } summary && PortfolioPresentation.Coverage(summary) == PortfolioCoverage.Partial;
     public string Subtotal => string.Format(_preferences.Culture, Text("ValuedSubtotal"), Money(Summary?.ValuedSubtotal));

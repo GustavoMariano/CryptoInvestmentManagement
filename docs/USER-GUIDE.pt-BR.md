@@ -16,6 +16,10 @@ Cadastre as posições manualmente. Informe o símbolo e use uma das modalidades
 
 O painel mostra capital investido, valor atual, lucro ou prejuízo e retorno. A distribuição mostra a participação dos ativos e a tabela informa a situação das cotações. Verifique a data e a cobertura das cotações. Um total parcial considera as posições com valores disponíveis.
 
+A coluna **Participação no Capital** usa a soma dos capitais conhecidos, incluindo estimativas. Se houver custos desconhecidos, a carteira indica cobertura parcial e mantém o percentual das posições com custo conhecido. Quando a soma é zero ou indisponível, a participação fica em branco.
+
+Use **Importar CSV Binance** para calcular as posições a partir de uma exportação. O CIM valida um backup antes de gravar. Uma nova importação substitui os totais dos ativos encontrados, preserva os ativos ausentes e remove posições com saldo comprovadamente encerrado. Custos desconhecidos ficam sem valor e podem ser preenchidos na edição da posição.
+
 ![Carteira com posições sintéticas no tema claro](screenshots/portfolio-light.png)
 
 As cotações e os valores monetários são em USD. A indicação de cotação atual corresponde a uma avaliação recente bem-sucedida. Uma cotação em cache pode ser usada offline, com indicação quando estiver desatualizada. Uma cotação indisponível significa ausência de valor. Você pode atualizar manualmente ou configurar a atualização automática. Os dados locais e a exportação ficam disponíveis offline.

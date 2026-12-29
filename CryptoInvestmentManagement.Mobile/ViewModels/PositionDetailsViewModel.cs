@@ -108,7 +108,9 @@ internal sealed class PositionDetailsViewModel : ObservableObject
             Field("PositionValue", Money(row.CurrentValue)),
             Field("PositionProfit", Money(row.UnrealizedProfit), row.UnrealizedProfit),
             Field("PositionReturn", Percent(row.ReturnPercentage), row.ReturnPercentage),
-            Field("PositionInvestedWeight", Percent(row.InvestedWeightPercentage)),
+            Field("PositionInvestedWeight", Percent(row.InvestedWeightPercentage) +
+                (row.InvestedWeightPercentage.HasValue && snapshot.Summary.Consolidated.CostCount < snapshot.Summary.Positions.Count
+                    ? " · " + Resources.Localization.MobileText.Get("PortfolioInvestedWeightPartial", culture) : "")),
             Field("PositionAssetWeight", Percent(row.AssetWeightPercentage)),
             Field("PositionTarget", Money(row.TargetProfitPrice == 0m ? null : row.TargetProfitPrice)),
             Field("PositionQuoteState", description)

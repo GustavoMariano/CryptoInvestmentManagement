@@ -1,3 +1,5 @@
+using CryptoInvestmentManagement.SimulationPresentation;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CryptoInvestmentManagement.Desktop.Converters;
@@ -34,9 +36,9 @@ public sealed record ProjectionRow(ProjectedPosition Position, LocalizationSourc
 
 public sealed partial class SimulatorsViewModel : ObservableObject
 {
-    private static readonly string[] Holdings = ["SimQuantity", "SimInvested"];
     private readonly LocalizationSource _texts;
     private readonly Func<PortfolioSnapshot?> _snapshot;
+    private readonly Dictionary<SimulationField, PropertyChangedEventHandler> _fieldHandlers = [];
     private SimulatorTool _tool;
     private SimulationAlternative _alternative;
     private PositionChoice? _position;
@@ -346,11 +348,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     private decimal? Read(string key, bool optional = false)
     {
         var field = Fields.Single(item => item.Key == key);
-        if (optional && string.IsNullOrWhiteSpace(field.Input))
-            return null;
-        if (!DecimalInput.TryParseUser(field.Input, out var parsed))
-            throw new InvalidInput(field.Label);
-        return parsed;
+        return SimulatorFormPolicy.ParseNumber(field.Input, optional, () => new InvalidInput(field.Label));
     }
 
     private string Format(decimal? value, PortfolioNumberKind kind) => PortfolioNumberConverter.Format(value, kind, _texts.Culture);
@@ -364,28 +362,16 @@ public sealed partial class SimulatorsViewModel : ObservableObject
     private PortfolioSimulationPosition? FindPosition() => Position is { } selected
         ? _snapshot()?.GetSimulationPositions().FirstOrDefault(row => row.Id == selected.Id) : null;
 
-    private static SimulationAlternative[] AlternativeChoices(SimulatorTool tool) => tool switch
-    {
-        SimulatorTool.ProfitTarget => [SimulationAlternative.Usd, SimulationAlternative.Percent],
-        SimulatorTool.PartialSale => [SimulationAlternative.Quantity, SimulationAlternative.Percent],
-        SimulatorTool.Projection => [SimulationAlternative.General, SimulationAlternative.PerAsset],
-        _ => []
-    };
+    private static SimulationAlternative[] AlternativeChoices(SimulatorTool tool) =>
+        SimulatorFormPolicy.Alternatives<SimulationAlternative>(tool.ToString());
 
     private void ResetFields(bool keepValues = false)
     {
         var previous = keepValues ? Fields.ToDictionary(field => field.Key, StringComparer.Ordinal) : [];
-        string[] keys = Tool switch
-        {
-            SimulatorTool.Contribution => [.. Holdings, "SimPurchasePrice", "SimContribution"],
-            SimulatorTool.TargetAverage => [.. Holdings, "SimPurchasePrice", "SimDesiredAverage"],
-            SimulatorTool.FutureValue => [.. Holdings, "SimFuturePrice", "SimReference"],
-            SimulatorTool.ProfitTarget => [.. Holdings, Alternative == SimulationAlternative.Percent ? "SimDesiredReturn" : "SimDesiredProfit"],
-            SimulatorTool.PartialSale => [.. Holdings, "SimSalePrice", Alternative == SimulationAlternative.Percent ? "SimSoldPercent" : "SimSoldQuantity"],
-            SimulatorTool.BreakEven => [.. Holdings, "SimReference"],
-            SimulatorTool.Projection when Alternative == SimulationAlternative.General => ["SimChange"],
-            _ => []
-        };
+        foreach (var (field, handler) in _fieldHandlers)
+            field.PropertyChanged -= handler;
+        _fieldHandlers.Clear();
+        var keys = SimulatorFormPolicy.FieldKeys(Tool.ToString(), Alternative.ToString());
         Fields = Tool == SimulatorTool.Projection && Alternative == SimulationAlternative.PerAsset
             ? BuildProjectionFields() : keys.Select(key => new SimulationField(key, _texts[key])).ToArray();
         foreach (var field in Fields)
@@ -395,12 +381,14 @@ public sealed partial class SimulatorsViewModel : ObservableObject
             else if (field.Key is "SimQuantity" or "SimInvested" && Tool == SimulatorTool.Contribution)
                 field.Input = "0";
             var previousInput = field.Input;
-            field.PropertyChanged += (_, _) =>
+            PropertyChangedEventHandler handler = (_, _) =>
             {
                 if (Outcome is null || field.Input != DecimalInput.NormalizeUser(previousInput, _texts.Culture))
                     ClearOutcome();
                 previousInput = field.Input;
             };
+            _fieldHandlers.Add(field, handler);
+            field.PropertyChanged += handler;
         }
         OnPropertyChanged(nameof(Fields));
         ClearOutcome();

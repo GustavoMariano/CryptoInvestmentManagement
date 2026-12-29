@@ -16,6 +16,10 @@ Add positions manually. Enter an asset symbol and choose Quantity + invested amo
 
 The dashboard shows invested capital, current value, profit or loss, and return. It also shows asset allocation and the quote quality for each position. Confirm the quote timestamp and coverage before interpreting totals. Partial totals cover the positions with available values.
 
+The **Invested (%)** column uses the sum of known capital, including estimates. When a cost is missing, the portfolio indicates partial coverage and still shows shares for positions with known cost. A zero or unavailable denominator leaves the percentage blank.
+
+Use **Import Binance CSV** to calculate positions from an export. CIM validates a backup before writing changes. Each import replaces totals for assets in the file, preserves absent assets, and removes positions with a confirmed zero balance. Unknown costs remain blank and can be entered later in the position editor.
+
 ![Dark theme portfolio with synthetic positions](screenshots/portfolio-dark.png)
 
 Market quotes are in USD. A current quote comes from a recent successful assessment. A cached quote can be used offline. A stale quote shows its age. Unavailable quotes have no monetary value and should not be read as zero. You can refresh manually or configure automatic refresh. Local entries and exports remain available offline.

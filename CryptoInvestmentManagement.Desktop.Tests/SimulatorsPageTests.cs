@@ -14,6 +14,22 @@ namespace CryptoInvestmentManagement.Desktop.Tests;
 public sealed class SimulatorsPageTests
 {
     [Fact]
+    public void EditingAReplacedFieldDoesNotClearTheCurrentCalculation()
+    {
+        var model = new SimulatorsViewModel(new LocalizationSource(), () => null) { Tool = SimulatorTool.FutureValue };
+        var detached = model.Fields.Single(field => field.Key == "SimFuturePrice");
+        model.Tool = SimulatorTool.BreakEven;
+        model.Tool = SimulatorTool.FutureValue;
+        Set(model, "SimQuantity", "2");
+        Set(model, "SimInvested", "100");
+        Set(model, "SimFuturePrice", "75");
+        model.CalculateCommand.Execute(null);
+        var result = Assert.Single(model.Results, entry => entry.IsPrimary);
+        detached.Input = "80";
+        Assert.Same(result, Assert.Single(model.Results, entry => entry.IsPrimary));
+    }
+
+    [Fact]
     public void CultureChangesKeepInvalidInputInvalidUntilEditedAndClearPriorResults()
     {
         var texts = new LocalizationSource();

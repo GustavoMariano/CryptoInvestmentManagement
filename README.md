@@ -2,7 +2,7 @@
 
 <img src="CryptoInvestmentManagement.Desktop/Assets/Branding/branding/CIM-lockup-dark.png" width="360" alt="CIM — Crypto Investment Management">
 
-CIM — Crypto Investment Management is a desktop application for managing and tracking cryptocurrency portfolios, designed to provide financial accuracy, simplicity, privacy, and control over investments. You enter positions manually. The app stores them on your device, shows values in USD, and fetches market quotes from Binance Spot.
+CIM — Crypto Investment Management manages cryptocurrency portfolios on Windows and Android. Enter positions manually or import a Binance CSV. The app stores positions on your device, shows values in USD, and fetches market quotes from Binance Spot.
 
 [Guia em português brasileiro](docs/USER-GUIDE.pt-BR.md) · [English guide](docs/USER-GUIDE.md) · [Release notes](docs/RELEASE-NOTES.md)
 
@@ -12,6 +12,7 @@ CIM — Crypto Investment Management is a desktop application for managing and t
 ## Features
 
 - Portfolio dashboard, asset allocation, position editing and cached quote status.
+- Independent Binance CSV imports with a validated backup before changes. Capital share uses known costs, including estimates, and identifies partial coverage when costs are missing.
 - Seven simulators, nine goal types and optional daily portfolio history.
 - XLSX and CSV export, SQLite backup and restore, and offline access to local data.
 - Light and dark themes in English and Brazilian Portuguese.
@@ -35,7 +36,7 @@ The release script creates an installer, an application ZIP and SHA-256 checksum
 
 The MAUI mobile app uses a separate .NET 11 toolchain. The diagnostic build uses its own application ID and synthetic data. [Mobile build and architecture](docs/MOBILE-FOUNDATION.md) · [Run on Windows](docs/MOBILE-ANDROID.md)
 
-The WPF front end uses CommunityToolkit.Mvvm and LiveCharts2. Domain and Services hold the calculations and application workflows. Infra manages the versioned SQLite database, quote cache, settings and local logs. In Visual Studio 2022 version 17.11 or later, use the shared **CIM Desktop** launch profile to run the WPF project under `1 - UI`.
+The WPF and MAUI front ends share Domain and Services for calculations and application workflows. Infra manages SQLite v8, quote cache, settings and local logs. Wallet backups from v4 to v8 can be restored into the current schema. In Visual Studio 2022 version 17.11 or later, use the shared **CIM Desktop** launch profile to run the WPF project under `1 - UI`.
 
 Program files use `%LocalAppData%\Programs\CIM` by default. Wallet data uses `%LocalAppData%\CryptoInvestmentManagement`. [Architecture](docs/ARQUITETURA.md) · [Privacy](docs/PRIVACY.md) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 

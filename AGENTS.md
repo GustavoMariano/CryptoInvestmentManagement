@@ -16,3 +16,10 @@
 - Valide o backup obrigatório antes de gravar, aplique as mudanças em uma única transação e preserve as cotações manuais e o histórico patrimonial.
 - A carteira SQLite v8 armazena os indicadores e a procedência do custo por posição. Identifique estimativas e mantenha custo parcial separado do capital total. A atualização de cotações atuais não altera o custo.
 - Restaure backups SQLite v4 a v8 no schema corrente. Preserve posições, IDs, metas, histórico patrimonial e cotações manuais. As tabelas de importação legadas ficam somente no arquivo original do backup.
+
+## Arquitetura e avaliação
+
+- Domain concentra os cálculos em decimal. Infra gerencia SQLite v8, cache e preferências. Services coordena os casos de uso compartilhados pelas interfaces WPF e MAUI.
+- Na participação no capital, use a soma dos capitais conhecidos, incluindo estimativas. Sinalize cobertura parcial quando houver custos desconhecidos e omita a participação quando a base for zero ou indisponível. Subtotais de custo de uma posição com capital desconhecido não entram nessa base.
+- Patrimônio e distribuição dependem da cotação. Lucro e rentabilidade usam o conjunto com custo e cotação comparáveis. Preserve os avisos de cobertura e estimativa.
+- Valide os fluxos em bases descartáveis. Registre separadamente testes, compilação e homologação em execução, incluindo plataforma, configuração e idioma efetivamente verificados.

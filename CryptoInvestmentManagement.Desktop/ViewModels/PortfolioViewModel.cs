@@ -71,7 +71,9 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         (s.Consolidated.MatchedCount < s.Positions.Count || s.Consolidated.HasEstimatedCost)
         ? string.Format(_localization.Culture, _localization["PortfolioFinancialCoverage"],
             s.Consolidated.CostCount, s.ValuedPositionCount, s.Consolidated.MatchedCount, s.Positions.Count) +
-            (s.Consolidated.HasEstimatedCost ? " · " + _localization["PortfolioFinancialEstimated"] : "") : "";
+            (s.Consolidated.HasEstimatedCost ? " · " + _localization["PortfolioFinancialEstimated"] : "") +
+            (s.Consolidated.Invested is > 0m && s.Consolidated.CostCount < s.Positions.Count
+                ? " · " + _localization["PortfolioInvestedWeightPartial"] : "") : "";
     public decimal? DistributionTotal => PortfolioValue ?? _snapshot?.Summary.ValuedSubtotal;
     public bool HasPositions => Rows.Count > 0;
     public bool HasDistribution => Distribution.Count > 0;

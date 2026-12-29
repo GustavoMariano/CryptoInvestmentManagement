@@ -496,4 +496,5 @@
   <data name="PositionCostPartialEstimated" xml:space="preserve"><value>Partial estimate</value></data>
   <data name="PortfolioFinancialCoverage" xml:space="preserve"><value>Positions with cost: {0}/{3} · Quoted: {1}/{3} · With cost and quote: {2}/{3}</value></data>
   <data name="PortfolioFinancialEstimated" xml:space="preserve"><value>Includes estimated costs</value></data>
+  <data name="PortfolioInvestedWeightPartial" xml:space="preserve"><value>Capital share with partial coverage</value></data>
 </root>

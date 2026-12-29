@@ -1,3 +1,4 @@
+using CryptoInvestmentManagement.SimulationPresentation;
 using System.Globalization;
 using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Domain.Simulations;
@@ -20,7 +21,6 @@ internal sealed record SimulationValue(string Key, decimal? Value, FinancialNumb
 internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Func<string, string> text,
     Func<PortfolioSnapshot?> snapshot)
 {
-    private static readonly string[] Holdings = ["SimQuantity", "SimInvested"];
     private readonly Func<PortfolioSnapshot?> _snapshot = snapshot;
     private readonly Func<string, string> _text = text;
     private CultureInfo _culture = culture;
@@ -54,7 +54,7 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
             {
                 field.Input = culture.Equals(_culture) ? previous.Input : DecimalInput.NormalizeUser(previous.Input, culture);
             }
-            else if (Tool == SimulatorTool.Contribution && Holdings.Contains(field.Key))
+            else if (Tool == SimulatorTool.Contribution && field.Key is "SimQuantity" or "SimInvested")
                 field.Input = "0";
         }
         _culture = culture;
@@ -233,34 +233,15 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
     private decimal? Read(string key, bool optional = false)
     {
         var field = Fields.Single(item => item.Key == key);
-        if (optional && string.IsNullOrWhiteSpace(field.Input))
-            return null;
-        if (!DecimalInput.TryParseUser(field.Input, out var parsed))
-            throw new InvalidInput(field.Label);
-        return parsed;
+        return SimulatorFormPolicy.ParseNumber(field.Input, optional, () => new InvalidInput(field.Label));
     }
 
-    public static SimulationAlternative[] AlternativeChoices(SimulatorTool tool) => tool switch
-    {
-        SimulatorTool.ProfitTarget => [SimulationAlternative.Usd, SimulationAlternative.Percent],
-        SimulatorTool.PartialSale => [SimulationAlternative.Quantity, SimulationAlternative.Percent],
-        SimulatorTool.Projection => [SimulationAlternative.General, SimulationAlternative.PerAsset],
-        _ => []
-    };
+    public static SimulationAlternative[] AlternativeChoices(SimulatorTool tool) =>
+        SimulatorFormPolicy.Alternatives<SimulationAlternative>(tool.ToString());
 
     private SimulationField[] BuildFields()
     {
-        string[] keys = Tool switch
-        {
-            SimulatorTool.Contribution => [.. Holdings, "SimPurchasePrice", "SimContribution"],
-            SimulatorTool.TargetAverage => [.. Holdings, "SimPurchasePrice", "SimDesiredAverage"],
-            SimulatorTool.FutureValue => [.. Holdings, "SimFuturePrice", "SimReference"],
-            SimulatorTool.ProfitTarget => [.. Holdings, Alternative == SimulationAlternative.Percent ? "SimDesiredReturn" : "SimDesiredProfit"],
-            SimulatorTool.PartialSale => [.. Holdings, "SimSalePrice", Alternative == SimulationAlternative.Percent ? "SimSoldPercent" : "SimSoldQuantity"],
-            SimulatorTool.BreakEven => [.. Holdings, "SimReference"],
-            SimulatorTool.Projection when Alternative == SimulationAlternative.General => ["SimChange"],
-            _ => []
-        };
+        var keys = SimulatorFormPolicy.FieldKeys(Tool.ToString(), Alternative.ToString());
         return Tool == SimulatorTool.Projection && Alternative == SimulationAlternative.PerAsset
             ? BuildProjectionFields() : keys.Select(key => new SimulationField(key, _text(key))).ToArray();
     }
