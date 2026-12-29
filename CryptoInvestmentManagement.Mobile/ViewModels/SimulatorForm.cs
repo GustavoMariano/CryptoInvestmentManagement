@@ -79,11 +79,11 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
         ClearResult();
     }
 
-    private void Set(string key, decimal value)
+    private void Set(string key, decimal? value)
     {
         if (Fields.FirstOrDefault(field => field.Key == key) is not { } field)
             return;
-        field.Input = DecimalInput.Format(value, _culture);
+        field.Input = value is decimal number ? DecimalInput.Format(number, _culture) : "";
     }
 
     public void Calculate()
@@ -95,7 +95,7 @@ internal sealed class SimulatorForm(SimulatorTool tool, CultureInfo culture, Fun
                 CalculateProjection();
             else
             {
-                var amounts = new SimulationAmounts(Required("SimQuantity"), Required("SimInvested"));
+                var amounts = new SimulationAmounts(Required("SimQuantity"), Read("SimInvested", optional: true));
                 switch (Tool)
                 {
                     case SimulatorTool.Contribution:

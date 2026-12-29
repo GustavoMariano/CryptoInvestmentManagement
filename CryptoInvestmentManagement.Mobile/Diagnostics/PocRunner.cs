@@ -32,9 +32,10 @@ internal sealed class PocRunner(string runsRoot)
 {
     public static readonly IReadOnlyList<string> CheckNames =
     [
-        "SQLite native and wallet v4", "SQLite rollback, locks and atomic files", "EF Core CRUD and exact decimals",
+        "SQLite native and wallet v8", "SQLite rollback, locks and atomic files", "EF Core CRUD and exact decimals",
         "Settings, concurrency and JSON log", "Binance Spot and offline cache", "Portfolio and seven simulators",
-        "Nine goal types and history gaps", "XLSX and CSV", "WAL backup and SQLite v4 restore"
+        "Nine goal types and history gaps", "XLSX and CSV", "WAL backup and SQLite v8 restore",
+        "Binance import, manual quotes and portable v5 backup"
     ];
 
     public async Task<PocRun> ExecuteAsync(Action<PocCheck> report, CancellationToken token)
@@ -52,6 +53,7 @@ internal sealed class PocRunner(string runsRoot)
         await Check(6, portfolio && settings, () => scenario.CheckGoalsAndHistoryAsync(token));
         await Check(7, portfolio, () => Done(scenario.CheckExports()));
         await Check(8, ef, () => Done(scenario.CheckBackup()));
+        await Check(9, ef, () => scenario.CheckBinanceImportAsync(token));
         return new PocRun(results.AsReadOnly(), paths, scenario.Charts);
 
         async Task<bool> Check(int index, bool available, Func<Task<string>> action)

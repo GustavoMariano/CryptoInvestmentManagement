@@ -69,7 +69,7 @@ public sealed class WalletFeatureMigrationTests
         Assert.Equal(fingerprint, TemporaryWallet.Fingerprint(oldPath));
 
         using var current = TemporaryWallet.Open(files.DatabasePath, SqliteOpenMode.ReadOnly);
-        Assert.Equal(4L, TemporaryWallet.Scalar(current, "PRAGMA user_version"));
+        Assert.Equal(8L, TemporaryWallet.Scalar(current, "PRAGMA user_version"));
         Assert.Equal(0L, TemporaryWallet.Scalar(current, "SELECT COUNT(*) FROM pragma_foreign_key_check"));
     }
 
@@ -109,7 +109,7 @@ public sealed class WalletFeatureMigrationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void V4BackupAndRestoreRoundTripGoalsOrphansHistoryDetailsAndStableIds(bool existing)
+    public void BackupAndRestoreRoundTripGoalsOrphansHistoryDetailsAndStableIds(bool existing)
     {
         using var source = new HistoryFixture();
         using var destination = new TemporaryWallet();

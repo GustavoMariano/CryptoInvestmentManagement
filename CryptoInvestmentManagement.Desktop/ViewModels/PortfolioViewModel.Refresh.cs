@@ -31,9 +31,9 @@ public sealed partial class PortfolioViewModel
         _refreshCancellation?.Cancel();
     }
 
-    private async Task RefreshMarketAsync()
+    private async Task RefreshMarketAsync(bool afterImport = false)
     {
-        if (!CanRefreshPortfolio() || _refreshCancellation is not null || !HasPositions || _snapshot is not { } baseline)
+        if ((!afterImport && !CanRefreshPortfolio()) || _refreshCancellation is not null || !HasPositions || _snapshot is not { } baseline)
             return;
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_stop);
@@ -42,7 +42,8 @@ public sealed partial class PortfolioViewModel
         SetRefreshing(true);
         try
         {
-            var result = await Task.Run(() => _services.Portfolio.RefreshAsync(baseline, cancellation.Token), cancellation.Token);
+            var result = await Task.Run(() => _services.Portfolio.RefreshAsync(baseline, cancellation.Token,
+                recordHistory: !afterImport), cancellation.Token);
             if (cancellation.IsCancellationRequested || generation != _generation)
                 return;
 

@@ -19,10 +19,10 @@ public sealed class FinancialGoalService(GoalStore store)
         foreach (var (symbol, quote) in snapshot.Market.Quotes)
             references[symbol] = quote;
         var quotes = references.ToDictionary(pair => pair.Key, pair =>
-            new GoalQuote(pair.Value.Price?.Price, pair.Value.Availability switch
+            new GoalQuote(pair.Value.PriceUsd, pair.Value.Availability switch
             {
                 QuoteAvailability.Fresh => GoalDataQuality.Fresh,
-                QuoteAvailability.Cached => GoalDataQuality.Cached,
+                QuoteAvailability.Cached or QuoteAvailability.Manual => GoalDataQuality.Cached,
                 QuoteAvailability.Stale => GoalDataQuality.Stale,
                 _ => GoalDataQuality.Unavailable
             }, pair.Value.Error == MarketError.Ambiguous), StringComparer.Ordinal);

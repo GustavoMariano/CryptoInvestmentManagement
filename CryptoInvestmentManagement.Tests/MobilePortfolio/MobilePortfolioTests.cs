@@ -11,6 +11,7 @@ using CryptoInvestmentManagement.Mobile.Resources.Localization;
 using CryptoInvestmentManagement.Mobile.Services;
 using CryptoInvestmentManagement.Mobile.ViewModels;
 using CryptoInvestmentManagement.Services.Goals;
+using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 using CryptoInvestmentManagement.Infra.Storage;
@@ -22,6 +23,18 @@ namespace CryptoInvestmentManagement.Tests.MobilePortfolio;
 
 public sealed class MobilePortfolioTests
 {
+    [Fact]
+    public void ImportedUnknownCapitalCanBePreservedOrCorrectedInTheMobileDraft()
+    {
+        var original = new Coin(7, "ASSET", 4m, null, 0m);
+        var blank = PositionDraft.Read(PositionEntryMode.CalculateAverage, "ASSET", "4", "", "", "", original, null, true);
+        Assert.Null(Assert.IsType<Coin>(blank.Coin).AmountInvested);
+        var corrected = PositionDraft.Read(PositionEntryMode.CalculateAverage, "ASSET", "4", "12", "", "", original, null, true);
+        var saved = Assert.IsType<Coin>(corrected.Coin);
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(12m, saved.AmountInvested);
+        Assert.Equal(3m, saved.AveragePurchaseValue);
+    }
     [Fact]
     public void ApplyingAReferenceQuoteInvalidatesPreviouslyCalculatedResults()
     {
@@ -86,6 +99,42 @@ public sealed class MobilePortfolioTests
     }
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task MobileImportRequiresForegroundAndPublishesAfterCommitWithoutHistory()
+    {
+        await using var fixture = new WalletFixture(new OfflineTransport(), history: true);
+        var services = fixture.Services;
+        using var csv = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
+            "User ID,Time,Account,Operation,Coin,Change,Remark\n" +
+            "synthetic,2049-01-01 01:00:00,Spot,Transaction Buy,MOBILE,2,\n" +
+            "synthetic,2049-01-01 01:00:00,Spot,Transaction Spend,USD,-12,"));
+        var prepared = await services.Import.PrepareAsync(csv, TestToken);
+        var plan = services.Import.Preview(prepared, new Dictionary<string, ImportAssetSelection> { ["MOBILE"] = new() }, TestToken);
+        var confirmation = services.Import.Confirm(plan, new(plan.Id, true, []), TestToken);
+        var approval = Assert.IsType<ImportApproval>(confirmation.Approval);
+        var stopped = await services.ApplyImportAsync(approval, TestToken);
+        Assert.Equal(ImportCommitStatus.Cancelled, stopped.Status);
+        using var canceledWhileWaiting = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var canceled = services.WaitForImportForegroundAsync(canceledWhileWaiting.Token);
+        var waiting = services.WaitForImportForegroundAsync(TestToken);
+        Assert.False(waiting.IsCompleted);
+        canceledWhileWaiting.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await canceled);
+        fixture.Start();
+        Assert.False((await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestToken)).IsCancellationRequested);
+        await fixture.ReadAsync();
+        var history = services.History.GetSeries().ToArray();
+        var committed = await services.ApplyImportAsync(approval, TestToken);
+        Assert.Equal(ImportCommitStatus.Applied, committed.Status);
+        var published = await fixture.ReadAsync();
+        Assert.Null(published.HistoryRecording);
+        Assert.Equal(2m, Assert.Single(published.Summary.Positions).Quantity);
+        Assert.Equal(history, services.History.GetSeries());
+        Assert.True(MobileServices.NeedsRefresh(published));
+        Assert.Equal(ImportCommitStatus.Rejected,
+            (await services.ApplyImportAsync(approval, TestToken)).Status);
+    }
 
     [Theory]
     [InlineData("en-US", "$12,879.40", "83.33%", "$0.000000000125", "0.3333333333333333333333333333")]
@@ -564,7 +613,7 @@ public sealed class MobilePortfolioTests
         using (var outgoing = await service.CreateBackupAsync())
         {
             File.Copy(outgoing.Path, before);
-            Assert.Equal(new WalletBackupInfo(4, 2, 1, 0), service.Wallet.InspectBackup(before));
+            Assert.Equal(new WalletBackupInfo(8, 2, 1, 0), service.Wallet.InspectBackup(before));
         }
         await keepWal.CloseAsync();
         fixture.Insert("ETH", 1m, 60m);

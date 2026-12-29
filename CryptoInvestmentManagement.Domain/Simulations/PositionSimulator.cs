@@ -4,11 +4,11 @@ using CryptoInvestmentManagement.Domain.Portfolio;
 namespace CryptoInvestmentManagement.Domain.Simulations;
 
 public sealed record FutureValueOutcome(
-    decimal AveragePriceUsd, decimal InvestedUsd, decimal FuturePriceUsd, decimal FutureValueUsd,
-    decimal ProjectedProfitUsd, decimal ProjectedReturnPercentage, decimal? ReferenceValueUsd,
+    decimal? AveragePriceUsd, decimal? InvestedUsd, decimal FuturePriceUsd, decimal FutureValueUsd,
+    decimal? ProjectedProfitUsd, decimal? ProjectedReturnPercentage, decimal? ReferenceValueUsd,
     decimal? ValueChangeUsd, decimal? ValueChangePercentage)
 {
-    public decimal BreakEvenPriceUsd => AveragePriceUsd;
+    public decimal? BreakEvenPriceUsd => AveragePriceUsd;
 }
 
 public sealed record ProfitTargetOutcome(decimal RequiredPriceUsd, decimal RequiredValueUsd, decimal DesiredProfitUsd,
@@ -24,7 +24,7 @@ public static class PositionSimulator
     public static SimulationResult<FutureValueOutcome> FutureValue(PositionAmounts position, decimal futurePriceUsd,
         decimal? referencePriceUsd = null)
     {
-        if (!position.IsPositive)
+        if (!position.CanValue)
             return position.Invalid<FutureValueOutcome>();
         if (futurePriceUsd < 0m)
             return SimulationResult<FutureValueOutcome>.Invalid(nameof(futurePriceUsd), "Future price must be nonnegative.");
@@ -32,8 +32,8 @@ public static class PositionSimulator
             return SimulationResult<FutureValueOutcome>.Invalid(nameof(referencePriceUsd), "Reference price must be greater than zero.");
 
         var projected = PortfolioCalculator.ValueScenario(0, null, position.Quantity, position.InvestedUsd, futurePriceUsd);
-        if (projected.AveragePurchaseValue is not decimal average || projected.CurrentValue is not decimal value ||
-            projected.UnrealizedProfit is not decimal profit || projected.ReturnPercentage is not decimal percent)
+        if (projected.CurrentValue is not decimal value || (position.InvestedUsd.HasValue &&
+            (projected.AveragePurchaseValue is null || projected.UnrealizedProfit is null || projected.ReturnPercentage is null)))
             return SimulationResult<FutureValueOutcome>.PrecisionLimit();
 
         var reference = referencePriceUsd is decimal price
@@ -43,8 +43,8 @@ public static class PositionSimulator
         if (referencePriceUsd.HasValue && changePercentage is null)
             return SimulationResult<FutureValueOutcome>.PrecisionLimit();
 
-        return SimulationResult<FutureValueOutcome>.Valid(new(average, position.InvestedUsd, futurePriceUsd, value, profit,
-            percent, reference, change, changePercentage));
+        return SimulationResult<FutureValueOutcome>.Valid(new(projected.AveragePurchaseValue, position.InvestedUsd,
+            futurePriceUsd, value, projected.UnrealizedProfit, projected.ReturnPercentage, reference, change, changePercentage));
     }
 
     public static SimulationResult<ProfitTargetOutcome> QuoteForProfit(PositionAmounts position, decimal desiredProfitUsd)
@@ -65,7 +65,7 @@ public static class PositionSimulator
         if (desiredReturnPercentage < 0m)
             return SimulationResult<ProfitTargetOutcome>.Invalid(nameof(desiredReturnPercentage), "Desired return must be nonnegative.");
 
-        return CompleteTarget(position, DecimalPrecision.MultiplyDivide(position.InvestedUsd, desiredReturnPercentage, 100m),
+        return CompleteTarget(position, DecimalPrecision.MultiplyDivide(position.InvestedUsd!.Value, desiredReturnPercentage, 100m),
             desiredReturnPercentage);
     }
 
@@ -96,7 +96,7 @@ public static class PositionSimulator
 
         try
         {
-            var value = position.InvestedUsd + desiredProfit;
+            var value = position.InvestedUsd!.Value + desiredProfit;
             var price = FinancialArithmetic.DividePositive(value, position.Quantity);
             if (price is null || (desiredProfit > 0m && (value == position.InvestedUsd || price == average)))
                 return SimulationResult<ProfitTargetOutcome>.PrecisionLimit();

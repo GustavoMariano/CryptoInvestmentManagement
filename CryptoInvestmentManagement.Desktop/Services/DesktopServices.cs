@@ -11,6 +11,7 @@ using CryptoInvestmentManagement.Services.CoinModule;
 using CryptoInvestmentManagement.Services.Export;
 using CryptoInvestmentManagement.Services.Goals;
 using CryptoInvestmentManagement.Services.History;
+using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 
@@ -50,6 +51,8 @@ public sealed class DesktopServices : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement/2.0");
         Market = new MarketQuoteService(_http, Cache);
         Portfolio = new PortfolioService(Coins, Market, History);
+        Import = new ImportService(new WalletImportSnapshotReader(Wallet), Market);
+        AssetQuotes = new AssetQuoteService(Wallet, Market);
         ShutdownToken = _shutdown.Token;
     }
 
@@ -65,6 +68,8 @@ public sealed class DesktopServices : IDisposable
     public FinancialGoalService Goals { get; }
     public PortfolioHistoryService History { get; }
     public PortfolioExporter Exporter { get; }
+    public ImportService Import { get; }
+    public AssetQuoteService AssetQuotes { get; }
     public CancellationToken ShutdownToken { get; }
 
     public void Dispose()

@@ -154,6 +154,17 @@
 
         <ScrollViewer Grid.Row="1" x:Name="SummaryViewport" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <TextBlock Text="{Binding FinancialCoverage}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding FinancialCoverage}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <UniformGrid x:Name="FinancialCards" Columns="4" Margin="-4,0,-4,3">
                     <Border Style="{StaticResource FinancialCard}">
                         <Grid>
@@ -374,6 +385,9 @@
         </ScrollViewer>
 
         <DockPanel Grid.Row="2" Margin="0,0,0,3" LastChildFill="True">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Command="{Binding ImportBinanceCommand}"
+                    Height="28" MinHeight="0" MinWidth="0" Padding="8,0" Margin="6,0,0,0"
+                    AutomationProperties.AutomationId="OpenBinanceImport" Content="{Binding [ImportTitle], Source={x:Static loc:LocalizationSource.Shared}}"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasPositions, Converter={StaticResource ShowWhenTrue}}">
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding EditPositionCommand}" Height="28" MinHeight="0" MinWidth="0" Padding="8,0"
                         AutomationProperties.AutomationId="EditPositionButton" Content="{Binding [PortfolioEdit], Source={x:Static loc:LocalizationSource.Shared}}"/>
@@ -402,6 +416,7 @@
                  <DataGrid.ContextMenu>
                     <ContextMenu Style="{StaticResource CimContextMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                         <MenuItem Header="{Binding [PortfolioEdit], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding EditPositionCommand}" />
+                        <MenuItem Header="{Binding [ManualTitle], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding EditManualQuoteCommand}" />
                         <MenuItem Header="{Binding [PortfolioDelete], Source={x:Static loc:LocalizationSource.Shared}}" Command="{Binding DeletePositionCommand}" />
                     </ContextMenu>
                  </DataGrid.ContextMenu>
@@ -424,6 +439,11 @@
                             </DataTemplate>
                          </DataGridTemplateColumn.CellTemplate>
                      </DataGridTemplateColumn>
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionAcquired], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="AcquiredQuantity" Width="112" NumberKind="Quantity" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionSold], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="SoldQuantity" Width="112" NumberKind="Quantity" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionOutlay], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="HistoricalOutlay" Width="124" NumberKind="Usd" />
+                      <controls:FinancialDataGridColumn Header="{Binding [PositionKnownCostSubtotal], Source={x:Static loc:LocalizationSource.Shared}}" ValuePath="KnownRemainingUsd" Width="150" NumberKind="Usd" />
+                      <DataGridTextColumn Header="{Binding [PositionCostQuality], Source={x:Static loc:LocalizationSource.Shared}}" Binding="{Binding CostStatus}" Width="120" ElementStyle="{StaticResource TableText}" />
                  </DataGrid.Columns>
             </DataGrid>
 

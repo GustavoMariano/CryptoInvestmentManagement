@@ -15,10 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Remove="CIM.db" />
+    <InternalsVisibleTo Include="CryptoInvestmentManagement.Services" />
   </ItemGroup>
 
 </Project>

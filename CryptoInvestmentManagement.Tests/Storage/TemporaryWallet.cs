@@ -79,9 +79,7 @@ internal sealed class TemporaryWallet : IDisposable
 
     public void Dispose()
     {
-        // The test owns this uniquely created directory and its direct contents.
-        foreach (var path in Directory.EnumerateFiles(_directory.FullName))
-            File.Delete(path);
-        _directory.Delete();
+        // The test owns this uniquely created directory, including its automatic backup files.
+        _directory.Delete(recursive: true);
     }
 }

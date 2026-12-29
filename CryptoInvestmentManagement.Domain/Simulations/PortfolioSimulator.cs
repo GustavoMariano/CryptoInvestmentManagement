@@ -79,10 +79,10 @@ public static class PortfolioSimulator
         for (var index = 0; index < positions.Count; index++)
         {
             var position = positions[index];
-            if (position is null || !position.Amounts.IsPositive || position.ReferencePriceUsd is <= 0m ||
+            if (position is null || !position.Amounts.CanValue || position.ReferencePriceUsd is <= 0m ||
                 (position.ResolvedAsset is not null && string.IsNullOrWhiteSpace(position.ResolvedAsset)))
                 return SimulationResult<PortfolioProjectionOutcome>.Invalid(nameof(positions),
-                    $"Position at index {index} must have positive quantity and capital, a positive reference price if supplied and a nonempty asset identifier if resolved.");
+                    $"Position at index {index} must have positive quantity, positive capital if supplied, a positive reference price if supplied and a nonempty asset identifier if resolved.");
 
             var (price, precisionLimited) = selectPrice(position, index);
             referenceRows[index] = ValuePosition(position, position.ReferencePriceUsd);
@@ -114,14 +114,15 @@ public static class PortfolioSimulator
         PortfolioCalculator.ValueScenario(position.Id, position.Symbol, position.Amounts.Quantity, position.Amounts.InvestedUsd, price);
 
     private static bool RowPrecisionLimited(PositionValuation row) =>
-        row.AveragePurchaseValue is null || (row.UnitPriceUsd.HasValue && row.ReturnPercentage is null);
+        (row.AmountInvested.HasValue && (row.AveragePurchaseValue is null || (row.UnitPriceUsd.HasValue && row.ReturnPercentage is null))) ||
+        (row.UnitPriceUsd.HasValue && row.CurrentValue is null);
 
     private static ScenarioTotals Summarize(PortfolioSummary summary, bool rowPrecisionLimited)
     {
         var coverage = summary.Positions.Count == 0 ? ScenarioCoverage.Empty
             : summary.ValuedPositionCount == 0 ? ScenarioCoverage.Unavailable
             : summary.ValuedPositionCount < summary.Positions.Count ? ScenarioCoverage.Partial : ScenarioCoverage.Complete;
-        var precisionLimited = rowPrecisionLimited || summary.TotalInvested is null ||
+        var precisionLimited = rowPrecisionLimited || (summary.TotalInvested is null && summary.Positions.All(row => row.AmountInvested.HasValue)) ||
             (summary.ValuedPositionCount > 0 && summary.ValuedSubtotal is null) ||
             (summary.CurrentValue.HasValue && summary.TotalInvested is > 0m && summary.ReturnPercentage is null);
 

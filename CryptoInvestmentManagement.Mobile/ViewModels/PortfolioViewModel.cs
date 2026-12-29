@@ -28,13 +28,15 @@ internal sealed class PortfolioViewModel : ObservableObject
     private AllocationItem? _selectedAllocation;
 
     public PortfolioViewModel(MobilePreferences preferences, PortfolioState state, MobileServices services, Func<Task> add,
-        Func<int, Task> showDetails, Func<IReadOnlyList<AllocationItem>, Task> showAllocation, DataManagementViewModel data)
+        Func<int, Task> showDetails, Func<IReadOnlyList<AllocationItem>, Task> showAllocation, DataManagementViewModel data,
+        Func<Task> import)
     {
         _preferences = preferences;
         _state = state;
         _services = services;
         Data = data;
         AddCommand = new AsyncRelayCommand(add, () => _state.Snapshot is not null);
+        ImportCommand = new AsyncRelayCommand(import, () => _state.Snapshot is not null);
         OpenPositionCommand = new AsyncRelayCommand<int>(id => showDetails(id));
         ShowAllocationCommand = new AsyncRelayCommand(() => showAllocation(Allocation));
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
@@ -57,6 +59,8 @@ internal sealed class PortfolioViewModel : ObservableObject
     }
 
     public IAsyncRelayCommand AddCommand { get; }
+    public IAsyncRelayCommand ImportCommand { get; }
+    public string ImportLabel => Text("ImportTitle");
     public DataManagementViewModel Data { get; }
     public IAsyncRelayCommand<int> OpenPositionCommand { get; }
     public IAsyncRelayCommand ShowAllocationCommand { get; }
@@ -75,8 +79,8 @@ internal sealed class PortfolioViewModel : ObservableObject
     public bool HasPositions => Summary is { Positions.Count: > 0 };
     public bool IsEmpty => Summary is { Positions.Count: 0 };
     public bool HasError => !_state.IsLoading && Summary is null;
-    public bool IsProfit => Summary?.TotalProfit is > 0m;
-    public bool IsLoss => Summary?.TotalProfit is < 0m;
+    public bool IsProfit => Summary?.Consolidated.Profit is > 0m;
+    public bool IsLoss => Summary?.Consolidated.Profit is < 0m;
     public string Title => Text("Portfolio");
     public string AddLabel => Text("PositionAdd");
     public string FirstPositionLabel => Text("PositionAddFirst");
@@ -97,10 +101,16 @@ internal sealed class PortfolioViewModel : ObservableObject
     public string SortDirectionLabel => Text(_descending ? "PositionsDescending" : "PositionsAscending");
     public string AllocationToggle => Text(_expanded ? "AllocationHide" : "AllocationShow");
     public string AllAssetsLabel => string.Format(_preferences.Culture, Text("AllocationAll"), Allocation.Count);
-    public string ValuedTotal => Money(Summary?.CurrentValue);
-    public string Invested => Money(Summary?.TotalInvested);
-    public string Profit => Money(Summary?.TotalProfit);
-    public string Return => PortfolioPresentation.Percent(Summary?.ReturnPercentage, _preferences.Culture);
+    public string ValuedTotal => Money(Summary?.Consolidated.Value);
+    public string Invested => Money(Summary?.Consolidated.Invested);
+    public string Profit => Money(Summary?.Consolidated.Profit);
+    public string Return => PortfolioPresentation.Percent(Summary?.Consolidated.Return, _preferences.Culture);
+    public string FinancialCoverage => Summary is { Positions.Count: > 0 } s &&
+        (s.Consolidated.MatchedCount < s.Positions.Count || s.Consolidated.HasEstimatedCost)
+        ? string.Format(_preferences.Culture, Text("PortfolioFinancialCoverage"),
+            s.Consolidated.CostCount, s.ValuedPositionCount, s.Consolidated.MatchedCount, s.Positions.Count) +
+            (s.Consolidated.HasEstimatedCost ? " · " + Text("PortfolioFinancialEstimated") : "") : "";
+    public bool HasFinancialCoverage => FinancialCoverage.Length > 0;
     public bool IsPartial => Summary is { } summary && PortfolioPresentation.Coverage(summary) == PortfolioCoverage.Partial;
     public string Subtotal => string.Format(_preferences.Culture, Text("ValuedSubtotal"), Money(Summary?.ValuedSubtotal));
     public string QuoteDate => _state.Snapshot is { } snapshot && PortfolioPresentation.LatestQuote(snapshot) is { } date
@@ -201,6 +211,7 @@ internal sealed class PortfolioViewModel : ObservableObject
         }
 
         AddCommand.NotifyCanExecuteChanged();
+        ImportCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(string.Empty);
     }
 }

@@ -61,7 +61,8 @@ public static class GoalEvaluator
                 {
                     var rows = portfolio.Positions.Where(row => MarketPrice.NormalizeSymbol(row.Symbol) == definition.AssetSymbol).ToArray();
                     var quantity = FinancialArithmetic.Sum(rows.Select(row => row.Quantity));
-                    var capital = FinancialArithmetic.Sum(rows.Select(row => row.AmountInvested));
+                    var capital = rows.All(row => row.AmountInvested.HasValue)
+                        ? FinancialArithmetic.Sum(rows.Select(row => row.AmountInvested!.Value)) : null;
                     current = definition.Type == GoalType.AssetQuantity ? quantity
                         : quantity is > 0m && capital is > 0m
                             ? FinancialArithmetic.DividePositive(capital.Value, quantity.Value) : null;

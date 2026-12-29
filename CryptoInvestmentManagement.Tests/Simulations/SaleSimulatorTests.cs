@@ -68,7 +68,7 @@ public sealed class SaleSimulatorTests
             Assert.Equal(position.InvestedUsd, sale.SoldCostUsd + sale.RemainingCostUsd);
             Assert.Equal(position.Quantity, sale.SoldQuantity + sale.RemainingQuantity);
             Assert.Equal(2m / 3m, sale.RemainingAverageUsd);
-            Assert.InRange(Math.Abs(sale.RemainingCostUsd / sale.RemainingQuantity - sale.RemainingAverageUsd!.Value), 0m, Smallest);
+            Assert.InRange(Math.Abs(sale.RemainingCostUsd!.Value / sale.RemainingQuantity - sale.RemainingAverageUsd!.Value), 0m, Smallest);
         }
     }
 
@@ -78,7 +78,7 @@ public sealed class SaleSimulatorTests
         var result = SaleSimulator.ByQuantity(new(7m, 1000m), 150m, 1m);
         var sale = Assert.IsType<SaleOutcome>(result.Value);
         Assert.Equal(1000m, sale.SoldCostUsd + sale.RemainingCostUsd);
-        Assert.InRange(Math.Abs(sale.SoldCostUsd - 1000m / 7m), 0m, 0.0000000000000000000000001m);
+        Assert.InRange(Math.Abs(sale.SoldCostUsd!.Value - 1000m / 7m), 0m, 0.0000000000000000000000001m);
         Assert.Equal(150m, sale.ProceedsUsd);
     }
 

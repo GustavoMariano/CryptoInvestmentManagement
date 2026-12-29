@@ -63,10 +63,15 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         }
     }
 
-    public decimal? TotalInvested => _snapshot?.Summary.TotalInvested;
-    public decimal? PortfolioValue => _snapshot?.Summary.CurrentValue;
-    public decimal? TotalProfit => _snapshot?.Summary.TotalProfit;
-    public decimal? TotalReturn => _snapshot?.Summary.ReturnPercentage;
+    public decimal? TotalInvested => _snapshot?.Summary.Consolidated.Invested;
+    public decimal? PortfolioValue => _snapshot?.Summary.Consolidated.Value;
+    public decimal? TotalProfit => _snapshot?.Summary.Consolidated.Profit;
+    public decimal? TotalReturn => _snapshot?.Summary.Consolidated.Return;
+    public string FinancialCoverage => _snapshot?.Summary is { Positions.Count: > 0 } s &&
+        (s.Consolidated.MatchedCount < s.Positions.Count || s.Consolidated.HasEstimatedCost)
+        ? string.Format(_localization.Culture, _localization["PortfolioFinancialCoverage"],
+            s.Consolidated.CostCount, s.ValuedPositionCount, s.Consolidated.MatchedCount, s.Positions.Count) +
+            (s.Consolidated.HasEstimatedCost ? " · " + _localization["PortfolioFinancialEstimated"] : "") : "";
     public decimal? DistributionTotal => PortfolioValue ?? _snapshot?.Summary.ValuedSubtotal;
     public bool HasPositions => Rows.Count > 0;
     public bool HasDistribution => Distribution.Count > 0;
@@ -100,11 +105,13 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
                 items.Add(_localization["PortfolioMarketPartial"]);
             else if (_snapshot?.Market.UpdateState == MarketUpdateState.Updated && !IsStale)
                 items.Add(_localization["PortfolioMarketFresh"]);
-            else if (!Rows.Any(UsesStoredQuote))
+            else if (!Rows.Any(UsesStoredQuote) && !Rows.Any(row => row.IsManualOnly))
                 items.Add(_localization[HasPositions ? "PortfolioMarketUnavailable" : "StatusReady"]);
 
             if (Rows.Any(UsesStoredQuote))
                 items.Add(_localization["PortfolioMarketCached"]);
+            if (Rows.Count > 0 && Rows.All(row => row.IsManualOnly))
+                items.Add(_localization["ImportModeManualOnly"]);
             if (IsStale)
                 items.Add(_localization["PortfolioMarketStale"]);
             if (IsPartial)
@@ -160,9 +167,13 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
 
     private async Task ReloadLocalAsync()
     {
-        var result = await Task.Run(_services.Portfolio.Load, _stop);
+        var recordHistory = !_importReloadPending;
+        var result = await Task.Run(() => _services.Portfolio.Load(recordHistory), _stop);
         if (!_stop.IsCancellationRequested)
+        {
             Apply(result);
+            _importReloadPending = false;
+        }
     }
 
     private void Apply(PortfolioSnapshot snapshot)
@@ -177,8 +188,9 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         var rows = snapshot.Summary.Positions.Select(valuation =>
         {
             var quote = snapshot.Market.ForSymbol(valuation.Symbol);
-            return previous.TryGetValue(valuation.Id, out var row) && row.Matches(valuation, quote)
-                ? row : new PortfolioRow(valuation, quote, _localization);
+            var manual = !snapshot.Market.CanUseApiFeatures(valuation.Symbol);
+            return previous.TryGetValue(valuation.Id, out var row) && row.Matches(valuation, quote) && row.IsManualOnly == manual
+                ? row : new PortfolioRow(valuation, quote, _localization, manual);
         }).ToArray();
         if (!_rows.SequenceEqual(rows))
         {
@@ -199,6 +211,7 @@ public sealed partial class PortfolioViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TotalProfit));
         OnPropertyChanged(nameof(TotalReturn));
         OnPropertyChanged(nameof(DistributionTotal));
+        OnPropertyChanged(nameof(FinancialCoverage));
         OnPropertyChanged(nameof(HasPositions));
         OnPropertyChanged(nameof(HasDistribution));
         OnPropertyChanged(nameof(IsEmpty));

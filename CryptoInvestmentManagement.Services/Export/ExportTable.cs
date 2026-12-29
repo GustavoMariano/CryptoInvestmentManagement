@@ -36,7 +36,7 @@ internal static class ExportTable
                 position.Symbol, position.Quantity, position.AveragePurchaseValue, position.UnitPriceUsd,
                 position.AmountInvested, position.CurrentValue, position.UnrealizedProfit, position.ReturnPercentage,
                 position.InvestedWeightPercentage, position.AssetWeightPercentage, position.TargetProfitPrice,
-                quote.DisplayState, quote.Price?.RetrievedAtUtc, quote.Price is not null ? "Binance" : null
+                quote.DisplayState, quote.QuotedAtUtc, quote.Source
             ];
         }
     }

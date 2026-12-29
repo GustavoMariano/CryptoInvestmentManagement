@@ -18,12 +18,14 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     private bool _exact;
 
     public PositionDetailsViewModel(int id, MobilePreferences preferences, PortfolioState state, MobileServices services,
-        Func<PositionValuation, PortfolioSnapshot, Task> edit, Func<string, Task<bool>> confirm, Func<Task> close)
+        Func<PositionValuation, PortfolioSnapshot, Task> edit, Func<string, Task<bool>> confirm, Func<Task> close,
+        Func<PositionValuation, Task> quote)
     {
         _id = id;
         _preferences = preferences;
         _state = state;
         _services = services;
+        QuoteCommand = new AsyncRelayCommand(() => Row is { } row ? quote(row) : Task.CompletedTask, () => Row is not null);
         EditCommand = new AsyncRelayCommand(() => Row is { } row && _state.Snapshot is { } snapshot ? edit(row, snapshot)
             : Task.CompletedTask, () => Row is not null);
         DeleteCommand = new AsyncRelayCommand(async () =>
@@ -48,6 +50,8 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     }
 
     public IAsyncRelayCommand EditCommand { get; }
+    public IAsyncRelayCommand QuoteCommand { get; }
+    public string QuoteLabel => _preferences.Text("ManualTitle");
     public IAsyncRelayCommand DeleteCommand { get; }
     public IRelayCommand TogglePrecisionCommand { get; }
     public string PrecisionLabel => _preferences.Text(_exact ? "CompactValues" : "ExactValues");
@@ -65,6 +69,7 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     public void Update()
     {
         EditCommand.NotifyCanExecuteChanged();
+        QuoteCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(string.Empty);
     }
@@ -73,8 +78,12 @@ internal sealed class PositionDetailsViewModel : ObservableObject
     {
         var quote = snapshot.Market.ForSymbol(row.Symbol);
         var description = PortfolioPresentation.Quote(quote, culture);
-        if (quote.Price is { } price)
-            description += Environment.NewLine + price.RetrievedAtUtc.ToLocalTime().ToString("g", culture);
+        if (!snapshot.Market.CanUseApiFeatures(row.Symbol) && quote.ManualQuote is null)
+            description = Resources.Localization.MobileText.Get("ImportModeManualOnly", culture) + " · " + description;
+        if (quote.QuotedAtUtc is { } at)
+            description += Environment.NewLine + at.ToLocalTime().ToString("g", culture);
+        if (quote.ManualQuote is { } manual)
+            description += Environment.NewLine + manual.Source;
 
         return
         [
@@ -83,6 +92,19 @@ internal sealed class PositionDetailsViewModel : ObservableObject
             Field("PositionQuote", PortfolioPresentation.Unit(row.UnitPriceUsd, culture, exact)),
             Field("PositionAverage", PortfolioPresentation.Unit(row.AveragePurchaseValue, culture, exact)),
             Field("PositionInvested", Money(row.AmountInvested)),
+            .. row.Acquisition is { } acquisition
+                ? new[]
+                {
+                    Field("PositionAcquired", PortfolioPresentation.Quantity(acquisition.AcquiredQuantity, culture, exact)),
+                    Field("PositionSold", PortfolioPresentation.Quantity(acquisition.SoldQuantity, culture, exact)),
+                    Field("PositionOutlay", Money(acquisition.OutlayUsd)),
+                    Field("PositionKnownCostSubtotal", Money(acquisition.KnownRemainingUsd)),
+                    Field("PositionCostQuality", Resources.Localization.MobileText.Get(!row.AmountInvested.HasValue
+                        ? acquisition is { Estimated: true, KnownRemainingUsd: not null }
+                            ? "PositionCostPartialEstimated" : "PositionCostUnknown"
+                        : acquisition.Estimated ? "PositionCostEstimated" : "PositionCostCalculated", culture))
+                }
+                : Array.Empty<PositionDetail>(),
             Field("PositionValue", Money(row.CurrentValue)),
             Field("PositionProfit", Money(row.UnrealizedProfit), row.UnrealizedProfit),
             Field("PositionReturn", Percent(row.ReturnPercentage), row.ReturnPercentage),

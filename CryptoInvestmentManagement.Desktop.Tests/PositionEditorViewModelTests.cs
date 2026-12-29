@@ -14,6 +14,22 @@ namespace CryptoInvestmentManagement.Desktop.Tests;
 
 public sealed class PositionEditorViewModelTests
 {
+    [Fact]
+    public void EditingAnImportedUnknownCostAllowsLeavingItBlankOrSupplyingCapital()
+    {
+        var original = new Coin(7, "ASSET", 4m, null, 0m);
+        var blank = NewEditor(original);
+        blank.SaveCommand.Execute(null);
+        Assert.Null(Assert.IsType<Coin>(blank.Result).AmountInvested);
+
+        var corrected = NewEditor(original);
+        corrected.InvestedText = "12";
+        corrected.SaveCommand.Execute(null);
+        var saved = Assert.IsType<Coin>(corrected.Result);
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(12m, saved.AmountInvested);
+        Assert.Equal(3m, saved.AveragePurchaseValue);
+    }
     [Theory]
     [InlineData(PositionEntryMode.CalculateAverage)]
     [InlineData(PositionEntryMode.CalculateInvested)]

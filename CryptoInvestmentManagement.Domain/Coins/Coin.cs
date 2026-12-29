@@ -7,13 +7,15 @@ public class Coin : BaseEntity
 {
     public string? Symbol { get; set; }
     public decimal Quantity { get; set; }
-    public decimal AmountInvested { get; set; }
+    public decimal? AmountInvested { get; set; }
     public decimal TargetProfitPrice { get; set; }
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public PositionAcquisition? Acquisition { get; init; }
 
     public decimal? AveragePurchaseValue => CalculateAveragePurchaseValue(Quantity, AmountInvested);
 
-    public static decimal? CalculateAveragePurchaseValue(decimal quantity, decimal investedAmountUsd) =>
-        FinancialArithmetic.DividePositive(investedAmountUsd, quantity);
+    public static decimal? CalculateAveragePurchaseValue(decimal quantity, decimal? investedAmountUsd) =>
+        investedAmountUsd is decimal capital ? FinancialArithmetic.DividePositive(capital, quantity) : null;
 
     public static decimal? CalculateInvestedAmount(decimal quantity, decimal averagePriceUsd) =>
         quantity > 0m && averagePriceUsd > 0m ? FinancialArithmetic.MultiplyPositive(quantity, averagePriceUsd) : null;
@@ -21,7 +23,7 @@ public class Coin : BaseEntity
     public static decimal? CalculateQuantity(decimal investedAmountUsd, decimal averagePriceUsd) =>
         FinancialArithmetic.DividePositive(investedAmountUsd, averagePriceUsd);
 
-    public Coin(int id, string? symbol, decimal quantity, decimal amountInvested, decimal targetProfitPrice)
+    public Coin(int id, string? symbol, decimal quantity, decimal? amountInvested, decimal targetProfitPrice)
     {
         Id = id;
         Symbol = symbol;

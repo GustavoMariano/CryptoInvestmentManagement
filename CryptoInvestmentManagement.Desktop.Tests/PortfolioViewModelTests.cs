@@ -111,9 +111,10 @@ public sealed class PortfolioViewModelTests
 
         await AddAsync(viewModel, dialogs, Position("UNKNOWN", 1m, 40m));
         Assert.True(viewModel.IsPartial);
-        Assert.Null(viewModel.PortfolioValue);
-        Assert.Null(viewModel.TotalProfit);
-        Assert.Null(viewModel.TotalReturn);
+        Assert.Equal(1680m, viewModel.PortfolioValue);
+        Assert.Equal(1200m, viewModel.TotalProfit);
+        Assert.Equal(250m, viewModel.TotalReturn);
+        Assert.NotEmpty(viewModel.FinancialCoverage);
         Assert.Equal(1680m, viewModel.DistributionTotal);
         Assert.Equal(2, viewModel.Distribution.Count);
         var unpriced = Assert.Single(viewModel.Rows, row => row.Symbol == "UNKNOWN");
@@ -227,7 +228,7 @@ public sealed class PortfolioViewModelTests
         Assert.True(viewModel.IsStale);
         Assert.True(viewModel.IsPartial);
         Assert.Equal(120m, viewModel.DistributionTotal);
-        Assert.Null(viewModel.PortfolioValue);
+        Assert.Equal(120m, viewModel.PortfolioValue);
         Assert.Contains(localization["PortfolioMarketFailed"], viewModel.StatusText, StringComparison.Ordinal);
         Assert.Contains(localization["PortfolioMarketCached"], viewModel.StatusText, StringComparison.Ordinal);
         Assert.Contains(localization["PortfolioMarketStale"], viewModel.StatusText, StringComparison.Ordinal);

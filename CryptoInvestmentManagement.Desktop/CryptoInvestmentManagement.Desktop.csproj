@@ -11,6 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\ImportPresentation\*.cs" Link="ImportPresentation\%(Filename)%(Extension)" />
+    <Using Include="CryptoInvestmentManagement.ImportPresentation" />
     <Resource Include="Assets\Branding\CIM.ico;Assets\Branding\png\CIM-32.png;Assets\Branding\png\CIM-128.png" />
     <AssemblyMetadata Include="DeveloperUrl" Value="$(CimDeveloperUrl)" />
   </ItemGroup>

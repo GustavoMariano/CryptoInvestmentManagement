@@ -8,6 +8,8 @@ namespace CryptoInvestmentManagement.Infra.Storage;
 
 public sealed class WalletDatabase
 {
+    private const int SqliteReadOnlyRecovery = 264;
+    private const int SqliteReadOnlyRollback = 776;
     private readonly DbContextOptions<CryptoInvestmentManagementDBContext> _options;
     private readonly LocalDiagnosticLog? _diagnostics;
 
@@ -23,6 +25,7 @@ public sealed class WalletDatabase
     public static string DefaultPath => Path.Combine(LocalPaths.Root, "Data", "CIM.db");
 
     public string DatabasePath { get; }
+    public string AutomaticBackupDirectory => DatabasePath + ".cim-backups";
     public bool Exists => FileExists(DatabasePath);
 
     public void ValidateCurrent()
@@ -36,20 +39,29 @@ public sealed class WalletDatabase
     {
         RequireExistingFile(DatabasePath);
         using var access = AcquireAccess();
-        using (var source = Open(DatabasePath, SqliteOpenMode.ReadOnly))
-        using (var snapshot = source.BeginTransaction(deferred: true))
+        try
         {
+            using var source = Open(DatabasePath, SqliteOpenMode.ReadOnly);
+            using var snapshot = source.BeginTransaction(deferred: true);
             if (WalletSchema.CheckSchema(source, snapshot, legacy: false, allowPrevious: true).Version == WalletSchema.CurrentVersion)
             {
                 WalletSchema.Read(source, snapshot);
                 return;
             }
         }
+        catch (SqliteException error) when (error.SqliteExtendedErrorCode is SqliteReadOnlyRecovery or SqliteReadOnlyRollback)
+        {
+            // Recover an interrupted transaction on the writable connection under the application lock.
+        }
 
         using var target = Open(DatabasePath, SqliteOpenMode.ReadWrite);
         using var transaction = target.BeginTransaction(deferred: false);
         if (WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true).Version != WalletSchema.CurrentVersion)
+        {
+            BackupForMutation("pre-v8", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
+            AdvanceRevision(access);
+        }
         else
             WalletSchema.Read(target, transaction);
         transaction.Commit();
@@ -109,6 +121,18 @@ public sealed class WalletDatabase
         }, expected, allowPrevious, overwrite);
     }
 
+    // The caller holds the application lock and a reserved SQLite write transaction,
+    // with all writes still pending. A separate read connection copies committed pages.
+    internal string BackupForMutation(string purpose, WalletSnapshot expected)
+    {
+        var directory = Directory.CreateDirectory(AutomaticBackupDirectory);
+        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("The automatic wallet backup directory must not be a file link.");
+        var path = Path.Combine(directory.FullName, $"{purpose}-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}.db");
+        CopyWallet(DatabasePath, path, expected, allowPrevious: true);
+        return path;
+    }
+
     public void ValidateBackup(string backupPath) => InspectBackup(backupPath);
 
     public WalletBackupInfo InspectBackup(string backupPath)
@@ -120,7 +144,11 @@ public sealed class WalletDatabase
         using var transaction = connection.BeginTransaction(deferred: true);
         var snapshot = WalletSchema.Read(connection, transaction, allowPrevious: true);
         return new WalletBackupInfo(WalletSchema.GetVersion(connection, transaction), snapshot.Positions.Count,
-            snapshot.Extras?.Goals.Count ?? 0, snapshot.Extras?.History.Count ?? 0);
+            snapshot.Extras?.Goals.Count ?? 0, snapshot.Extras?.History.Count ?? 0)
+        {
+            ManualAssetCount = snapshot.QuoteSettings.Count(quote =>
+                quote.Mode == CryptoInvestmentManagement.Domain.Finance.AssetQuoteMode.ManualOnly)
+        };
     }
 
     public void RestoreBackup(string backupPath) =>
@@ -143,10 +171,7 @@ public sealed class WalletDatabase
         if (!Exists)
         {
             AdvanceRevision(access);
-            if (snapshot.Extras is not null)
-                CopyWallet(backup, DatabasePath, expected: snapshot);
-            else
-                CreateWallet(DatabasePath, snapshot);
+            CreateWallet(DatabasePath, snapshot);
             return;
         }
 
@@ -154,7 +179,10 @@ public sealed class WalletDatabase
         using var transaction = target.BeginTransaction(deferred: false);
         var layout = WalletSchema.CheckSchema(target, transaction, legacy: false, allowPrevious: true);
         if (layout.Version != WalletSchema.CurrentVersion)
+        {
+            BackupForMutation("pre-v8", WalletSchema.Read(target, transaction, allowPrevious: true));
             WalletSchema.Upgrade(target, transaction);
+        }
         var previous = WalletSchema.Read(target, transaction);
         AdvanceRevision(access);
         if (!SameContents(previous, snapshot))
@@ -198,13 +226,17 @@ public sealed class WalletDatabase
         }
     }
 
-    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, T> operation)
+    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, T> operation) =>
+        WithFeatures(write, (connection, transaction, _) => operation(connection, transaction));
+
+    internal T WithFeatures<T>(bool write, Func<SqliteConnection, SqliteTransaction, WalletLayout, T> operation,
+        bool allowPrevious = false)
     {
         RequireExistingFile(DatabasePath);
         using var connection = Open(DatabasePath, write ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly);
         using var transaction = connection.BeginTransaction(deferred: !write);
-        WalletSchema.CheckSchema(connection, transaction, legacy: false);
-        var result = operation(connection, transaction);
+        var layout = WalletSchema.CheckSchema(connection, transaction, legacy: false, allowPrevious);
+        var result = operation(connection, transaction, layout);
         transaction.Commit();
         return result;
     }
@@ -311,9 +343,10 @@ public sealed class WalletDatabase
         return WalletSchema.Read(connection, transaction, legacy, allowPrevious);
     }
 
-    private static bool SameContents(WalletSnapshot left, WalletSnapshot right)
+    internal static bool SameContents(WalletSnapshot left, WalletSnapshot right)
     {
-        if (left.Sequence != right.Sequence || !left.Positions.SequenceEqual(right.Positions))
+        if (left.Sequence != right.Sequence || !left.Positions.SequenceEqual(right.Positions) ||
+            !left.QuoteSettings.SequenceEqual(right.QuoteSettings) || !left.Acquisition.SequenceEqual(right.Acquisition))
             return false;
         if (right.Extras is null)
             return left.Extras is null || (left.Extras.History.Count == 0 &&
@@ -328,7 +361,7 @@ public sealed class WalletDatabase
             pair.First.Snapshot.Positions.SequenceEqual(pair.Second.Snapshot.Positions));
     }
 
-    private static SqliteConnection Open(string path, SqliteOpenMode mode)
+    internal static SqliteConnection Open(string path, SqliteOpenMode mode)
     {
         var connection = new SqliteConnection(ConnectionString(path, mode));
         try
@@ -405,7 +438,10 @@ public sealed class WalletDatabase
     }
 }
 
-public sealed record WalletBackupInfo(int SchemaVersion, int PositionCount, int GoalCount, int HistoryCount);
+public sealed record WalletBackupInfo(int SchemaVersion, int PositionCount, int GoalCount, int HistoryCount)
+{
+    public int ManualAssetCount { get; init; }
+}
 
 /// <summary>An opaque revision of the wallet state used for a portfolio assessment.</summary>
 public readonly record struct WalletRevision

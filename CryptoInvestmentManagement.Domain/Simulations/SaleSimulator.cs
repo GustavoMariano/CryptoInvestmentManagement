@@ -2,15 +2,15 @@ using CryptoInvestmentManagement.Domain.Finance;
 
 namespace CryptoInvestmentManagement.Domain.Simulations;
 
-public sealed record SaleOutcome(decimal SoldQuantity, decimal SoldPercentage, decimal ProceedsUsd, decimal SoldCostUsd,
-    decimal RealizedProfitUsd, decimal? RealizedReturnPercentage, decimal RemainingQuantity, decimal RemainingCostUsd,
-    decimal RemainingValueUsd, decimal RemainingProfitUsd, decimal? RemainingReturnPercentage, decimal? RemainingAverageUsd);
+public sealed record SaleOutcome(decimal SoldQuantity, decimal SoldPercentage, decimal ProceedsUsd, decimal? SoldCostUsd,
+    decimal? RealizedProfitUsd, decimal? RealizedReturnPercentage, decimal RemainingQuantity, decimal? RemainingCostUsd,
+    decimal RemainingValueUsd, decimal? RemainingProfitUsd, decimal? RemainingReturnPercentage, decimal? RemainingAverageUsd);
 
 public static class SaleSimulator
 {
     public static SimulationResult<SaleOutcome> ByQuantity(PositionAmounts position, decimal salePriceUsd, decimal soldQuantity)
     {
-        if (!position.IsPositive)
+        if (!position.CanValue)
             return position.Invalid<SaleOutcome>();
         if (salePriceUsd <= 0m)
             return SimulationResult<SaleOutcome>.Invalid(nameof(salePriceUsd), "Sale price must be greater than zero.");
@@ -22,7 +22,7 @@ public static class SaleSimulator
 
     public static SimulationResult<SaleOutcome> ByPercentage(PositionAmounts position, decimal salePriceUsd, decimal soldPercentage)
     {
-        if (!position.IsPositive)
+        if (!position.CanValue)
             return position.Invalid<SaleOutcome>();
         if (salePriceUsd <= 0m)
             return SimulationResult<SaleOutcome>.Invalid(nameof(salePriceUsd), "Sale price must be greater than zero.");
@@ -39,22 +39,30 @@ public static class SaleSimulator
     private static SimulationResult<SaleOutcome> Calculate(PositionAmounts position, decimal price, decimal sold,
         decimal? requestedPercentage = null)
     {
-        if (position.AverageUsd is not decimal average)
+        if (DecimalPrecision.SubtractExact(position.Quantity, sold) is not decimal remaining)
+            return SimulationResult<SaleOutcome>.PrecisionLimit();
+        var soldPercentage = requestedPercentage ?? FinancialArithmetic.Percentage(sold, position.Quantity);
+        if (Value(sold, price) is not decimal received || Value(remaining, price) is not decimal retained ||
+            soldPercentage is not decimal percentage)
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
-        if (DecimalPrecision.SubtractExact(position.Quantity, sold) is not decimal remaining)
+        if (position.InvestedUsd is not decimal capital)
+            return SimulationResult<SaleOutcome>.Valid(new(sold, percentage, received, sold == 0m ? 0m : null,
+                sold == 0m ? 0m : null, null, remaining, remaining == 0m ? 0m : null, retained,
+                remaining == 0m ? 0m : null, null, null));
+        if (position.AverageUsd is not decimal average)
             return SimulationResult<SaleOutcome>.PrecisionLimit();
 
         // Compute the smaller leg directly so subtraction never erases its proportional cost.
         var soldIsSmaller = sold <= remaining;
         var smallerQuantity = soldIsSmaller ? sold : remaining;
-        var smallerCost = DecimalPrecision.MultiplyDivide(position.InvestedUsd, smallerQuantity, position.Quantity);
-        var largerCost = smallerCost is decimal rounded ? DecimalPrecision.SubtractExact(position.InvestedUsd, rounded) : null;
+        var smallerCost = DecimalPrecision.MultiplyDivide(capital, smallerQuantity, position.Quantity);
+        var largerCost = smallerCost is decimal rounded ? DecimalPrecision.SubtractExact(capital, rounded) : null;
         if (smallerCost.HasValue && !largerCost.HasValue)
         {
             // A repeating cost may need the coarser precision of the larger leg so both amounts add up exactly.
-            largerCost = DecimalPrecision.MultiplyDivide(position.InvestedUsd, Math.Max(sold, remaining), position.Quantity);
-            smallerCost = largerCost is decimal larger ? DecimalPrecision.SubtractExact(position.InvestedUsd, larger) : null;
+            largerCost = DecimalPrecision.MultiplyDivide(capital, Math.Max(sold, remaining), position.Quantity);
+            smallerCost = largerCost is decimal larger ? DecimalPrecision.SubtractExact(capital, larger) : null;
         }
         if (smallerCost is not decimal cost || largerCost is not decimal otherCost ||
             (smallerQuantity > 0m && (cost <= 0m || otherCost <= 0m)))
@@ -62,13 +70,6 @@ public static class SaleSimulator
 
         var soldCost = soldIsSmaller ? cost : otherCost;
         var remainingCost = soldIsSmaller ? otherCost : cost;
-        var proceeds = Value(sold, price);
-        var remainingValue = Value(remaining, price);
-        var soldPercentage = requestedPercentage ?? FinancialArithmetic.Percentage(sold, position.Quantity);
-        if (proceeds is not decimal received || remainingValue is not decimal retained ||
-            soldPercentage is not decimal percentage)
-            return SimulationResult<SaleOutcome>.PrecisionLimit();
-
         var realizedProfit = received - soldCost;
         var remainingProfit = retained - remainingCost;
         var realizedReturn = FinancialArithmetic.Percentage(realizedProfit, soldCost);

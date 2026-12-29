@@ -11,6 +11,7 @@ using CryptoInvestmentManagement.Services.Diagnostics;
 using CryptoInvestmentManagement.Services.Export;
 using CryptoInvestmentManagement.Services.Goals;
 using CryptoInvestmentManagement.Services.History;
+using CryptoInvestmentManagement.Services.Import;
 using CryptoInvestmentManagement.Services.MarketData;
 using CryptoInvestmentManagement.Services.Portfolio;
 
@@ -34,6 +35,7 @@ internal sealed partial class MobileServices : IDisposable
     private DateTimeOffset? _lastAutomatic;
     private long _publicationEpoch;
     private bool _sqliteInitialized;
+    private bool _loadImportLocally;
 
     public MobileServices(MobileStorage storage, HttpMessageHandler? transport = null, Action<MobileStorage>? prepareStorage = null)
     {
@@ -57,6 +59,8 @@ internal sealed partial class MobileServices : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("CryptoInvestmentManagement-Mobile/2.0");
         Market = new MarketQuoteService(_http, Quotes);
         Portfolio = new PortfolioService(Coins, Market, History);
+        Import = new ImportService(new WalletImportSnapshotReader(Wallet), Market);
+        AssetQuotes = new AssetQuoteService(Wallet, Market);
     }
 
     public MobileStorage Storage { get; }
@@ -70,6 +74,9 @@ internal sealed partial class MobileServices : IDisposable
     public PortfolioExporter Exporter { get; }
     public MarketQuoteService Market { get; }
     public PortfolioService Portfolio { get; }
+    public ImportService Import { get; }
+    public AssetQuoteService AssetQuotes { get; }
+    internal CancellationToken ImportForeground => _session?.Token ?? new CancellationToken(canceled: true);
     public long PublicationEpoch => Interlocked.Read(ref _publicationEpoch);
 
     public async Task RunForegroundAsync(Action<LocalSettings> publishSettings, Action<PortfolioSnapshot?> publishPortfolio,
@@ -98,8 +105,11 @@ internal sealed partial class MobileServices : IDisposable
                 else
                     Wallet.InitializeNew();
 
-                var local = Portfolio.Load();
+                var local = Portfolio.Load(recordHistory: !_loadImportLocally);
+                token.ThrowIfCancellationRequested();
+                _loadImportLocally = false;
                 _session = session;
+                SignalImportForeground(token);
                 SetLatest(session, local);
                 return true;
             }, token).ConfigureAwait(false);
@@ -132,6 +142,7 @@ internal sealed partial class MobileServices : IDisposable
     }
 
     internal static bool NeedsRefresh(PortfolioSnapshot snapshot) => snapshot.Summary.Positions.Any(position =>
+        snapshot.Market.CanUseApiFeatures(position.Symbol) &&
         snapshot.Market.ForSymbol(position.Symbol).Availability is QuoteAvailability.Stale or QuoteAvailability.Unavailable);
 
     internal static bool AutomaticRefreshDue(LocalSettings settings, PortfolioSnapshot? snapshot,
@@ -141,7 +152,7 @@ internal sealed partial class MobileServices : IDisposable
 
     public Task<bool> RefreshAsync() => RefreshAsync(automatic: false);
 
-    private async Task<bool> RefreshAsync(bool automatic)
+    private async Task<bool> RefreshAsync(bool automatic, bool recordHistory = true, CancellationToken caller = default)
     {
         var session = _session;
         if (session is null || session.Token.IsCancellationRequested)
@@ -157,7 +168,7 @@ internal sealed partial class MobileServices : IDisposable
                 return true;
 
             baseline = current;
-            cancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+            cancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Token, caller);
             _refresh = cancellation;
             _refreshFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _automaticRefresh = automatic;
@@ -166,7 +177,7 @@ internal sealed partial class MobileServices : IDisposable
 
         try
         {
-            var result = await Portfolio.RefreshAsync(baseline, cancellation.Token).ConfigureAwait(false);
+            var result = await Portfolio.RefreshAsync(baseline, cancellation.Token, recordHistory).ConfigureAwait(false);
             await _local.WaitAsync().ConfigureAwait(false);
             try
             {
@@ -270,7 +281,8 @@ internal sealed partial class MobileServices : IDisposable
                 return;
 
             var next = _latest is { } latest && Portfolio.IsCurrent(latest)
-                ? Portfolio.Reassess(latest) : Portfolio.Load();
+                ? Portfolio.Reassess(latest) : Portfolio.Load(recordHistory: !_loadImportLocally);
+            _loadImportLocally = false;
             if (!ReferenceEquals(next, _latest))
                 SetLatest(session, next);
         }

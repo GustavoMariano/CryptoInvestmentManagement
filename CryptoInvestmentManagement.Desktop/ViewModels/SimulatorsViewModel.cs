@@ -192,7 +192,7 @@ public sealed partial class SimulatorsViewModel : ObservableObject
                 CalculateProjection();
             else
             {
-                var amounts = new PositionAmounts(Read("SimQuantity").GetValueOrDefault(), Read("SimInvested").GetValueOrDefault());
+                var amounts = new PositionAmounts(Read("SimQuantity").GetValueOrDefault(), Read("SimInvested", optional: true));
                 switch (Tool)
                 {
                     case SimulatorTool.Contribution:
@@ -355,10 +355,10 @@ public sealed partial class SimulatorsViewModel : ObservableObject
 
     private string Format(decimal? value, PortfolioNumberKind kind) => PortfolioNumberConverter.Format(value, kind, _texts.Culture);
 
-    private void SetField(string key, decimal value)
+    private void SetField(string key, decimal? value)
     {
         if (Fields.FirstOrDefault(field => field.Key == key) is { } field)
-            field.Input = DecimalInput.Format(value, _texts.Culture);
+            field.Input = value is decimal number ? DecimalInput.Format(number, _texts.Culture) : "";
     }
 
     private PortfolioSimulationPosition? FindPosition() => Position is { } selected

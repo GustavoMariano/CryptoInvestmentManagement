@@ -84,8 +84,10 @@ public sealed class HistoryStore(WalletDatabase wallet)
         DateOnly? from = null, DateOnly? through = null)
     {
         var rows = Summaries(connection, transaction, from, through);
+        var source = WalletSchema.GetVersion(connection, transaction) >= 5 ? ManualQuoteSource : "NULL";
         using var command = Range(connection, transaction,
-            $"SELECT {DetailFields} FROM TB_PORTFOLIO_HISTORY_POSITIONS", from, through, " ORDER BY ReferenceDate, PositionId");
+            $"SELECT {DetailFields}, {source} FROM TB_PORTFOLIO_HISTORY_POSITIONS AS detail",
+            from, through, " ORDER BY ReferenceDate, PositionId");
         using var reader = command.ExecuteReader();
         var details = new Dictionary<DateOnly, List<HistoricalPosition>>();
         while (reader.Read())
@@ -111,7 +113,7 @@ public sealed class HistoryStore(WalletDatabase wallet)
         string predicate, object key, DateOnly? from, DateOnly? through)
     {
         using var command = Range(connection, transaction, $"""
-            SELECT {DetailFields},
+            SELECT {DetailFields}, {ManualQuoteSource},
                 (SELECT EvaluatedUtcTicks FROM TB_PORTFOLIO_HISTORY WHERE ReferenceDate = detail.ReferenceDate),
                 (SELECT LocalOffsetMinutes FROM TB_PORTFOLIO_HISTORY WHERE ReferenceDate = detail.ReferenceDate)
             FROM TB_PORTFOLIO_HISTORY_POSITIONS AS detail
@@ -122,19 +124,28 @@ public sealed class HistoryStore(WalletDatabase wallet)
         while (reader.Read())
         {
             var date = ReadDate(reader.GetString(0));
-            var time = Utc(reader.GetInt64(14));
-            ValidateDate(date, time, reader.GetInt32(15));
+            var time = Utc(reader.GetInt64(15));
+            ValidateDate(date, time, reader.GetInt32(16));
             result.Add(new PositionHistoryPoint(date, time, ReadPosition(reader)));
         }
         return result.AsReadOnly();
     }
 
-    private static HistoricalPosition ReadPosition(SqliteDataReader reader) =>
-        new(reader.GetInt32(1), reader.GetString(2), WalletSchema.Text(reader, 3),
-            WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5)!.Value,
+    private const string ManualQuoteSource = """
+        (SELECT Source FROM TB_HISTORY_MANUAL_QUOTES
+            WHERE ReferenceDate = detail.ReferenceDate AND PositionId = detail.PositionId)
+        """;
+
+    private static HistoricalPosition ReadPosition(SqliteDataReader reader)
+    {
+        var source = WalletSchema.Text(reader, 14);
+        return new(reader.GetInt32(1), reader.GetString(2), source is null ? WalletSchema.Text(reader, 3) : null,
+            WalletSchema.Decimal(reader, 4)!.Value, WalletSchema.Decimal(reader, 5),
             WalletSchema.Decimal(reader, 6), WalletSchema.Decimal(reader, 7), WalletSchema.Decimal(reader, 8),
             WalletSchema.Decimal(reader, 9), WalletSchema.Decimal(reader, 10), (HistoryQuoteState)reader.GetInt32(11),
-            reader.IsDBNull(12) ? null : Utc(reader.GetInt64(12)), reader.GetBoolean(13));
+            reader.IsDBNull(12) ? null : Utc(reader.GetInt64(12)), reader.GetBoolean(13))
+        { ManualQuoteSource = source };
+    }
 
     internal static bool Write(SqliteConnection connection, SqliteTransaction transaction, StoredHistory row)
     {
@@ -188,7 +199,8 @@ public sealed class HistoryStore(WalletDatabase wallet)
         {
             insert.Parameters["$id"].Value = position.PositionId;
             insert.Parameters["$symbol"].Value = position.Symbol;
-            insert.Parameters["$pair"].Value = (object?)position.MarketPair ?? DBNull.Value;
+            insert.Parameters["$pair"].Value = position.ManualQuoteSource is null
+                ? (object?)position.MarketPair ?? DBNull.Value : "MANUAL";
             BindDecimal(insert, "$quantity", position.Quantity);
             BindDecimal(insert, "$invested", position.InvestedUsd);
             BindDecimal(insert, "$average", position.AveragePriceUsd);
@@ -200,6 +212,15 @@ public sealed class HistoryStore(WalletDatabase wallet)
             insert.Parameters["$quoteTime"].Value = (object?)position.QuoteAtUtc?.UtcTicks ?? DBNull.Value;
             insert.Parameters["$ambiguous"].Value = position.IsAmbiguous;
             insert.ExecuteNonQuery();
+            if (position.ManualQuoteSource is { } source)
+            {
+                using var manual = WalletSchema.Command(connection, transaction,
+                    "INSERT INTO TB_HISTORY_MANUAL_QUOTES VALUES ($date, $id, $source)");
+                manual.Parameters.AddWithValue("$date", date);
+                manual.Parameters.AddWithValue("$id", position.PositionId);
+                manual.Parameters.AddWithValue("$source", source);
+                manual.ExecuteNonQuery();
+            }
         }
         return true;
     }
@@ -284,6 +305,10 @@ public sealed class HistoryStore(WalletDatabase wallet)
     private static void ValidateDetails(HistorySummary summary, IReadOnlyCollection<HistoricalPosition> positions)
     {
         if (positions.Count != summary.PositionCount ||
+            positions.Any(position => position.InvestedUsd is null &&
+                (position.AveragePriceUsd.HasValue || position.ProfitUsd.HasValue || position.ReturnPercentage.HasValue)) ||
+            (positions.Any(position => position.InvestedUsd is null) &&
+                (summary.InvestedUsd.HasValue || summary.ProfitUsd.HasValue || summary.ReturnPercentage.HasValue)) ||
             positions.Count(position => position.ValueUsd.HasValue) != summary.ValuedPositionCount ||
             positions.Any(position => position.ValueUsd.HasValue && position.QuoteState == HistoryQuoteState.Stale) != summary.UsesStaleQuotes ||
             HistoryEvaluation.Coverage(summary.PositionCount, summary.ValuedPositionCount, summary.ValueUsd) != summary.Coverage)

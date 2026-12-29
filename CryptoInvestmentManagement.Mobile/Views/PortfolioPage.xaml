@@ -38,6 +38,8 @@
                                 <Label Text="{Binding EmptyDetail}" Style="{StaticResource MutedText}" />
                                 <Button Text="{Binding FirstPositionLabel}" Command="{Binding AddCommand}" Style="{StaticResource PrimaryButton}"
                                         AutomationId="AddFirstPosition" />
+                                <Button Text="{Binding ImportLabel}" Command="{Binding ImportCommand}" Style="{StaticResource ChoiceButton}"
+                                        AutomationId="ImportEmptyPortfolio" />
                             </VerticalStackLayout>
                         </Border>
                         <VerticalStackLayout Spacing="14" IsVisible="{Binding HasPositions}">
@@ -46,7 +48,7 @@
                                     <Label Text="{Binding TotalLabel}" Style="{StaticResource Caption}" />
                                     <Label Text="{Binding ValuedTotal}" FontSize="30" FontAttributes="Bold"
                                            LineBreakMode="CharacterWrap" AutomationId="PortfolioTotal" />
-                                    <Label Text="{Binding Subtotal}" IsVisible="{Binding IsPartial}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding FinancialCoverage}" IsVisible="{Binding HasFinancialCoverage}" Style="{StaticResource Caption}" />
                                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="{Binding CapitalLabel}" Style="{StaticResource Caption}" />
@@ -98,6 +100,8 @@
                                 <Label Text="{Binding Status}" IsVisible="{Binding HasStatus}" Style="{StaticResource Caption}"
                                        AutomationId="PortfolioDataStatus" />
                             </VerticalStackLayout>
+                            <Button Text="{Binding ImportLabel}" Command="{Binding ImportCommand}" Style="{StaticResource ChoiceButton}"
+                                    AutomationId="OpenBinanceImport" />
                             <Border Style="{StaticResource Card}" IsVisible="{Binding HasAllocation}" Padding="14">
                                 <VerticalStackLayout Spacing="8">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -106,6 +110,7 @@
                                                 Style="{StaticResource ChoiceButton}" AutomationId="ToggleAllocation" />
                                     </Grid>
                                     <VerticalStackLayout IsVisible="{Binding Expanded}" Spacing="4">
+                                        <Label Text="{Binding Subtotal}" IsVisible="{Binding IsPartial}" Style="{StaticResource Caption}" />
                                         <Grid x:Name="AllocationLayout" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4" SizeChanged="AllocationSizeChanged">
                                             <charts:PieChart x:Name="AllocationChart" HeightRequest="150" WidthRequest="160"
                                                              HorizontalOptions="Center" LegendPosition="Hidden" TooltipPosition="Hidden"

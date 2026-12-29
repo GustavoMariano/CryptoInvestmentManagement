@@ -11,6 +11,7 @@ public sealed class MarketQuoteService
     private readonly MarketQuoteCache _cache;
     private readonly TimeProvider _clock;
     private readonly BinanceApiService _binance;
+    private readonly HttpClient _http;
     private readonly Dictionary<string, MarketPrice> _memory = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambiguous = new(StringComparer.Ordinal);
     private int _refreshing;
@@ -21,12 +22,19 @@ public sealed class MarketQuoteService
         ArgumentNullException.ThrowIfNull(cache);
         Options = options ?? new MarketQuoteOptions();
         Options.Validate();
+        _http = http;
         _cache = cache;
         _clock = clock ?? TimeProvider.System;
         _binance = new BinanceApiService(new MarketHttpClient(http, _clock, Options), _clock, Options.CatalogLifetime);
     }
 
     public MarketQuoteOptions Options { get; }
+
+    internal BinanceHistoricalRates BeginHistoricalLookup() =>
+        new(new MarketHttpClient(_http, _clock, Options with
+        {
+            RequestSpacing = Options.RequestSpacing <= TimeSpan.Zero ? TimeSpan.Zero : TimeSpan.FromMilliseconds(180)
+        }));
 
     public MarketSnapshot ReadCached(IEnumerable<string?> symbols) =>
         BuildSnapshot(Normalize(symbols), new BinanceQuotes(), MarketUpdateState.Local, []);
@@ -45,6 +53,28 @@ public sealed class MarketQuoteService
                 quotes[symbol] = new QuoteStatus(null, QuoteAvailability.Unavailable, MarketError.Ambiguous);
         }
         return new MarketSnapshot(new ReadOnlyDictionary<string, QuoteStatus>(quotes), MarketUpdateState.Local, failures.AsReadOnly());
+    }
+
+    public IReadOnlyDictionary<string, LocalMarketSupport> ReadLocalSupport(IEnumerable<string?> symbols)
+    {
+        var keys = Normalize(symbols);
+        var support = _binance.ReadLocalSupport(keys);
+        var cached = ReadLocalCatalog();
+        foreach (var symbol in keys)
+        {
+            var known = support.GetValueOrDefault(symbol);
+            var quote = cached.ForSymbol(symbol);
+            if (known.Evidence == MarketSupportEvidence.AmbiguousCatalog || known.Availability == MarketSupport.Unsupported)
+                continue;
+            if (quote.Error == MarketError.Ambiguous)
+                support[symbol] = new(MarketSupport.Unknown, MarketSupportEvidence.AmbiguousQuote);
+            else if (known.Evidence == MarketSupportEvidence.None && quote.Availability == QuoteAvailability.Cached &&
+                quote.Price is { IsValid: true })
+                support[symbol] = new(MarketSupport.Supported, MarketSupportEvidence.CachedQuote);
+            else
+                support[symbol] = known;
+        }
+        return new ReadOnlyDictionary<string, LocalMarketSupport>(support);
     }
 
     public MarketSnapshot Reassess(MarketSnapshot snapshot)

@@ -20,9 +20,30 @@ public interface IPortfolioDialogs
 
 public sealed record ExportDestination(string Path, bool Overwrite);
 
-public sealed class PortfolioDialogs(Func<Window?> owner, LocalizationSource localization,
-    string? exportInitialDirectory = null) : IPortfolioDialogs
+public interface IPortfolioImportDialogs
 {
+    string? ChooseImportSource();
+    void ShowImport(ImportWizardViewModel workflow);
+    void EditManualQuote(ManualQuoteViewModel editor);
+}
+
+public sealed class PortfolioDialogs(Func<Window?> owner, LocalizationSource localization,
+    string? exportInitialDirectory = null) : IPortfolioDialogs, IPortfolioImportDialogs
+{
+    public string? ChooseImportSource()
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = localization["ImportTitle"], Filter = localization["ImportCsvFilter"], CheckFileExists = true,
+            InitialDirectory = exportInitialDirectory ?? ""
+        };
+        return (owner() is { } window ? picker.ShowDialog(window) : picker.ShowDialog()) == true ? picker.FileName : null;
+    }
+
+    public void ShowImport(ImportWizardViewModel workflow) => Prepare(new ImportWizardWindow(workflow)).ShowDialog();
+
+    public void EditManualQuote(ManualQuoteViewModel editor) => Prepare(new ManualQuoteWindow(editor)).ShowDialog();
+
     public Coin? EditPosition(Coin? existing, Func<string?, QuoteStatus> quoteForSymbol)
     {
         var editor = new PositionEditorViewModel(localization, quoteForSymbol, existing);

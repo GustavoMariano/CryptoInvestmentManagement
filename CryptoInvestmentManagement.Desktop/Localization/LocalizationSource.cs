@@ -7,7 +7,7 @@ using CryptoInvestmentManagement.Services.Diagnostics;
 
 namespace CryptoInvestmentManagement.Desktop.Localization;
 
-public sealed class LocalizationSource : INotifyPropertyChanged
+public sealed class LocalizationSource : INotifyPropertyChanged, IImportTexts
 {
     private static readonly ResourceManager Resources = new(
         "CryptoInvestmentManagement.Desktop.Localization.Resources", typeof(LocalizationSource).Assembly);

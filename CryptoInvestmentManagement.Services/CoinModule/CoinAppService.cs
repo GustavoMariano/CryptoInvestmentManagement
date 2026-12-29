@@ -1,4 +1,5 @@
 using CryptoInvestmentManagement.Domain.Coins;
+using CryptoInvestmentManagement.Domain.Finance;
 using CryptoInvestmentManagement.Infra.Features;
 using CryptoInvestmentManagement.Infra.Storage;
 using CryptoInvestmentManagement.Services.Portfolio;
@@ -22,6 +23,9 @@ public sealed class CoinAppService(CoinORM repository)
     public List<Coin> GetAllCoins() => repository.GetAllCoins();
 
     internal (List<Coin> Positions, WalletRevision Revision) ReadPositions() => repository.ReadPositions();
+
+    internal (IReadOnlyList<Coin> Positions, WalletRevision Revision, IReadOnlyList<AssetQuoteSettings> Quotes) ReadPortfolioState() =>
+        repository.ReadPortfolioState();
 
     internal bool IsCurrent(WalletRevision revision) => repository.IsCurrent(revision);
 

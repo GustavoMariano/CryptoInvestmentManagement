@@ -4,7 +4,7 @@ public sealed record PositionValuation(
     int Id,
     string? Symbol,
     decimal Quantity,
-    decimal AmountInvested,
+    decimal? AmountInvested,
     decimal TargetProfitPrice,
     decimal? AveragePurchaseValue,
     decimal? UnitPriceUsd,
@@ -14,4 +14,5 @@ public sealed record PositionValuation(
 {
     public decimal? AssetWeightPercentage { get; init; }
     public decimal? InvestedWeightPercentage { get; init; }
+    public Coins.PositionAcquisition? Acquisition { get; init; }
 }

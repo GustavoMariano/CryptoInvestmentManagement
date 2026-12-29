@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <CimLocalDatabaseFiles>**/CIM.db;**/CIM.db-*;**/CIM.db.cim-lock;**/CIM.db.cim-backups/**;**/market-binance-v1.db;**/market-binance-v1.db-*;**/market-v1.db;**/market-v1.db-*</CimLocalDatabaseFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="$(CimLocalDatabaseFiles)" />
+    <Content Remove="$(CimLocalDatabaseFiles)" />
+    <EmbeddedResource Remove="$(CimLocalDatabaseFiles)" />
+    <MauiAsset Remove="$(CimLocalDatabaseFiles)" />
+    <AndroidAsset Remove="$(CimLocalDatabaseFiles)" />
+    <BundleResource Remove="$(CimLocalDatabaseFiles)" />
+  </ItemGroup>
+</Project>
