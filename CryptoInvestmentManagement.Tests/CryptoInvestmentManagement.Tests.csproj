@@ -20,6 +20,7 @@
     <ProjectReference Include="..\CryptoInvestmentManagement.Domain\CryptoInvestmentManagement.Domain.csproj" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Infra\CryptoInvestmentManagement.Infra.csproj" />
     <ProjectReference Include="..\CryptoInvestmentManagement.Services\CryptoInvestmentManagement.Services.csproj" />
+    <Compile Include="..\Shared\SimulationPresentation\*.cs" Link="SimulationPresentation\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\Diagnostics\*.cs" Link="MobilePoc\%(Filename)%(Extension)" />
     <Compile Include="..\CryptoInvestmentManagement.Mobile\Services\ForegroundCycle.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileStorage.cs;..\CryptoInvestmentManagement.Mobile\Services\MobileServices.cs;..\CryptoInvestmentManagement.Mobile\ViewModels\Destinations.cs;..\CryptoInvestmentManagement.Mobile\Resources\Localization\MobileText.cs"
              Link="MobileFoundation\%(Filename)%(Extension)" />

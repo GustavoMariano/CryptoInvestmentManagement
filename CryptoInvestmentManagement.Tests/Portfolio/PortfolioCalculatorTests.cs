@@ -16,6 +16,7 @@ public class PortfolioCalculatorTests
         Assert.Null(summary.TotalProfit);
         Assert.Null(summary.ReturnPercentage);
         Assert.Equal(10m, summary.Positions[0].UnrealizedProfit);
+        Assert.Equal(100m, summary.Positions[0].InvestedWeightPercentage);
         var unknown = summary.Positions[1];
         Assert.Equal(28m, unknown.CurrentValue);
         Assert.Null(unknown.AveragePurchaseValue);
@@ -214,10 +215,36 @@ public class PortfolioCalculatorTests
     }
 
     [Fact]
+    public void InvestedWeightIncludesEstimatesAndZeroCostsButExcludesIncompleteCosts()
+    {
+        var estimated = new Coin(2, "ESTIMATED", 1m, 75m, 0m)
+        {
+            Acquisition = new(1m, 0m, 75m, true, "Synthetic estimate")
+        };
+        var partial = new Coin(4, "PARTIAL", 1m, null, 0m)
+        {
+            Acquisition = new(1m, 0m, 10m, false, "Synthetic partial cost", KnownRemainingUsd: 10m)
+        };
+        var summary = PortfolioCalculator.Calculate([
+            (new Coin(1, "KNOWN", 1m, 25m, 0m), 50m),
+            (estimated, null),
+            (new Coin(3, "FREE", 1m, 0m, 0m), 10m),
+            (partial, 20m)
+        ]);
+
+        Assert.Equal(100m, summary.Consolidated.Invested);
+        Assert.Equal(3, summary.Consolidated.CostCount);
+        Assert.True(summary.Consolidated.HasEstimatedCost);
+        Assert.Equal(new decimal?[] { 25m, 75m, 0m, null },
+            summary.Positions.Select(row => row.InvestedWeightPercentage));
+    }
+
+    [Fact]
     public void ZeroCapitalAndZeroProfitAreDistinctFromUnavailableValues()
     {
-        var free = PortfolioCalculator.Calculate([(new Coin(1, "FREE", 1m, 0m, 0m), 20m)]).Consolidated;
-        Assert.Equal(new PortfolioConsolidation(0m, 20m, 20m, null, 1, 1, false), free);
+        var free = PortfolioCalculator.Calculate([(new Coin(1, "FREE", 1m, 0m, 0m), 20m)]);
+        Assert.Equal(new PortfolioConsolidation(0m, 20m, 20m, null, 1, 1, false), free.Consolidated);
+        Assert.Null(Assert.Single(free.Positions).InvestedWeightPercentage);
         var even = PortfolioCalculator.Calculate([(new Coin(1, "EVEN", 1m, 20m, 0m), 20m)]).Consolidated;
         Assert.Equal(0m, even.Profit);
         Assert.Equal(0m, even.Return);

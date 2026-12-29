@@ -10,7 +10,6 @@
     <Geometry x:Key="SunIcon">M 16,12 A 4,4 0 1 1 8,12 A 4,4 0 1 1 16,12 M 12,2 V 4 M 12,20 V 22 M 2,12 H 4 M 20,12 H 22 M 4.9,4.9 L 6.3,6.3 M 17.7,17.7 L 19.1,19.1 M 4.9,19.1 L 6.3,17.7 M 17.7,6.3 L 19.1,4.9</Geometry>
     <Geometry x:Key="LanguageIcon">M 21,12 A 9,9 0 1 1 3,12 A 9,9 0 1 1 21,12 M 3,12 H 21 M 12,3 C 8,7 8,17 12,21 C 16,17 16,7 12,3</Geometry>
     <Geometry x:Key="CurrencyIcon">M 12,2 V 22 M 17,6 H 10 A 3,3 0 0 0 10,12 H 14 A 3,3 0 0 1 14,18 H 7</Geometry>
-    <Geometry x:Key="QuoteIcon">M 12,3 L 15,6 L 12,9 L 9,6 Z M 18,9 L 21,12 L 18,15 L 15,12 Z M 12,15 L 15,18 L 12,21 L 9,18 Z M 6,9 L 9,12 L 6,15 L 3,12 Z M 12,11 L 13,12 L 12,13 L 11,12 Z</Geometry>
     <Geometry x:Key="AnalyticsIcon">M 3,20 H 21 M 6,16 V 12 M 11,16 V 7 M 16,16 V 10 M 21,16 V 4</Geometry>
     <Geometry x:Key="MinimizeIcon">M 1,6 H 11</Geometry>
     <Geometry x:Key="MaximizeIcon">M 1.5,1.5 H 10.5 V 10.5 H 1.5 Z</Geometry>
