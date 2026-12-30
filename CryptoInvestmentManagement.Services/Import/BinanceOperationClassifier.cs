@@ -4,6 +4,8 @@ namespace CryptoInvestmentManagement.Services.Import;
 
 internal static class BinanceOperationClassifier
 {
+    public static bool IsFiatSettlementAsset(string asset) => asset is "USD" or "BRL";
+
     public static BinanceOperation Classify(WalletMovement? movement) => movement?.Operation switch
     {
         null => BinanceOperation.InvalidRecord,
