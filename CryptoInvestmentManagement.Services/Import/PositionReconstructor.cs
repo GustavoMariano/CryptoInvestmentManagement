@@ -200,7 +200,8 @@ public sealed partial class PositionReconstructor
         foreach (var record in records)
         {
             token.ThrowIfCancellationRequested();
-            if (record.Source.Movement is { Account: "Spot", Asset: not "USD" } movement && record.Operation != BinanceOperation.Futures)
+            if (record.Source.Movement is { Account: "Spot" } movement &&
+                !IsCashSettlement(Key(movement)) && record.Operation != BinanceOperation.Futures)
             {
                 if (!changes.TryGetValue(movement.Asset, out var entries))
                     changes.Add(movement.Asset, entries = []);
@@ -411,7 +412,8 @@ public sealed partial class PositionReconstructor
 
     private static InventoryKey Key(WalletMovement movement) => new(movement.Account, movement.Asset);
 
-    private static bool IsCashSettlement(InventoryKey key) => key is { Account: "Spot", Asset: "USD" };
+    private static bool IsCashSettlement(InventoryKey key) =>
+        key.Account == "Spot" && BinanceOperationClassifier.IsFiatSettlementAsset(key.Asset);
 
     private sealed class Ledger(InventoryKey key)
     {

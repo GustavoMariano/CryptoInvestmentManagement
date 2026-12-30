@@ -82,8 +82,11 @@ public sealed partial class ImportService(WalletImportSnapshotReader wallet, Mar
         }
         if (export)
         {
-            observed.Remove("USD");
-            spot.Remove("USD");
+            foreach (var symbol in observed.Where(BinanceOperationClassifier.IsFiatSettlementAsset).ToArray())
+            {
+                observed.Remove(symbol);
+                spot.Remove(symbol);
+            }
         }
         interval ??= new BinanceCsvContext(TimeZoneInfo.Utc, first ?? DateTimeOffset.MinValue,
             last ?? DateTimeOffset.MinValue, BinanceCsvCoverage.Unknown);

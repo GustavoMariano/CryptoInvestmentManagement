@@ -393,7 +393,8 @@ public sealed class BinanceMovementGrouping
             var debit = left.Change < 0m ? left : right;
             var credit = left.Change > 0m ? left : right;
             if (first.UsesExportClock != second.UsesExportClock || debit.Change >= 0m || credit.Change <= 0m ||
-                debit.Asset is not ("USD" or "BRL") || credit.Asset is "USD" or "BRL" ||
+                !BinanceOperationClassifier.IsFiatSettlementAsset(debit.Asset) ||
+                BinanceOperationClassifier.IsFiatSettlementAsset(credit.Asset) ||
                 (left.OccurredAt - right.OccurredAt).Duration() > TimeSpan.FromSeconds(30))
                 continue;
             rows[0].Records.Add(rows[1].Records[0]);

@@ -10,7 +10,7 @@ public sealed partial class ImportService
     private static TimeZoneInfo? ExportClock(string file)
     {
         var match = Regex.Match(Path.GetFileName(file),
-            @"^Binance-Transaction-History-\d{12}\(UTC-(?<sign>[+-])(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\)-part\d+-of\d+\.csv$",
+            @"^Binance-Transaction-History-\d{12}\(UTC-(?<sign>[+-])(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\)(?:-part\d+-of\d+)?\.csv$",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         if (!match.Success)
             return null;
@@ -68,19 +68,21 @@ public sealed partial class ImportService
                 continue;
 
             var credited = credit.Source.Movement!;
-            bool standaloneAcquisition = legs.Length == 1 && credited.Asset is not ("USD" or "BRL") &&
+            bool standaloneAcquisition = legs.Length == 1 && !BinanceOperationClassifier.IsFiatSettlementAsset(credited.Asset) &&
                 operation is BinanceOperation.Buy or BinanceOperation.P2P or BinanceOperation.FiatPurchase or
                     BinanceOperation.Convert or BinanceOperation.Revenue;
             if (debit is null && !standaloneAcquisition)
                 continue;
-            if (operation is BinanceOperation.Sold or BinanceOperation.Revenue && credited.Asset == "USD")
+            if (operation is BinanceOperation.Sold or BinanceOperation.Revenue &&
+                BinanceOperationClassifier.IsFiatSettlementAsset(credited.Asset))
                 continue;
             bool explicitUsd = debit?.Source.Movement?.Asset == "USD" || credited.Asset == "USD";
             if (!explicitUsd)
             {
                 var baseLeg = operation is BinanceOperation.Sold or BinanceOperation.Revenue ? credit : debit ?? credit;
                 var value = await ValueAsync(baseLeg).ConfigureAwait(false);
-                if (value is null && debit is not null && baseLeg != credit && credited.Asset is not ("USD" or "BRL"))
+                if (value is null && debit is not null && baseLeg != credit &&
+                    !BinanceOperationClassifier.IsFiatSettlementAsset(credited.Asset))
                     value = await ValueAsync(credit).ConfigureAwait(false);
                 if (value is not null)
                     principal[group.Records[0].Source.RecordNumber] = new(value);

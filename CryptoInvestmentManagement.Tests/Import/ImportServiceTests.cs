@@ -105,6 +105,52 @@ public sealed class ImportServiceTests
         Assert.Equal(30m, asset.HistoricalOutlayUsd);
         Assert.Equal(20m, asset.CapitalUsd);
         Assert.Equal(10m, asset.AverageUsd);
+        Assert.DoesNotContain(prepared.Reconstruction.Assets, row => row.Asset == "BRL");
+    }
+
+    [Fact]
+    public async Task NewerExportReplacesEarlierBalanceAfterSaleFeesAndFiatWithdrawal()
+    {
+        using var local = new Fixture();
+        string[] earlier = [
+            Row("BTC", "3", 1, operation: "Transaction Buy"), Row("USD", "-30", 1, operation: "Transaction Spend"),
+            Row("USDT", "0.4", 2),
+            Row("BTC", "0.2", 2, account: "Funding")
+        ];
+        var prior = await PrepareExport(local.Service, earlier);
+        Assert.Equal(ImportCommitStatus.Applied, local.Service.ApplyAutomatically(prior, Token).Status);
+        var wallet = new WalletImportSnapshotReader(local.Wallet.Database);
+        var before = Assert.Single(wallet.Read(Token).Positions, row => row.Symbol == "BTC");
+        Assert.Equal(3m, before.Quantity);
+
+        // Binance can list the newest records first and the fiat withdrawal can leave a small positive cash balance.
+        var current = await PrepareExport(local.Service, [
+            Row("BRL", "-119.87", 5, operation: "Fiat Withdraw"),
+            Row("BRL", "120", 4, operation: "Transaction Revenue"),
+            Row("USDT", "-20.2", 4, operation: "Transaction Sold"),
+            Row("BRL", "-0.12", 4, operation: "Transaction Fee"),
+            Row("USDT", "20", 3, operation: "Transaction Revenue"),
+            Row("USDT", "-0.2", 3, operation: "Transaction Fee"),
+            Row("BTC", "-1", 3, operation: "Transaction Sold"),
+            .. earlier]);
+        Assert.Equal(0m, Assert.Single(current.Reconstruction.Assets, row => row.Asset == "USDT").Quantity);
+        Assert.DoesNotContain(current.Reconstruction.Assets, row => row.Asset == "BRL");
+        var result = local.Service.ApplyAutomatically(current, Token);
+        Assert.Equal(ImportCommitStatus.Applied, result.Status);
+        Assert.True(File.Exists(result.BackupPath));
+        var after = Assert.Single(wallet.Read(Token).Positions);
+        Assert.Equal(before.Id, after.Id);
+        Assert.Equal(2m, after.Quantity);
+        Assert.Equal(20m, after.CapitalUsd);
+        Assert.Equal(10m, after.CapitalUsd / after.Quantity);
+        Assert.Equal(1m, after.Acquisition!.SoldQuantity);
+        Assert.Equal(30m, after.Acquisition.OutlayUsd);
+        Assert.Equal(ImportCommitStatus.NoChanges, local.Service.ApplyAutomatically(current, Token).Status);
+        Assert.Equal(after, Assert.Single(wallet.Read(Token).Positions));
+
+        var existingCash = local.Insert("BRL", 50m, 10m);
+        Assert.Equal(ImportCommitStatus.NoChanges, local.Service.ApplyAutomatically(current, Token).Status);
+        Assert.Equal(50m, Assert.Single(wallet.Read(Token).Positions, row => row.Id == existingCash.Id).Quantity);
     }
 
     [Fact]
@@ -149,8 +195,10 @@ public sealed class ImportServiceTests
         Assert.Null(Asset(plan, "SOL").Reconstructed.CapitalUsd);
     }
 
-    [Fact]
-    public async Task HistoricalEstimateUsesExportClockAndSurvivesBackupAndManualEditing()
+    [Theory]
+    [InlineData("")]
+    [InlineData("-part1-of1")]
+    public async Task HistoricalEstimateUsesExportClockAndSurvivesBackupAndManualEditing(string partSuffix)
     {
         using var local = new Fixture();
         long hour = Start.AddHours(3).ToUnixTimeMilliseconds();
@@ -171,7 +219,7 @@ public sealed class ImportServiceTests
             Row("BTC", "-1", 3, operation: "Transaction Sold"),
             Row("USD", "15", 3, operation: "Transaction Revenue"))));
         var prepared = await service.PrepareMarketExportAsync(csv,
-            "Binance-Transaction-History-204501050000(UTC--3)-part1-of1.csv", Token);
+            $"Binance-Transaction-History-204501050000(UTC--3){partSuffix}.csv", Token);
         var asset = Assert.Single(prepared.Reconstruction.Assets, a => a.Asset == "BTC");
         Assert.True(asset.HasEstimatedCost);
         Assert.Equal(3m, asset.AcquiredQuantity);
